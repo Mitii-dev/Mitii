@@ -3,6 +3,7 @@
 import { type DesktopAgentMode } from '../../../shared/protocol.js';
 import type { ComposerApprovalMode, ComposerThoroughness } from '@mitii/ui-react';
 import type { useComposerState } from './useComposerState.js';
+import type { useChatThreadState } from './useChatThreadState.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
 import type { useSettingsActions } from '../../settings/hooks/useSettingsActions.js';
 import type { useEngineLifecycle } from '../../shell/hooks/useEngineLifecycle.js';
@@ -22,6 +23,10 @@ export function useModeChange(deps: Pick<
   Pick<
     ReturnType<typeof useEngineLifecycle>,
     'engineRestartChainRef' | 'ensureDatabaseAccessReady'
+  > &
+  Pick<
+    ReturnType<typeof useChatThreadState>,
+    'setPendingNextActionPrompt'
   >) {
   const {
     setMode,
@@ -33,10 +38,16 @@ export function useModeChange(deps: Pick<
     onSelectModel,
     engineRestartChainRef,
     ensureDatabaseAccessReady,
+    setPendingNextActionPrompt,
   } = deps;
 
   const onModeChange = (next: DesktopAgentMode) => {
     setMode(next);
+    // Ask / database-readonly: clear Continue prompt so sticky desks stay dormant.
+    // Keep pendingTaskList so Agent can resume; Dismiss clears the desk.
+    if (next === 'ask' || next === 'database') {
+      setPendingNextActionPrompt(null);
+    }
     if (next === 'ask' || next === 'plan' || next === 'agent') {
       const defaults = settings.ui.modeDefaults[next];
       if (defaults) {

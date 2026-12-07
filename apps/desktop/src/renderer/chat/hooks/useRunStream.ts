@@ -39,7 +39,7 @@ export function useRunStream(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'tokenUsageRef' | 'setTokenUsage' | 'setMessages' | 'setPendingTaskList'
     | 'setCompletedPlanStepIds' | 'setSuspension' | 'setPendingPlan'
-    | 'setPendingPlanStrategy' | 'setPendingNextActionPrompt'
+    | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingNextActionPrompt'
   > &
   Pick<
     ReturnType<typeof useComposerState>,
@@ -61,6 +61,7 @@ export function useRunStream(deps: Pick<
     setCompletedPlanStepIds,
     setSuspension,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingNextActionPrompt,
     pilotAutoContinueStreakRef,
@@ -75,7 +76,11 @@ export function useRunStream(deps: Pick<
     async (
       lines: AsyncIterable<DesktopPromptStreamLine>,
       assistantId: string,
-      options?: { formatPlanAnswer?: boolean },
+      options?: {
+        formatPlanAnswer?: boolean;
+        /** Only agent carry may refresh the sticky campaign desk. */
+        persistDesk?: boolean;
+      },
     ): Promise<{
       assistant: string;
       activity: DesktopActivityItem[];
@@ -147,7 +152,9 @@ export function useRunStream(deps: Pick<
             const liveList = parseTaskList(eventRecord.taskList);
             if (liveList) {
               resultTaskList = liveList;
-              setPendingTaskList(liveList);
+              if (options?.persistDesk !== false) {
+                setPendingTaskList(liveList);
+              }
             }
             if (Array.isArray(eventRecord.completedPlanStepIds)) {
               const ids = eventRecord.completedPlanStepIds.filter(
@@ -210,7 +217,17 @@ export function useRunStream(deps: Pick<
         }
         if (line.op === 'result') {
           assistant = finalizeAssistantText(assistant, line);
+          const savedPath =
+            line.result &&
+            typeof line.result === 'object' &&
+            typeof (line.result as { savedPlanPath?: unknown }).savedPlanPath ===
+              'string'
+              ? (line.result as { savedPlanPath: string }).savedPlanPath.trim()
+              : '';
           nextSuspension = extractSuspension(line.result);
+          if (nextSuspension && savedPath && !nextSuspension.savedPlanPath) {
+            nextSuspension = { ...nextSuspension, savedPlanPath: savedPath };
+          }
           if (nextSuspension) {
             // Pilot: at most one silent Continue. Further stalls surface the
             // card so the user can Continue/Stop (avoids reasoning-budget spin).
@@ -242,14 +259,19 @@ export function useRunStream(deps: Pick<
           if (resultPlan && !clarifyOnly) {
             setPendingPlan(resultPlan);
             setPendingPlanStrategy(resultPlanStrategy ?? null);
-            if (resultTaskList) setPendingTaskList(resultTaskList);
-          } else if (resultTaskList) {
+            if (savedPath) setPendingPlanPath(savedPath);
+            if (resultTaskList && options?.persistDesk !== false) {
+              setPendingTaskList(resultTaskList);
+            }
+          } else if (resultTaskList && options?.persistDesk !== false) {
             setPendingTaskList(resultTaskList);
           }
           if (resultCompletedIds?.length) {
             setCompletedPlanStepIds(new Set(resultCompletedIds));
           }
-          if (resultNextActionPrompt) {
+          if (options?.persistDesk === false) {
+            setPendingNextActionPrompt(null);
+          } else if (resultNextActionPrompt) {
             setPendingNextActionPrompt(resultNextActionPrompt);
           } else if (
             typeof resultPendingCount === 'number' &&

@@ -233,6 +233,43 @@ describe("selectDecisionPlate", () => {
     expect(plate.grantProfile).toBe("agent_execute");
   });
 
+  it("high risk with short planning hint executes (risk is approval, not route)", () => {
+    const plate = selectDecisionPlate({
+      mode: "agent",
+      primaryTaskIntent: "config",
+      clarityConfidence: "high",
+      planningHint: "short",
+      askUser: false,
+      risk: "high",
+      difficulty: "simple",
+      interactionIntent: "act",
+      message: "can you remove pending changes in git which are not staged",
+    });
+    expect(plate.route).toBe("execute");
+    expect(plate.grantProfile).toBe("agent_execute");
+    expect(plate.reasonCodes).not.toContain(
+      "plate_agent_visible_seals_plan_first",
+    );
+  });
+
+  it("open checklist does not force execute on non-Continue follow_ups", () => {
+    const plate = selectDecisionPlate({
+      mode: "agent",
+      primaryTaskIntent: "config",
+      clarityConfidence: "high",
+      planningHint: "short",
+      askUser: false,
+      risk: "high",
+      turnKind: "follow_up",
+      openExecutionChecklist: true,
+      interactionIntent: "act",
+      message:
+        "I asked you to remove all changes which are not committed clear it",
+    });
+    expect(plate.route).toBe("execute");
+    expect(plate.reasonCodes).not.toContain("plate_open_checklist_continue");
+  });
+
   it("plan mode always picks plan plate", () => {
     const plate = selectDecisionPlate({
       mode: "plan",
@@ -306,7 +343,7 @@ describe("selectDecisionPlate", () => {
       clarityConfidence: "high",
       planningHint: "long",
       askUser: false,
-      turnKind: "follow_up",
+      turnKind: "continue",
       message: "keep going on the remaining campaign work",
       openExecutionChecklist: true,
     });

@@ -97,4 +97,7 @@ export {
   isValidStatusTransition,
 } from "./flow/steps/1-apply-update";
 
-export { collectConcretePlanStepCandidates } from "./planStepCandidates";
+export {
+  collectConcretePlanStepCandidates,
+  resolveActivePlanPhaseId,
+} from "./planStepCandidates";

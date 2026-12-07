@@ -35,6 +35,7 @@ export {
   isEvidenceOrStatusTitle,
   isEvidenceOnlyTaskTitles,
 } from "./IsEvidenceOrStatusTitle";
+export { isPathDumpTitle } from "./IsPathDumpTitle";
 export {
   materializeExecutionDesk,
   reconcileExecutionDeskOnFinish,

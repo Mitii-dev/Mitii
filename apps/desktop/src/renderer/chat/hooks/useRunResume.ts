@@ -151,6 +151,11 @@ export function useRunResume(deps: Pick<
               },
             }),
             assistantId,
+            {
+              persistDesk:
+                mode === 'agent' ||
+                (mode === 'database' && dbAccess === 'readwrite'),
+            },
           );
 
         let streamResult: Awaited<ReturnType<typeof runResumeStream>>;

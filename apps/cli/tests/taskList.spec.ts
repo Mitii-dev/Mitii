@@ -4,7 +4,8 @@ import { AGENT_ENGINE_SCHEMA_VERSION } from '@mitii/sdk';
 import type { AgentRunResult, TaskList } from '@mitii/sdk';
 
 import { parseCliArgs } from '../src/cli.js';
-import { formatTaskList } from '../src/runReport.js';
+import { resolveCampaignSurface } from '@mitii/sdk';
+import { formatRunOffer, formatTaskList } from '../src/runReport.js';
 import {
   CLI_SESSION_CARRY_LIMITS,
   nextCliSessionCarry,
@@ -44,6 +45,55 @@ describe('CLI task list rendering', () => {
     expect(lines.join('\n')).toContain('[>] Write fix');
     expect(lines.join('\n')).toContain('[ ] Add test');
     expect(lines.join('\n')).not.toMatch(/3\/3 complete/);
+  });
+
+  it('hides campaign offers in ask mode even with an open desk', () => {
+    const sticky = completedResult(list);
+    sticky.nextAction = {
+      kind: 'continue_checklist',
+      prompt: 'Continue with plan item 2/3: Write fix',
+    };
+    expect(formatRunOffer(sticky, 'ask')).toEqual([]);
+    expect(formatTaskList(list, 'ask')).toEqual([]);
+    expect(
+      resolveCampaignSurface({ mode: 'ask', taskList: list }).allowCarryDesk,
+    ).toBe(false);
+  });
+
+  it('hides weak path-dump desks and surfaces Fix verification via resolveRunOffer', () => {
+    expect(
+      formatTaskList({
+        schemaVersion: 1,
+        source: 'plan',
+        items: [
+          { id: 'a', title: '`folders` and `folders/files`', status: 'pending' },
+        ],
+      }),
+    ).toEqual([]);
+    const repair = completedResult({
+      schemaVersion: 1,
+      title: 'Verification repair',
+      source: 'agent',
+      items: [
+        {
+          id: 'repair_fix',
+          title: 'Verification failed · suite',
+          status: 'active',
+        },
+        {
+          id: 'repair_reverify',
+          title: 'Re-run verification',
+          status: 'pending',
+        },
+      ],
+    });
+    repair.nextAction = {
+      kind: 'verify_repair',
+      prompt: 'Fix verification for suite',
+    };
+    const offerLines = formatRunOffer(repair);
+    expect(offerLines.join('\n')).toContain('Fix verification');
+    expect(offerLines.join('\n')).not.toContain('Continue —');
   });
 
   it('parses --mode for ask and session', () => {
@@ -103,6 +153,24 @@ describe('CLI session task carry', () => {
       { role: 'user', content: 'continue' },
       { role: 'assistant', content: 'Finished the first slice.' },
     ]);
+  });
+
+  it('does not carry weak path-dump desks into the next agent turn', () => {
+    const weak: TaskList = {
+      schemaVersion: 1,
+      source: 'plan',
+      items: [
+        { id: 'a', title: '`folders` and `folders/files`', status: 'pending' },
+      ],
+    };
+    expect(
+      nextCliSessionCarry({
+        mode: 'agent',
+        conversation: [],
+        prompt: 'continue',
+        result: completedResult(weak),
+      }).taskList,
+    ).toBeUndefined();
   });
 
   it('drops the list when agent clears it and does not carry into ask or plan', () => {

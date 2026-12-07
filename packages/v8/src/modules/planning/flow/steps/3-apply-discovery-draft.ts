@@ -1,5 +1,6 @@
 import { draftPlanFromDiscovery } from "../../adapters/llm/draftPlanFromDiscovery";
 import { applyDiscoveredPlanDraft } from "../../helpers/ApplyDiscoveredPlanDraft";
+import { mergePlanArtifacts } from "../../helpers/MergePlanArtifacts";
 import {
   isThinDiscoveryBriefForDraft,
   requiresNonSkeletonDiscoveryDraft,
@@ -51,11 +52,27 @@ export async function applyDiscoveryDraftStep(params: {
         draft: discovered.draft,
         input: state.parsed,
       });
+      if (state.parsed.priorPlan) {
+        drafted = mergePlanArtifacts({
+          prior: state.parsed.priorPlan,
+          next: drafted,
+          query: state.parsed.query,
+        });
+        draftReasonCodes.push("plan_merged_from_prior");
+      }
       draftedFromDiscovery = true;
       draftReasonCodes.push("plan_drafted_from_discovery");
     } else {
       draftWarnings.push(discovered.warning);
       draftReasonCodes.push("plan_discovery_draft_failed_fallback");
+      if (state.parsed.priorPlan) {
+        drafted = mergePlanArtifacts({
+          prior: state.parsed.priorPlan,
+          next: drafted,
+          query: state.parsed.query,
+        });
+        draftReasonCodes.push("plan_merged_from_prior_after_draft_fail");
+      }
     }
   } else if (requireModelDraft) {
     draftReasonCodes.push("plan_discovery_draft_required_clarify");

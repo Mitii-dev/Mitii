@@ -60,4 +60,21 @@ describe('PendingPlanBanner', () => {
         .disabled,
     ).toBe(true);
   });
+
+  it('supports Switch to Agent primary label and keep-adding copy', () => {
+    render(
+      <PendingPlanBanner
+        visible
+        primaryLabel="Switch to Agent"
+        description="You can keep adding or improving in chat, then switch to Agent to build."
+        onExecuteInAgent={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Switch to Agent' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      'keep adding or improving',
+    );
+  });
 });

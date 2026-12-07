@@ -1,3 +1,8 @@
+import {
+  isWeakSeededTaskList,
+  resolveCampaignSurface,
+  type AgentMode,
+} from '@mitii/sdk';
 import type { HostAskHandlers } from '../hostAsk.js';
 import { noteMutatedPaths, noteMutatedPathsFromEvent } from '../fileChanges.js';
 import { planViewFromArtifact } from '../planView.js';
@@ -12,6 +17,7 @@ import { savedPlanMarkdownRelative } from './runPrompt.js';
 export function createRunHandlers(
   ctx: SidebarContext,
   cancelToken: NonNullable<HostAskHandlers['cancelToken']>,
+  engineMode: AgentMode = 'agent',
 ): HostAskHandlers {
   return {
     cancelToken,
@@ -44,10 +50,20 @@ export function createRunHandlers(
       }
       if (event?.type === 'task_list_updated' && event.taskList) {
         const root = ctx.effectiveRoot();
+        const surface = resolveCampaignSurface({
+          mode: engineMode,
+          taskList: event.taskList,
+        });
         const isDiscoveryTask =
           event.taskList.purpose === 'discovery' ||
           event.taskList.source === 'discovery';
-        if (root && !isDiscoveryTask) {
+        // Mode + weak/path-dump gate — Ask never persists a sticky desk.
+        if (
+          root &&
+          surface.allowPersistDesk &&
+          !isDiscoveryTask &&
+          !isWeakSeededTaskList(event.taskList)
+        ) {
           try {
             saveTaskListToWorkspace({
               workspaceRoot: root,

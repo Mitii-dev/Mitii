@@ -1,5 +1,6 @@
 import {
   resolveDiscoveryPassBudget,
+  resolvePlanModeDiscoveryBudget,
   type DiscoveryPassBudget,
 } from "../../../modules/window-budget";
 import { PlanningPipeline } from "../../../modules/planning";
@@ -16,6 +17,7 @@ import {
   type PlanPhaseTelemetry,
 } from "../../helpers/plan";
 import { buildPlanningInputFromRuntime } from "../../helpers/plan/BuildPlanningInputFromRuntime";
+import { syncCampaignStateOnStore } from "../../helpers/campaign";
 import {
   clipDiscoveryObjective,
   runDiscoveryPass,
@@ -36,6 +38,7 @@ export interface PlanPipelineSketch {
     qualityOk?: boolean;
     toolCalls?: number;
     fileReads?: number;
+    modelTurns?: number;
   };
   hollowCheck?: ReturnType<typeof rejectHollowPlan>;
   quality?: ReturnType<typeof enforcePlanQuality>;
@@ -90,7 +93,10 @@ export async function planPipeline(
       ? assessment.taskBand
       : "small";
 
-  const discoveryBudget = resolveDiscoveryPassBudget(taskSize, windowTokens);
+  const discoveryBudget =
+    ctx.mode === "plan" || decision.route === "plan"
+      ? resolvePlanModeDiscoveryBudget(taskSize, windowTokens)
+      : resolveDiscoveryPassBudget(taskSize, windowTokens);
 
   if (!assessment) {
     const sketch: PlanPipelineSketch = {
@@ -130,6 +136,12 @@ export async function planPipeline(
     }
 
     const toolsAvailable = ctx.deps?.tools != null;
+    const sink = ctx.deps?.eventSink;
+    const runId = ctx.store.getStore().runId;
+    if (sink) {
+      const at = new Date().toISOString();
+      sink.push({ type: "stage_started", runId, stage: "discovery", at });
+    }
     discoveryResult = await runDiscoveryPass({
       objective: clipDiscoveryObjective(
         pack?.request?.text?.trim() ||
@@ -138,13 +150,21 @@ export async function planPipeline(
       pack,
       budget: discoveryBudget,
       tools: ctx.deps?.tools,
+      llm: ctx.deps?.planningLlm,
+      preferLiveResearch: ctx.mode === "plan" || decision.route === "plan",
       requireQualityFloor:
         toolsAvailable &&
         (ctx.mode === "plan" ||
           taskSize === "medium" ||
           taskSize === "large" ||
           decision.planningDepth === "visible"),
+      eventSink: sink,
+      runId,
     });
+    if (sink) {
+      const at = new Date().toISOString();
+      sink.push({ type: "stage_completed", runId, stage: "discovery", at });
+    }
     discoveryBrief = discoveryResult.brief;
     ctx.store.setSlice("discoveryBrief", discoveryBrief);
   }
@@ -219,6 +239,15 @@ export async function planPipeline(
         ],
       };
     }
+    const campaignSync = syncCampaignStateOnStore({
+      store: ctx.store,
+      plan: artifact,
+      taskList: ctx.store.getSlice("taskList"),
+    });
+    derived = {
+      ...derived,
+      reasonCodes: [...derived.reasonCodes, ...campaignSync.reasonCodes],
+    };
   }
 
   const planExit = resolvePlanExit({
@@ -265,6 +294,7 @@ export async function planPipeline(
       qualityOk: discoveryResult?.quality.ok,
       toolCalls: discoveryResult?.toolCalls,
       fileReads: discoveryResult?.fileReads,
+      modelTurns: discoveryResult?.modelTurns,
     },
     hollowCheck: effectiveHollow
       ? ({

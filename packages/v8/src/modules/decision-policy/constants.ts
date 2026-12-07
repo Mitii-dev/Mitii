@@ -165,6 +165,8 @@ export const DECISION_REASON_CODES = [
   "mutation_budget_standard",
   "mutation_budget_tight",
   "process_execution_granted",
+  /** Write grant with git_write effect includes restore/clean/stash argv prefixes. */
+  "git_write_command_prefixes",
   /**
    * User asked to fix DCO / Signed-off-by / rewrite commit metadata.
    * Prefer `git_signoff_range` over apply_patch on workflow files.

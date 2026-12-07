@@ -1,4 +1,5 @@
-import type { AgentRunResult, RunEvent } from '@mitii/sdk';
+import type { AgentMode, AgentRunResult, RunEvent } from '@mitii/sdk';
+import { resolveCampaignSurface } from '@mitii/sdk';
 
 /** Format run usage for TTY / OutputChannel (cost/budget view). */
 export function formatUsageLine(result: AgentRunResult): string {
@@ -251,6 +252,27 @@ export function buildSessionExport(options: {
     result: options.result,
     events: options.events,
   };
+}
+
+/** Host-neutral next-step hint (shared with CLI / desktop via resolveCampaignSurface). */
+export function formatRunOffer(
+  result: AgentRunResult,
+  mode: AgentMode = 'agent',
+): string[] {
+  const surface = resolveCampaignSurface({
+    mode,
+    taskList: result.taskList,
+    nextAction: result.nextAction,
+  });
+  const offer = surface.offer;
+  if (offer.kind === 'none') return [];
+  if (offer.kind === 'verify_repair') {
+    return [
+      `[offer] Fix verification — ${offer.label}`,
+      `  say: ${offer.prompt}`,
+    ];
+  }
+  return [`[offer] Continue — ${offer.label}`, `  say: ${offer.prompt}`];
 }
 
 /** Distinct audit pack: session + redacted settings + index meta. */

@@ -14,8 +14,8 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "When allowedTargets are under a new/target package, write Change steps there — template filesRead are evidence only.",
   "When the query lists multiple improvements or checklist items, emit one Change step per item with concrete targetRefs and a Verify step with commands.",
   "Do not collapse a multi-item ask into a single generic 'smallest coherent change' step.",
-  "If discovery evidence is thin, prefer openQuestions over invented file work.",
-  "Return only JSON matching the provided schema.",
+  "When the user already spelled a phased Build plan with named files/testids, emit those Change/Verify steps on allowedTargets — use short assumptions instead of openQuestions.",
+  "Return ONLY a raw JSON object matching the schema (phaseHint, intent, actionSummary, targetRefs, expectedOutcome). No markdown fences.",
 ].join("\n");
 
 export function renderDiscoveredPlanUserPrompt(params: {

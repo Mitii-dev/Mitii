@@ -1,8 +1,12 @@
 import type { TurnLoopSketch } from "../../flow/steps/10-TurnLoop";
+import type { PlanPipelineSketch } from "../../flow/steps/7-PlanPipeline";
 import type { ToolInvocationRecord } from "../../helpers/tool-journal";
 
 /** Derive usage + tool sketches from the turn-loop slice for RuntimeRunResult. */
-export function buildRuntimeUsageSketch(turnLoop: TurnLoopSketch | undefined): {
+export function buildRuntimeUsageSketch(
+  turnLoop: TurnLoopSketch | undefined,
+  planPipeline?: PlanPipelineSketch,
+): {
   usage: {
     modelCalls: number;
     toolCalls: number;
@@ -48,12 +52,15 @@ export function buildRuntimeUsageSketch(turnLoop: TurnLoopSketch | undefined): {
     ) ??
       false);
 
-  const modelCalls =
+  const turnModelCalls =
     typeof turnLoop?.modelCallCount === "number"
       ? turnLoop.modelCallCount
       : usedModel
         ? 1
         : 0;
+  const discoveryModelTurns = planPipeline?.discovery?.modelTurns ?? 0;
+  const discoveryToolCalls = planPipeline?.discovery?.toolCalls ?? 0;
+  const modelCalls = turnModelCalls + discoveryModelTurns;
 
   const loopIterations =
     typeof turnLoop?.loopIterations === "number"
@@ -67,7 +74,7 @@ export function buildRuntimeUsageSketch(turnLoop: TurnLoopSketch | undefined): {
   return {
     usage: {
       modelCalls,
-      toolCalls: toolInvocations.length,
+      toolCalls: toolInvocations.length + discoveryToolCalls,
       loopIterations,
       heartbeats: turnLoop?.heartbeats ?? 0,
       ...(typeof totals?.inputTokens === "number"

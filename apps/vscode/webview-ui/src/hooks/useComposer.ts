@@ -21,6 +21,7 @@ export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi
     mcp,
     mode,
     plan,
+    pendingPlan,
     reviewFindings,
     runReviewRef,
     running,
@@ -149,9 +150,12 @@ export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi
     setApprovalMode(normalizeApproval(agentDefaults.approvalMode));
     const nextModel = agentDefaults.model?.trim();
     if (nextModel) saveModel(nextModel, { clearStaleModeDefaults: false });
+    const objective = plan?.objective?.trim() || pendingPlan?.objective?.trim();
     postToHost({
       type: 'ask',
-      prompt: 'Implement the pending plan.',
+      prompt: objective
+        ? `Implement the pending plan: ${objective}`
+        : 'Implement the pending plan.',
       mode: 'agent',
       depth: intensity.depth,
       effort: intensity.effort,
@@ -165,7 +169,51 @@ export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi
     setPinnedMcpServerIds([]);
     setSuggestLoading(false);
     setSuggestOpen(false);
-  }, [running, ui, pinned, pinnedSkillIds, pinnedMcpServerIds]);
+  }, [running, ui, pinned, pinnedSkillIds, pinnedMcpServerIds, plan, pendingPlan]);
+
+  const continueNextPlanStep = useCallback(() => {
+    if (running) return;
+    const openSteps =
+      plan?.steps.filter(
+        (step) => step.status === 'pending' || step.status === 'active',
+      ) ?? [];
+    const title = openSteps[0]?.title?.trim();
+    stickToBottomRef.current = true;
+    forceScrollToBottomRef.current = true;
+    const agentDefaults = modeDefaultsFromUi(ui, 'agent');
+    const intensity = resolveRunIntensity({
+      intensityOverrides: ui.intensityOverrides === true,
+      thoroughness: agentDefaults.thoroughness,
+      depth: agentDefaults.depth,
+      effort: ui.effort,
+    });
+    setMode('agent');
+    const continuePrompt =
+      openSteps.length > 1
+        ? `Continue: finish remaining checklist (${openSteps.length} open)`
+        : title
+          ? `Continue: finish ${title}`
+          : 'Continue: finish remaining checklist.';
+    postToHost({
+      type: 'ask',
+      prompt: continuePrompt,
+      mode: 'agent',
+      depth: intensity.depth,
+      effort: intensity.effort,
+      approvalMode,
+      pinnedPaths: pinned.map((p) => p.path),
+      requiredSkillIds: pinnedSkillIds,
+      requiredMcpServerIds: pinnedMcpServerIds,
+    });
+  }, [
+    running,
+    plan,
+    ui,
+    approvalMode,
+    pinned,
+    pinnedSkillIds,
+    pinnedMcpServerIds,
+  ]);
 
   const onPromptChange = (value: string) => {
     setPrompt(value);
@@ -357,7 +405,17 @@ export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi
     [running, turns, ui, reviewFindings],
   );
 
-  const followingPlan = mode === 'plan' && Boolean(plan?.steps.length);
+  // Plan drafting + agent mid-campaign both own the follow strip.
+  const hasOpenPlanStep = Boolean(
+    plan?.steps.some(
+      (step) => step.status === 'pending' || step.status === 'active',
+    ),
+  );
+  const followingPlan =
+    Boolean(plan?.steps.length) &&
+    (mode === 'plan' || (mode === 'agent' && hasOpenPlanStep));
+  const showPlanContinue =
+    mode === 'agent' && !running && hasOpenPlanStep;
 
   return {
     prompt,
@@ -401,6 +459,8 @@ export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi
     allSuggestItems,
     fixReviewFindings,
     followingPlan,
+    showPlanContinue,
+    continueNextPlanStep,
   };
 }
 

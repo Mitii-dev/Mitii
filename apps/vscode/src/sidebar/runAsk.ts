@@ -173,7 +173,11 @@ export async function handleAsk(
       approvedPlan,
       approvedPlanStrategy,
       taskList: carriedTaskList,
-      handlers: createRunHandlers(ctx, cancelSource.token),
+      handlers: createRunHandlers(
+        ctx,
+        cancelSource.token,
+        engineMode === 'plan' || engineMode === 'agent' ? engineMode : 'ask',
+      ),
     });
     await finalizeRun(ctx, { outcome, message, prompt, llmPrompt, approvedPlan });
   } catch (error) {

@@ -39,24 +39,48 @@ export async function runThroughTurnLoop(input: {
     effect?: "none" | "read" | "mutate" | "external";
   }>;
 }): Promise<RunThroughTurnLoopResult> {
+  const sink = input.eventSink ?? input.deps?.eventSink;
   const throughPlan = await runThroughPlanPipeline({
     start: input.start,
     mode: input.mode,
     runId: input.runId,
     deps: input.deps,
     hydrateSnapshot: input.hydrateSnapshot,
+    eventSink: sink,
   });
+
+  const runId = throughPlan.store.getStore().runId;
+  const decision = throughPlan.decision as RuntimeDecisionSketch | undefined;
 
   if (throughPlan.gate?.status === "suspended") {
     return throughPlan;
   }
   if (throughPlan.planGate?.status === "suspended") {
+    // Plan research already streamed tool events; still stamp decided so the
+    // host is not left on "received" when approval pops.
+    pushRuntimeProgressEvents(sink, {
+      runId,
+      at: new Date().toISOString(),
+      phase: "decided",
+      route: decision?.route ?? "plan",
+    });
+    return throughPlan;
+  }
+  // Plan mode ready: stop before the mutate/research turn loop so the host
+  // can show Build against the drafted plan (S3A-EXIT complete_plan_ready).
+  if (
+    throughPlan.planGate?.status === "completed" &&
+    throughPlan.planGate.terminal === "plan_ready_complete"
+  ) {
+    pushRuntimeProgressEvents(sink, {
+      runId,
+      at: new Date().toISOString(),
+      phase: "decided",
+      route: decision?.route ?? "plan",
+    });
     return throughPlan;
   }
 
-  const sink = input.eventSink ?? input.deps?.eventSink;
-  const runId = throughPlan.store.getStore().runId;
-  const decision = throughPlan.decision as RuntimeDecisionSketch | undefined;
   // Emit progress before the model turn loop so Desktop is not stuck on
   // "received" for the entire provider round-trip.
   pushRuntimeProgressEvents(sink, {

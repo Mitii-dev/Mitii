@@ -87,7 +87,12 @@ export async function runEnrichmentPlanning(params: {
   } = params;
 
   // --- Planning (optional) ---
-  if (approvedPlan) {
+  // Agent execute / Build handoff: carry approved plan as-is.
+  // Plan mode: treat approvedPlan as priorPlan and re-research + merge.
+  const planModeRefine =
+    params.envelope.mode === "plan" && Boolean(approvedPlan);
+
+  if (approvedPlan && !planModeRefine) {
     shared.runPlan = approvedPlan;
     shared.runPlanStrategy =
       approvedPlanStrategy ?? inferPlanStrategyFromArtifact(approvedPlan);
@@ -143,6 +148,9 @@ export async function runEnrichmentPlanning(params: {
       repositoryContext: params.repositoryContext,
       contextPaths: params.contextPaths,
       selectedSkills: params.selectedSkills,
+      ...(planModeRefine && approvedPlan
+        ? { priorPlan: approvedPlan }
+        : {}),
     });
   }
 

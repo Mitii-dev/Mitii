@@ -36,6 +36,8 @@ export async function* streamPrompt(options: {
   approvedPlanStrategy?: unknown;
   taskList?: unknown;
   completedPlanStepIds?: string[];
+  /** Prior plan markdown path — engine overwrites on Plan refine. */
+  existingPlanMarkdownPath?: string;
   signal?: AbortSignal;
 }): AsyncGenerator<DesktopPromptStreamLine> {
   yield* streamNdjson(`${options.baseUrl}/v1/prompt`, {
@@ -73,6 +75,12 @@ export async function* streamPrompt(options: {
       ...(options.taskList ? { taskList: options.taskList } : {}),
       ...(options.completedPlanStepIds?.length
         ? { completedPlanStepIds: options.completedPlanStepIds }
+        : {}),
+      ...(options.existingPlanMarkdownPath?.trim()
+        ? {
+            existingPlanMarkdownPath:
+              options.existingPlanMarkdownPath.trim(),
+          }
         : {}),
     }),
   });

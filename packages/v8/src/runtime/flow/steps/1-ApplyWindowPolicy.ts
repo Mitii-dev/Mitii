@@ -36,20 +36,45 @@ export function applyWindowPolicy(ctx: StepContext): WindowPolicy | undefined {
       contextWindowTokens: policy.contextWindowTokens,
       policy,
     });
+    // Plan mode: give the plan/discovery envelope 2× the agent plan share
+    // (capped at half the run) so research can use Agent-like headroom.
     const split = splitPlanExecuteBudgets({
       maxModelCalls: policy.run.maxModelCalls,
       hardMaxModelCalls: policy.run.hardMaxModelCalls,
       maxToolCalls: policy.run.maxToolCalls,
       hardMaxToolCalls: policy.run.hardMaxToolCalls,
+      planShare: mode === "plan" ? 0.5 : undefined,
     });
+    const planBudget =
+      mode === "plan"
+        ? {
+            maxModelCalls: Math.min(
+              policy.run.maxModelCalls,
+              Math.ceil(split.plan.maxModelCalls * 2),
+            ),
+            hardMaxModelCalls: Math.min(
+              policy.run.hardMaxModelCalls,
+              Math.ceil(split.plan.hardMaxModelCalls * 2),
+            ),
+            maxToolCalls: Math.min(
+              policy.run.maxToolCalls,
+              Math.ceil(split.plan.maxToolCalls * 2),
+            ),
+            hardMaxToolCalls: Math.min(
+              policy.run.hardMaxToolCalls,
+              Math.ceil(split.plan.hardMaxToolCalls * 2),
+            ),
+          }
+        : split.plan;
     ctx.store.setSlice("windowPolicy", policy);
     ctx.store.setSlice("windowBand", {
       ...bandAssert,
-      planBudget: split.plan,
+      planBudget,
       executeBudget: split.execute,
       reasonCodes: [
         ...bandAssert.reasonCodes,
         ...split.reasonCodes,
+        ...(mode === "plan" ? ["window_plan_mode_2x_plan_budget"] : []),
       ],
     });
     return policy;

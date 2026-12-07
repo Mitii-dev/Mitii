@@ -146,6 +146,17 @@ describe("assessDirection", () => {
     expect(ballot.interactionIntent).toBe("act");
   });
 
+  it("prefers implement/improve over instructional fix-just-that clauses", () => {
+    const ballot = assessDirection({
+      schemaVersion: 1,
+      userCommand:
+        "Pick one small real improvement. Make the change and run checks. If something fails, fix just that and re-check.",
+      mode: "agent",
+    });
+    expect(ballot.primaryTaskIntent).toBe("feature");
+    expect(ballot.interactionIntent).toBe("act");
+  });
+
   it("keeps what-all implement brainstorms as questions", () => {
     const ballot = assessDirection({
       schemaVersion: 1,

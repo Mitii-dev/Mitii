@@ -50,16 +50,28 @@ export function assessDirection(
     primaryTaskIntent = "question";
     interactionIntent = "question";
   } else if (
-    cues?.pastedErrorOrStack ||
-    /\b(fix|bug|error|crash|stack)\b/.test(text)
+    cues?.createAsk ||
+    /\b(implement(?:ing)?|improv(?:e|ement)|make the change|add|create|build|upgrade|scaffold)\b/.test(
+      text,
+    ) ||
+    /\bstart\s+(?:the\s+)?implement(?:ing|ation)\b/.test(text) ||
+    /\bpick one small\b/.test(text)
   ) {
-    primaryTaskIntent = cues?.pastedErrorOrStack ? "diagnose" : "bugfix";
+    // Implement/improve asks must win over instructional "fix just that" clauses.
+    primaryTaskIntent = "feature";
+    planningHint = "short";
     interactionIntent = "act";
-    difficulty = "moderate";
   } else if (/\b(refactor|restructure)\b/.test(text)) {
     primaryTaskIntent = "refactor";
     planningHint = "medium";
     risk = "medium";
+    interactionIntent = "act";
+    difficulty = "moderate";
+  } else if (
+    cues?.pastedErrorOrStack ||
+    /\b(fix|bug|error|crash|stack)\b/.test(text)
+  ) {
+    primaryTaskIntent = cues?.pastedErrorOrStack ? "diagnose" : "bugfix";
     interactionIntent = "act";
     difficulty = "moderate";
   } else if (/\b(plan|design)\b/.test(text)) {
@@ -67,14 +79,6 @@ export function assessDirection(
     planningHint = "long";
     interactionIntent = "plan";
     difficulty = "complex";
-  } else if (
-    cues?.createAsk ||
-    /\b(implement(?:ing)?|add|create|build|upgrade|scaffold)\b/.test(text) ||
-    /\bstart\s+(?:the\s+)?implement(?:ing|ation)\b/.test(text)
-  ) {
-    primaryTaskIntent = "feature";
-    planningHint = "short";
-    interactionIntent = "act";
   } else if (/\b(diagnos|why|root cause)\b/.test(text)) {
     primaryTaskIntent = "diagnose";
     interactionIntent = "act";

@@ -29,13 +29,14 @@ describe("sealVerifyRepairDesk", () => {
       id: REPAIR_FIX_ID,
       status: "active",
     });
-    expect(desk.items[0]!.title).toMatch(/Address verification failures/);
+    expect(desk.items[0]!.title).toMatch(/Verification failed/);
     expect(desk.items[0]!.title).toContain("suite-lifecycle.test.js");
     expect(desk.items[0]!.write).toEqual(["packages/checks/src/suite.js"]);
+    expect(desk.items[0]!.detail).toContain("node --test");
     expect(desk.items[1]).toMatchObject({
       id: REPAIR_REVERIFY_ID,
       status: "pending",
-      title: "Re-run verification for this change set",
+      title: "Re-run verification",
     });
     expect(desk.items[1]!.detail).toContain("suite-lifecycle.test.js");
     expect(isVerifyRepairDesk(desk)).toBe(true);
@@ -52,6 +53,23 @@ describe("sealVerifyRepairDesk", () => {
           scope: "selective",
         },
         runnerStatus: "failed",
+      }),
+    ).toBe(false);
+    expect(
+      shouldSealVerifyRepairDesk({
+        runnerStatus: "repair_requested",
+      }),
+    ).toBe(false);
+    expect(
+      shouldSealVerifyRepairDesk({
+        agentEvidence: {
+          note: "Passed via `pnpm case:validate`",
+          outcome: "passed",
+          command: "pnpm case:validate",
+          exitCode: 0,
+          scope: "broad",
+        },
+        runnerStatus: "repair_requested",
       }),
     ).toBe(false);
     expect(

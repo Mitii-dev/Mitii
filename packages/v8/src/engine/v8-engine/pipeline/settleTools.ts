@@ -138,8 +138,17 @@ export async function settleToolBatch(params: {
 
   runtime.emitStage(bus, runId, "tool_running", "started");
 
+  // Allow draining the open desk within one model tool batch (Continue = finish
+  // remaining checklist). Cap at open-row count so we never invent advances.
+  const openDeskCount =
+    taskListRef.current?.items.filter(
+      (item) => item.status === "pending" || item.status === "active",
+    ).length ?? 0;
   const taskListAutoAdvanceBudget = {
-    remaining: runtime.deps.taskListAutoAdvance === true ? 1 : 0,
+    remaining:
+      runtime.deps.taskListAutoAdvance === true
+        ? Math.max(1, openDeskCount)
+        : 0,
   };
 
   const results: ToolLoopResult[] = [];

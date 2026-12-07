@@ -102,6 +102,8 @@ export const PLANNING_REASON_CODES = [
   "plan_discovery_draft_failed_fallback",
   "plan_discovery_draft_skipped_thin_brief",
   "plan_discovery_draft_required_clarify",
+  "plan_merged_from_prior",
+  "plan_merged_from_prior_after_draft_fail",
   "plan_clarify_drafted",
   "plan_clarify_draft_fallback",
   "plan_verify_phase_required",

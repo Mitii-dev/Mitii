@@ -30,15 +30,8 @@ import { extractSkillPhaseHints } from "./draftSkillHints";
 export function draftPlan(
   input: PlanningParsedInput & { strategy?: PlanStrategyDecision },
 ): PlanArtifact {
-  if (input.priorPlan) {
-    return {
-      ...input.priorPlan,
-      processHintsApplied: uniqueStrings([
-        ...input.priorPlan.processHintsApplied,
-        ...(input.processHints ?? []),
-      ]),
-    };
-  }
+  // priorPlan is merged after discovery draft (MergePlanArtifacts) — do not
+  // short-circuit here or Plan-mode refine cannot add new steps.
 
   const clarify = input.strategy?.strategy === "clarify";
   // Clarify must never draft Change surfaces from partial discovery.
@@ -72,6 +65,12 @@ export function draftPlan(
           query: input.query,
         })
       : undefined;
+  // discover_and_plan already ran live research; the skeleton must not keep a
+  // Discover phase or draft Change rows get mapped onto it.
+  const skipDiscover =
+    clarify ||
+    input.strategy?.strategy === "discover_and_plan" ||
+    (input.strategy?.skipDiscover ?? false);
   const phases = buildPhases({
     evidence,
     objective,
@@ -80,7 +79,7 @@ export function draftPlan(
     processHints: input.processHints ?? [],
     skillPhaseHints,
     buildEvidence: scopedBuildEvidence,
-    skipDiscover: clarify ? true : (input.strategy?.skipDiscover ?? false),
+    skipDiscover,
     discoveryBrief,
     maxFilesPerBatch: input.maxFilesPerBatch,
     clarify,

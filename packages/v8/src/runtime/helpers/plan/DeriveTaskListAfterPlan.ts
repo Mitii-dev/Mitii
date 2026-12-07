@@ -18,6 +18,7 @@ import {
   isEvidenceOnlyTaskTitles,
   isEvidenceOrStatusTitle,
 } from "./IsEvidenceOrStatusTitle";
+import { isPathDumpTitle } from "./IsPathDumpTitle";
 
 export interface DeriveTaskListAfterPlanResult {
   taskList?: TaskList;
@@ -34,10 +35,15 @@ const pipeline = new TaskListPipeline();
  */
 export function isWeakSeededTaskList(taskList: TaskList | undefined): boolean {
   if (!taskList?.items?.length) return false;
-  if (taskList.source === "plan") return false;
   const titles = taskList.items
     .map((item) => item.title?.trim() ?? "")
     .filter((title) => title.length > 0);
+  // Path dumps are never steppers — even when source claims "plan".
+  if (titles.length > 0 && titles.every((title) => isPathDumpTitle(title))) {
+    return true;
+  }
+  // Real plan desks may be short; other heuristics apply to invented seeds.
+  if (taskList.source === "plan") return false;
   if (isEvidenceOnlyTaskTitles(titles)) return true;
   if (taskList.items.length === 1) {
     const title = titles[0] ?? "";
@@ -107,13 +113,21 @@ export function seedExecutionTaskListFromPlanArtifact(plan: PlanArtifact): {
   }> = [];
   const seen = new Set<string>();
 
-  for (const phase of plan.phases) {
+  // Soft seed stays on one heavy phase — never dump the whole plan as Continue rows.
+  const workPhases = plan.phases.filter(
+    (phase) => !/^(discover|explore|investigate|clarify)$/i.test(phase.name.trim()),
+  );
+  const phases = workPhases.length > 0 ? workPhases.slice(0, 1) : plan.phases.slice(0, 1);
+
+  for (const phase of phases) {
     for (const step of phase.steps) {
       const intent = step.intent?.trim() || "";
       const summary = step.actionSummary?.trim() || "";
       const titleRaw = intent || summary;
       if (titleRaw.length < 4) continue;
       if (isProcessMetaTitle(titleRaw)) continue;
+      // Clarify / gather skeletons must not become Plan Continue rows.
+      if (/open questions before changing files/i.test(titleRaw)) continue;
       const title = clipTitle(titleRaw);
       const key = title.toLowerCase();
       if (seen.has(key)) continue;
@@ -220,7 +234,7 @@ function collectBulletTitles(section: string): string[] {
     if (!hit || hit.length < 4) continue;
     if (isSectionLabelTitle(hit)) continue;
     if (isEvidenceOrStatusTitle(hit)) continue;
-    if (looksLikePathOnlyTitle(hit)) continue;
+    if (isPathDumpTitle(hit)) continue;
     titles.push(clipTitle(hit.replace(/\s+/g, " ")));
   }
   // Numbered markdown headers: ### 1. …
@@ -259,19 +273,10 @@ function collectPlanSubsectionTitles(text: string): string[] {
   return [...new Set(titles)];
 }
 
-function looksLikePathOnlyTitle(text: string): boolean {
-  const t = text.trim();
-  // Structural path-likeness only — never hard-code a monorepo layout.
-  return (
-    /^`[^`]+`$/.test(t) ||
-    /^(?:[\w@.-]+\/)+[\w@.-]+(?:\.\w+)?$/.test(t) ||
-    /^(?:\.\.?\/)/.test(t)
-  );
-}
-
 function isProcessMetaTitle(text: string): boolean {
   const trimmed = text.trim();
   if (isEvidenceOrStatusTitle(trimmed)) return true;
+  if (isPathDumpTitle(trimmed)) return true;
   // Canned discovery rows + generic recon verbs — never campaign slices.
   return (
     /^(?:discover|explore|investigate|research|find|read|identify)\b/i.test(
@@ -279,7 +284,8 @@ function isProcessMetaTitle(text: string): boolean {
     ) ||
     /^(?:find relevant entrypoint|read related state flow|identify verification checks)\b/i.test(
       trimmed,
-    )
+    ) ||
+    /open questions before changing files/i.test(trimmed)
   );
 }
 

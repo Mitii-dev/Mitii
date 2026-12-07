@@ -8,6 +8,7 @@ import {
   isModelIoLoggingEnabled,
   openModelIoLog,
   openSessionLog,
+  savePlanToWorkspace,
   setActiveModelIoSink,
 } from '@mitii/host';
 import {
@@ -48,6 +49,8 @@ export async function streamRun(
     prompt?: string;
     sessionId?: string;
     conversationCount?: number;
+    /** Prior plan markdown path — overwrite on Plan-mode refine. */
+    existingPlanMarkdownPath?: string;
   },
   req?: IncomingMessage,
 ): Promise<void> {
@@ -208,7 +211,38 @@ export async function streamRun(
           // Label snapshot is best-effort; never fail the run stream.
         }
       }
-      writeNdjson(res, { op: 'result', id, result });
+
+      // Plan mode: persist markdown + JSON under .mitii/plans for the strip link.
+      let enrichedResult: typeof result & { savedPlanPath?: string } = result;
+      if (
+        (mode === 'plan' || result.route === 'plan') &&
+        result.plan &&
+        meta?.workspaceRoot
+      ) {
+        try {
+          const saved = savePlanToWorkspace({
+            workspaceRoot: meta.workspaceRoot,
+            plan: result.plan,
+            source: 'plan_mode',
+            threadId: meta.sessionId,
+            ...(typeof meta.existingPlanMarkdownPath === 'string' &&
+            meta.existingPlanMarkdownPath.trim()
+              ? {
+                  existingMarkdownRelativePath:
+                    meta.existingPlanMarkdownPath.trim(),
+                }
+              : {}),
+          });
+          enrichedResult = {
+            ...result,
+            savedPlanPath: saved.markdownRelativePath,
+          };
+        } catch {
+          // Plan file is best-effort; never fail the run stream.
+        }
+      }
+
+      writeNdjson(res, { op: 'result', id, result: enrichedResult });
       appendRunLog(logsDir, `run_ok id=${id} status=${result.status}`);
     } finally {
       req?.off('close', onClientGone);

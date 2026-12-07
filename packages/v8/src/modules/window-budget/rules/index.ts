@@ -16,6 +16,8 @@ export {
   DEFAULT_DISCOVERY_PASS_BUDGET,
   resolveDiscoveryPassBudget,
   scaleDiscoveryPassBudget,
+  amplifyDiscoveryPassBudget,
+  resolvePlanModeDiscoveryBudget,
   assertDiscoveryBudgetsMonotonic,
 } from "./discoveryPassBudgets";
 export type {

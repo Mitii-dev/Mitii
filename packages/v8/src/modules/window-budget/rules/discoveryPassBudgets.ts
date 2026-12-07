@@ -100,6 +100,34 @@ export function scaleDiscoveryPassBudget(
   };
 }
 
+/**
+ * Amplify a discovery envelope (Plan mode = 2× agent 3A). Caps keep the
+ * pass finite on wide/large cells.
+ */
+export function amplifyDiscoveryPassBudget(
+  budget: DiscoveryPassBudget,
+  factor = 2,
+): DiscoveryPassBudget {
+  const f = Math.min(4, Math.max(1, factor));
+  return {
+    maxModelTurns: Math.min(24, Math.ceil(budget.maxModelTurns * f)),
+    maxFileReads: Math.min(48, Math.ceil(budget.maxFileReads * f)),
+    maxSearches: Math.min(48, Math.ceil(budget.maxSearches * f)),
+    maxToolCalls: Math.min(72, Math.ceil(budget.maxToolCalls * f)),
+  };
+}
+
+/** Plan mode discovery: same table as agent 3A, then 2×. */
+export function resolvePlanModeDiscoveryBudget(
+  taskSize?: DiscoveryTaskSize | string,
+  windowBandOrTokens?: WindowBudgetBand | number,
+): DiscoveryPassBudget {
+  return amplifyDiscoveryPassBudget(
+    resolveDiscoveryPassBudget(taskSize, windowBandOrTokens),
+    2,
+  );
+}
+
 /** Assert monotonicity for tests / telemetry. */
 export function assertDiscoveryBudgetsMonotonic(): void {
   const sizes: DiscoveryTaskSize[] = ["small", "medium", "large"];

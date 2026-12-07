@@ -173,4 +173,17 @@ describe("reconcileExecutionDeskOnFinish", () => {
     expect(result.taskList).toBeUndefined();
     expect(result.reasonCodes).toContain("tasklist_cleared_discovery");
   });
+
+  it("does not invent a campaign desk from repo-answer numbered prose", () => {
+    const result = reconcileExecutionDeskOnFinish({
+      answer: `## The pick
+
+1. **It grades a behavior, not a string.** The oracle stubs fetch.
+2. **It has a real rollback contract.** Two failure modes.
+`,
+    });
+    expect(result.taskList).toBeUndefined();
+    expect(result.status).toBe("skipped");
+    expect(result.reasonCodes).toContain("tasklist_finish_no_plan_no_seed");
+  });
 });

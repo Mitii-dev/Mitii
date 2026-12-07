@@ -24,6 +24,7 @@ import {
   DEFAULT_AGENT_READONLY_COMMAND_PREFIXES,
   DEFAULT_VERIFICATION_COMMAND_PREFIXES,
 } from "./BuildVerificationGrant";
+import { GIT_WRITE_COMMAND_PREFIXES } from "./GitWriteCommandPrefixes";
 import { looksLikeVcsHistoryRewrite } from "./DetectVcsHistoryRewrite";
 import { resolveMutationBudget } from "./ResolveMutationBudget";
 import {
@@ -329,6 +330,14 @@ function buildAgentExecuteGrant(params: {
   // keep narrow mutationPathScopes from explicit targets.
   const writePathScopes = approvalMode === "never" ? ["."] : params.pathScopes;
 
+  // git_write effect → working-tree git argv prefixes (capability, not phrase).
+  const commandRules = mergeGitWriteCommandPrefixes(
+    processExecution.commandRules,
+  );
+  if (commandRules !== processExecution.commandRules) {
+    reasonCodes.push("git_write_command_prefixes");
+  }
+
   return {
     reasonCodes,
     toolGrant: {
@@ -353,13 +362,41 @@ function buildAgentExecuteGrant(params: {
       ...(params.mutationPathScopes
         ? { mutationPathScopes: params.mutationPathScopes }
         : {}),
-      commandRules: processExecution.commandRules,
+      commandRules,
       networkHosts: params.network.networkHosts,
       approvalMode,
       limits: { ...DEFAULT_TOOL_GRANT_LIMITS },
       mutationBudget: mutation.mutationBudget,
     },
   };
+}
+
+function mergeGitWriteCommandPrefixes(
+  rules: ToolGrant["commandRules"],
+): ToolGrant["commandRules"] {
+  const existing = rules ?? [];
+  const already = new Set(existing.flatMap((rule) => rule.prefixes));
+  const missing = GIT_WRITE_COMMAND_PREFIXES.filter(
+    (prefix) => !already.has(prefix),
+  );
+  if (missing.length === 0) {
+    return rules;
+  }
+  if (existing.length === 0) {
+    return [
+      {
+        prefixes: [...GIT_WRITE_COMMAND_PREFIXES],
+        allowShellMetacharacters: false,
+      },
+    ];
+  }
+  return [
+    {
+      prefixes: [...existing[0]!.prefixes, ...missing],
+      allowShellMetacharacters: existing[0]!.allowShellMetacharacters === true,
+    },
+    ...existing.slice(1),
+  ];
 }
 
 function resolveProcessExecutionAuthority(params: {

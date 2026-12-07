@@ -123,14 +123,16 @@ export function materializeExecutionDesk(
 
 /**
  * Finish-path reconcile: materialize when empty/weak/discovery; clear junk desks.
- * Discovery is recon-only — never leave it as the host Continue target.
+ * Discovery is recon-only — never leave it as a host CTA target.
  * Does not replace a healthy sealed campaign checklist.
  *
- * Seed text prefers plan.objective over the freeform answer so verify markdown
- * ("Exit code: 0", pass tallies) cannot invent a fake campaign desk.
+ * Desks come only from a plan artifact (structured derive / plan-step seed /
+ * plan.objective steppers). Freeform answers (repo-answer numbered prose,
+ * verify tallies) must never invent a campaign checklist.
  */
 export function reconcileExecutionDeskOnFinish(input: {
   plan?: PlanArtifact;
+  /** @deprecated Ignored for seeding — kept for call-site compatibility. */
   answer?: string;
   current?: TaskList;
 }): MaterializeExecutionDeskResult {
@@ -146,16 +148,33 @@ export function reconcileExecutionDeskOnFinish(input: {
       reasonCodes: ["tasklist_finish_keep_desk"],
     };
   }
-  const objective = input.plan?.objective?.trim() ?? "";
-  const seedText =
-    objective.length > 0
-      ? objective
-      : // No plan objective — only seed from answer when it still looks like
-        // steppers; evidence titles are rejected inside the seed helper.
-        input.answer;
+
+  if (!input.plan) {
+    if (discovery || weak) {
+      return {
+        status: "skipped",
+        softSeeded: false,
+        clearedWeak: true,
+        reasonCodes: [
+          discovery
+            ? "tasklist_cleared_discovery"
+            : "tasklist_cleared_weak_seed",
+          "tasklist_finish_no_plan_no_seed",
+        ],
+      };
+    }
+    return {
+      status: "skipped",
+      softSeeded: false,
+      clearedWeak: false,
+      reasonCodes: ["tasklist_finish_no_plan_no_seed"],
+    };
+  }
+
+  const objective = input.plan.objective?.trim() ?? "";
   const materialized = materializeExecutionDesk({
     plan: input.plan,
-    seedText,
+    ...(objective.length > 0 ? { seedText: objective } : {}),
     current: input.current,
   });
   if (
@@ -168,7 +187,7 @@ export function reconcileExecutionDeskOnFinish(input: {
       clearedWeak: materialized.clearedWeak || weak || discovery,
     };
   }
-  // Still discovery / empty after materialize → clear so Continue dies cleanly.
+  // Still discovery / empty after materialize → clear so fake CTAs die cleanly.
   if (discovery || weak) {
     return {
       status: "skipped",

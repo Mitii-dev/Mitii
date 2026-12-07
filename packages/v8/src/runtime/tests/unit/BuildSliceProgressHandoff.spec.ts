@@ -48,7 +48,17 @@ describe("buildSliceProgressHandoff", () => {
     expect(handoff.leftoverAnswer).toBeUndefined();
   });
 
-  it("builds progress + continue_checklist nextAction for open items", () => {
+  it("does not emit Continue from an open desk without a plan", () => {
+    const handoff = buildSliceProgressHandoff({
+      taskList,
+      appendLeftover: true,
+      advancedThisTurnIds: ["t1"],
+    });
+    expect(handoff.nextAction).toBeUndefined();
+    expect(handoff.leftoverAnswer).toBeUndefined();
+  });
+
+  it("builds progress + continue_checklist nextAction for plan-backed open items", () => {
     const handoff = buildSliceProgressHandoff({
       plan: {
         objective: "HTTP + React",
@@ -78,7 +88,7 @@ describe("buildSliceProgressHandoff", () => {
     });
     expect(handoff.nextAction).toEqual({
       kind: "continue_checklist",
-      prompt: "Continue with plan item 2/2: Add React cases",
+      prompt: "Continue: finish Add React cases",
     });
     expect(handoff.completedPlanStepIds).toEqual(["s1"]);
     expect(handoff.leftoverAnswer).toMatch(
@@ -87,8 +97,110 @@ describe("buildSliceProgressHandoff", () => {
     expect(handoff.leftoverAnswer).toMatch(
       /Next we still have \*\*Add React cases\*\* to implement/i,
     );
-    expect(handoff.leftoverAnswer).toMatch(/Want me to start the next slice/i);
-    expect(handoff.leftoverAnswer).toContain("Say **continue**");
+    expect(handoff.leftoverAnswer).toMatch(/say \*\*continue\*\* to finish/i);
+    expect(handoff.leftoverAnswer).not.toMatch(/start the next slice/i);
+  });
+
+  it("Continue drains remaining open desk rows (not one item at a time)", () => {
+    const multiOpen = {
+      schemaVersion: TASK_LIST_SCHEMA_VERSION,
+      source: "plan" as const,
+      purpose: "execution" as const,
+      items: [
+        {
+          id: "t1",
+          title: "HTTP desugar",
+          status: "done" as const,
+          sourceRef: "s1",
+        },
+        {
+          id: "t2",
+          title: "Wire suite.js",
+          status: "pending" as const,
+          sourceRef: "s2",
+        },
+        {
+          id: "t3",
+          title: "Add React cases",
+          status: "pending" as const,
+          sourceRef: "s3",
+        },
+      ],
+    };
+    const handoff = buildSliceProgressHandoff({
+      plan: {
+        objective: "HTTP redesign",
+        phases: [
+          {
+            id: "phase-change",
+            name: "Change",
+            steps: [
+              { id: "s1", intent: "HTTP" },
+              { id: "s2", intent: "suite" },
+              { id: "s3", intent: "React" },
+            ],
+          },
+        ],
+      },
+      taskList: multiOpen,
+      campaignActivePhaseName: "Change",
+      appendLeftover: true,
+      advancedThisTurnIds: ["t1"],
+    });
+    expect(handoff.nextAction).toEqual({
+      kind: "continue_checklist",
+      prompt: "Continue phase Change: finish remaining checklist (2 open)",
+    });
+    expect(handoff.leftoverAnswer).toMatch(
+      /Open checklist items remain — say \*\*continue\*\* to finish them this phase/i,
+    );
+  });
+
+  it("offers next phase only after the desk drains", () => {
+    const handoff = buildSliceProgressHandoff({
+      plan: {
+        objective: "HTTP + React",
+        phases: [
+          {
+            id: "phase-change",
+            name: "Change",
+            steps: [
+              { id: "s1", intent: "HTTP" },
+              { id: "s2", intent: "React" },
+            ],
+          },
+          {
+            id: "phase-verify",
+            name: "Verify",
+            steps: [{ id: "s3", intent: "Run checks" }],
+          },
+        ],
+      },
+      taskList: {
+        schemaVersion: TASK_LIST_SCHEMA_VERSION,
+        source: "plan",
+        purpose: "execution",
+        items: [
+          {
+            id: "t1",
+            title: "HTTP desugar",
+            status: "done",
+            sourceRef: "s1",
+          },
+          {
+            id: "t2",
+            title: "Add React cases",
+            status: "done",
+            sourceRef: "s2",
+          },
+        ],
+      },
+      completedPlanStepIds: ["s1", "s2"],
+    });
+    expect(handoff.nextAction).toEqual({
+      kind: "next_campaign_scope",
+      prompt: "Continue with the next phase: Verify",
+    });
   });
 
   it("honest leftover only claims advancedThisTurnIds", () => {
@@ -155,7 +267,7 @@ describe("buildSliceProgressHandoff", () => {
     expect(handoff.nextAction?.kind).toBe("next_campaign_scope");
   });
 
-  it("keeps repair continue_checklist even when nextPlanPhaseOffer is set", () => {
+  it("emits verify_repair nextAction even when nextPlanPhaseOffer is set", () => {
     const handoff = buildSliceProgressHandoff({
       taskList: {
         schemaVersion: TASK_LIST_SCHEMA_VERSION,
@@ -165,12 +277,12 @@ describe("buildSliceProgressHandoff", () => {
         items: [
           {
             id: "repair_fix",
-            title: "Address verification failures: node --test a.js",
+            title: "Verification failed · a.js",
             status: "active",
           },
           {
             id: "repair_reverify",
-            title: "Re-run verification for this change set",
+            title: "Re-run verification",
             status: "pending",
           },
         ],
@@ -178,9 +290,8 @@ describe("buildSliceProgressHandoff", () => {
       nextPlanPhaseOffer: "## Next phase available\n\n- B) Scope B",
     });
     expect(handoff.nextAction).toEqual({
-      kind: "continue_checklist",
-      prompt:
-        "Continue with verification repair: Address verification failures: node --test a.js",
+      kind: "verify_repair",
+      prompt: "Fix verification for a.js",
     });
   });
 
@@ -206,12 +317,12 @@ describe("buildSliceProgressHandoff", () => {
         items: [
           {
             id: "repair_fix",
-            title: "Address verification failures: node --test a.test.js",
+            title: "Verification failed · a.test.js",
             status: "active",
           },
           {
             id: "repair_reverify",
-            title: "Re-run verification for this change set",
+            title: "Re-run verification",
             status: "pending",
           },
         ],
@@ -223,10 +334,10 @@ describe("buildSliceProgressHandoff", () => {
       },
     );
     expect(leftover).toMatch(/verification still needs attention/i);
-    expect(leftover).toMatch(/Address verification failures/);
+    expect(leftover).toMatch(/Verification failed/);
     expect(leftover).toMatch(/Re-run verification/);
     expect(leftover).toMatch(/Failed via/);
-    expect(leftover).toMatch(/continue verification repair/i);
+    expect(leftover).toMatch(/Fix verification/i);
     expect(leftover).not.toMatch(/start the next slice/i);
     expect(leftover).not.toMatch(/is done\./);
   });

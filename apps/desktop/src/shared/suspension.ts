@@ -26,6 +26,8 @@ export interface DesktopSuspension {
   clarificationOptions?: ClarificationOption[];
   continuePrompt?: string;
   planText?: string;
+  /** Workspace-relative markdown path under `.mitii/plans/` when saved. */
+  savedPlanPath?: string;
   /** Structured plan when kind is plan_approval_required. */
   plan?: {
     objective: string;
@@ -171,6 +173,10 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
     }
   }
 
+  const savedPlanPath =
+    asString(s.savedPlanPath) ??
+    asString((record as { savedPlanPath?: unknown }).savedPlanPath);
+
   return {
     runId,
     kind,
@@ -186,6 +192,7 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
       ? { continuePrompt: asString(s.continuePrompt) }
       : {}),
     ...(planText ? { planText } : {}),
+    ...(savedPlanPath ? { savedPlanPath } : {}),
     ...(planView ? { plan: planView } : {}),
     ...(approval ? { approval } : {}),
     ...(grantExpansion ? { grantExpansion } : {}),

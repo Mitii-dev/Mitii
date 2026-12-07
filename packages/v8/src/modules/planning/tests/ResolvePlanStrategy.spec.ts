@@ -152,6 +152,7 @@ describe("resolvePlanStrategyRules", () => {
   it("resolves to plan_from_ask for a Quick exploration depth even with wide scope", () => {
     const decision = resolvePlanStrategyRules(
       input({
+        mode: "agent",
         explorationDepth: "quick",
         evidence: { ...input().evidence, primaryIntent: "feature" },
         buildEvidence: undefined,
@@ -160,6 +161,29 @@ describe("resolvePlanStrategyRules", () => {
 
     expect(decision.strategy).toBe("plan_from_ask");
     expect(decision.skipDiscover).toBe(true);
+  });
+
+  it("plan mode never plan_from_ask on known small surfaces", () => {
+    const decision = resolvePlanStrategyRules(
+      input({
+        mode: "plan",
+        route: "plan",
+        explorationDepth: "auto",
+        evidence: {
+          ...input().evidence,
+          primaryIntent: "feature",
+          clarity: "clear",
+          taskSize: "small",
+          targets: [
+            { kind: "file", value: "src/App.jsx", explicit: true },
+          ],
+        },
+        knownPathHints: ["src/App.jsx"],
+        buildEvidence: undefined,
+      }),
+    );
+    expect(decision.strategy).toBe("discover_and_plan");
+    expect(decision.skipDiscover).toBe(false);
   });
 
   it("resolves to discover_and_plan for a Deep/Auto wide-scope feature ask with no repair evidence", () => {

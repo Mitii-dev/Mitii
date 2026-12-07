@@ -13,6 +13,7 @@ export type {
   PlanStrategySource,
 } from "./ResolvePlanStrategy";
 export { applyDiscoveredPlanDraft } from "./ApplyDiscoveredPlanDraft";
+export { mergePlanArtifacts } from "./MergePlanArtifacts";
 export { validatePlan } from "./ValidatePlan";
 export type { ValidatePlanResult } from "./ValidatePlan";
 export { applyPlanWorkingSets } from "./ApplyPlanWorkingSets";

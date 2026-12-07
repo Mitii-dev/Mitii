@@ -5,13 +5,15 @@ import type { DesktopSuspension } from '../../shared/suspension.js';
 interface ApprovalCardProps {
   suspension: DesktopSuspension;
   busy?: boolean;
-  /** Composer mode — Build switches to agent and implements. */
+  /** Composer mode — Build / Switch to Agent implements in Agent. */
   mode?: string;
   onApprove: () => void;
   onDeny: () => void;
   onClarify: (answer: string) => void;
   onContinue: (guidance?: string) => void;
   onStop: () => void;
+  /** Open the saved `.mitii/plans/*.md` companion file. */
+  onOpenPlanFile?: (path: string) => void;
 }
 
 function isHollowPlanNeed(suspension: DesktopSuspension): boolean {
@@ -24,12 +26,13 @@ function isHollowPlanNeed(suspension: DesktopSuspension): boolean {
 export function ApprovalCard({
   suspension,
   busy,
-  mode: _mode,
+  mode,
   onApprove,
   onDeny,
   onClarify,
   onContinue,
   onStop,
+  onOpenPlanFile,
 }: ApprovalCardProps) {
   const [clarifyText, setClarifyText] = useState('');
   const isClarify = suspension.kind === 'clarification_required';
@@ -40,7 +43,9 @@ export function ApprovalCard({
   const approval = suspension.approval;
   const options = suspension.clarificationOptions ?? [];
   const planSteps = suspension.plan?.steps ?? [];
-  // Long plans start collapsed so Build stays above the fold.
+  const savedPlanPath = suspension.savedPlanPath?.trim() || undefined;
+  const switchToAgent = isPlan || (isHollowPlan && mode === 'plan');
+  // Long plans start collapsed so Switch to Agent stays above the fold.
   const [planExpanded, setPlanExpanded] = useState(
     () => planSteps.length > 0 && planSteps.length <= 6,
   );
@@ -50,7 +55,7 @@ export function ApprovalCard({
     : isClarify
       ? 'Clarification needed'
       : isPlan
-        ? 'Plan'
+        ? 'Plan ready'
         : isContinue
           ? 'Continue to finish edits'
           : isGrant
@@ -59,7 +64,7 @@ export function ApprovalCard({
 
   // Chips carry the options — keep the card prompt short when choices exist.
   const prompt = isHollowPlan
-    ? 'Review, then build.'
+    ? 'Review, then switch to Agent to build. Or type a follow-up (e.g. “replan it”) in chat.'
     : isClarify
       ? options.length > 0
         ? 'Pick a scope below to continue.'
@@ -69,12 +74,10 @@ export function ApprovalCard({
       : (isContinue
           ? suspension.continuePrompt ?? suspension.rationale
           : isPlan
-            ? suspension.plan?.objective
-              ? undefined
-              : 'Review the plan, then build.'
+            ? 'Switch to Agent to implement, or type a follow-up in chat to replan.'
             : suspension.rationale) ??
         (isPlan
-          ? 'Review the plan, then build.'
+          ? 'Switch to Agent to implement, or type a follow-up in chat to replan.'
           : 'I need a bit more detail before continuing.');
 
   return (
@@ -105,6 +108,24 @@ export function ApprovalCard({
           <span className="mono">
             {planSteps.length} step{planSteps.length === 1 ? '' : 's'}
           </span>
+        </div>
+      ) : null}
+
+      {isPlan && savedPlanPath ? (
+        <div className="approval-meta">
+          {onOpenPlanFile ? (
+            <button
+              type="button"
+              className="btn-ghost mono"
+              disabled={busy}
+              onClick={() => onOpenPlanFile(savedPlanPath)}
+              title={`Open ${savedPlanPath}`}
+            >
+              {savedPlanPath}
+            </button>
+          ) : (
+            <span className="mono">{savedPlanPath}</span>
+          )}
         </div>
       ) : null}
 
@@ -199,7 +220,7 @@ export function ApprovalCard({
               disabled={busy}
               onClick={() => onClarify('go ahead')}
             >
-              Build
+              {switchToAgent ? 'Switch to Agent' : 'Build'}
             </button>
             <button type="button" className="btn-ghost" disabled={busy} onClick={onStop}>
               Stop
@@ -241,10 +262,10 @@ export function ApprovalCard({
               disabled={busy}
               onClick={onApprove}
             >
-              {isPlan ? 'Build' : 'Approve'}
+              {isPlan ? 'Switch to Agent' : 'Approve'}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={onDeny}>
-              {isPlan ? 'Discard' : 'Deny'}
+              {isPlan ? 'Keep in Plan' : 'Deny'}
             </button>
             <button type="button" className="btn-ghost" disabled={busy} onClick={onStop}>
               Stop

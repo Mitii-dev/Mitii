@@ -81,7 +81,10 @@ export async function executeRuntimeStart(
   const runId = through.store.getStore().runId;
   // decided / context_ready / prompt_ready are emitted inside runThroughTurnLoop
   // before the model turn loop so hosts see progress during provider waits.
-  const usageSketch = buildRuntimeUsageSketch(through.turnLoop);
+  const usageSketch = buildRuntimeUsageSketch(
+    through.turnLoop,
+    through.planPipeline,
+  );
   const storeHydrated = through.hydratedFromSnapshot === true;
   const contextBundle = through.store.getSlice<ContextBundleSketch>(
     "contextBundle",

@@ -40,17 +40,27 @@ describe("applyContinuityBias", () => {
     expect(result.preferredRoute).toBe("execute");
   });
 
-  it("open checklist continues execute without re-plan", () => {
-    const result = applyContinuityBias({
+  it("open checklist continues execute only on continue turns", () => {
+    const continued = applyContinuityBias({
       mode: "agent",
-      turnKind: "follow_up",
+      turnKind: "continue",
       endingPosture: "mutated",
       interactionIntent: "unknown",
       primaryTaskIntent: "feature",
       openExecutionChecklist: true,
     });
-    expect(result.preferredRoute).toBe("execute");
-    expect(result.reasonCodes).toContain("continuity_open_checklist");
+    expect(continued.preferredRoute).toBe("execute");
+    expect(continued.reasonCodes).toContain("continuity_open_checklist");
+
+    const followUp = applyContinuityBias({
+      mode: "agent",
+      turnKind: "follow_up",
+      endingPosture: "mutated",
+      interactionIntent: "act",
+      primaryTaskIntent: "config",
+      openExecutionChecklist: true,
+    });
+    expect(followUp.reasonCodes).not.toContain("continuity_open_checklist");
   });
 
   it("never promotes ask mode", () => {

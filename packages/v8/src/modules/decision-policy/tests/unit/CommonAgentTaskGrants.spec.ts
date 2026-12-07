@@ -362,4 +362,29 @@ describe("common agent task grants", () => {
       [];
     expect(prefixes).toEqual(expect.arrayContaining(["npm", "pnpm", "npx"]));
   });
+
+  it("agent execute grants with git_write include restore/clean prefixes", () => {
+    const message = "Install lodash and update package.json";
+    const decision = decideAgent(message, {
+      primaryTaskIntent: "dependency",
+      taskAnalysis: {
+        scope: "repository",
+        targets: [
+          { kind: "file", value: "package.json", explicit: true },
+        ],
+      },
+    });
+    expect(decision.toolGrant.allowedEffects).toContain("git_write");
+    expect(decision.reasonCodes).toContain("git_write_command_prefixes");
+    const prefixes =
+      decision.toolGrant.commandRules?.flatMap((rule) => rule.prefixes) ?? [];
+    expect(prefixes).toEqual(
+      expect.arrayContaining([
+        "git restore",
+        "git clean",
+        "git stash",
+        "git reset",
+      ]),
+    );
+  });
 });

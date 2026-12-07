@@ -1,11 +1,19 @@
 /**
  * Finish-path desk policy: verify-repair seal/update/restore, then weak-desk reconcile.
  * Keeps AssembleRuntimeStartResult under the line-budget and owns one action.
+ *
+ * Trust rule: open campaign keeps Plan Continue. Repair seals only after the
+ * campaign has no open items (or the user is already on the repair desk).
+ * Review/answer routes never invent Address verification as the live desk.
  */
 
 import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
+import { syncCampaignStateOnStore } from "../campaign";
 import { reconcileExecutionDeskOnFinish } from "../plan/MaterializeExecutionDesk";
+import { allowsVerifyRepairSeal } from "./AllowsVerifyRepairSeal";
+import { deferVerifyRepairOnOpenCampaign } from "./DeferVerifyRepairOnOpenCampaign";
+import { promotePendingVerifyRepair } from "./PromotePendingVerifyRepair";
 import {
   clearOrRestoreAfterVerifyPass,
   isVerifyDeskSoftPass,
@@ -20,6 +28,29 @@ export type FinishDeskStore = {
   setSlice: (key: string, value: unknown) => void;
 };
 
+function failureFieldsFromInput(input: {
+  agentEvidence?: AgentVerifyEvidence;
+  runnerStatus?: string;
+  checksRun?: readonly string[];
+  changedFiles: readonly string[];
+  editsLanded: boolean;
+}) {
+  const failureNote =
+    input.agentEvidence?.note ??
+    (input.runnerStatus
+      ? `Verification ${input.runnerStatus}`
+      : "Verification failed");
+  return {
+    failureNote,
+    ...(input.agentEvidence?.command
+      ? { failedCommand: input.agentEvidence.command }
+      : {}),
+    ...(input.agentEvidence?.hint ? { hint: input.agentEvidence.hint } : {}),
+    ...(input.checksRun?.length ? { checksRun: input.checksRun } : {}),
+    ...(input.editsLanded ? { changedFiles: input.changedFiles } : {}),
+  };
+}
+
 export function applyFinishDeskPolicy(input: {
   store: FinishDeskStore;
   mode: "ask" | "plan" | "agent";
@@ -33,26 +64,16 @@ export function applyFinishDeskPolicy(input: {
   changedFiles: readonly string[];
   editsLanded: boolean;
   answer?: string;
+  /** Decision route — review/answer must not seal repair into the Plan strip. */
+  route?: string;
 }): { reasonCodes: string[] } {
   const reasonCodes: string[] = [];
   const { store, mode } = input;
 
   if (mode === "agent" && input.sealRepair) {
     const currentDesk = store.getSlice<TaskList>("taskList");
-    const failureNote =
-      input.agentEvidence?.note ??
-      (input.runnerStatus
-        ? `Verification ${input.runnerStatus}`
-        : "Verification failed");
-    const failureFields = {
-      failureNote,
-      ...(input.agentEvidence?.command
-        ? { failedCommand: input.agentEvidence.command }
-        : {}),
-      ...(input.agentEvidence?.hint ? { hint: input.agentEvidence.hint } : {}),
-      ...(input.checksRun?.length ? { checksRun: input.checksRun } : {}),
-      ...(input.editsLanded ? { changedFiles: input.changedFiles } : {}),
-    };
+    const failureFields = failureFieldsFromInput(input);
+
     if (currentDesk && isVerifyRepairDesk(currentDesk)) {
       store.setSlice(
         "taskList",
@@ -62,14 +83,30 @@ export function applyFinishDeskPolicy(input: {
           editsLanded: input.editsLanded,
         }),
       );
+      store.setSlice("verifyRepairPending", undefined);
       reasonCodes.push("tasklist_updated_verify_repair");
-    } else {
-      if (currentDesk && !isVerifyRepairDesk(currentDesk)) {
-        store.setSlice("priorExecutionTaskList", currentDesk);
-      }
-      store.setSlice("taskList", sealVerifyRepairDesk(failureFields));
-      reasonCodes.push("tasklist_sealed_verify_repair");
+      return { reasonCodes };
     }
+
+    const deferred = deferVerifyRepairOnOpenCampaign({
+      store,
+      ...failureFields,
+    });
+    if (deferred.deferred) {
+      return { reasonCodes: deferred.reasonCodes };
+    }
+
+    if (!allowsVerifyRepairSeal(input.route)) {
+      reasonCodes.push("tasklist_verify_repair_skipped_non_execute_route");
+      return { reasonCodes };
+    }
+
+    if (currentDesk && !isVerifyRepairDesk(currentDesk)) {
+      store.setSlice("priorExecutionTaskList", currentDesk);
+    }
+    store.setSlice("taskList", sealVerifyRepairDesk(failureFields));
+    store.setSlice("verifyRepairPending", undefined);
+    reasonCodes.push("tasklist_sealed_verify_repair");
     return { reasonCodes };
   }
 
@@ -86,6 +123,7 @@ export function applyFinishDeskPolicy(input: {
     });
 
   if (mode === "agent" && softPass) {
+    store.setSlice("verifyRepairPending", undefined);
     const currentDesk = store.getSlice<TaskList>("taskList");
     if (isVerifyRepairDesk(currentDesk)) {
       const restored = clearOrRestoreAfterVerifyPass({
@@ -95,6 +133,16 @@ export function applyFinishDeskPolicy(input: {
       store.setSlice("taskList", restored.taskList);
       store.setSlice("priorExecutionTaskList", undefined);
       reasonCodes.push(...restored.reasonCodes);
+    }
+  }
+
+  if (mode === "agent" && !input.sealRepair && !softPass) {
+    const promoted = promotePendingVerifyRepair({
+      store,
+      ...(input.route ? { route: input.route } : {}),
+    });
+    if (promoted.promoted) {
+      return { reasonCodes: promoted.reasonCodes };
     }
   }
 
@@ -120,6 +168,13 @@ export function applyFinishDeskPolicy(input: {
     store.setSlice("taskList", undefined);
     reasonCodes.push(...reconciled.reasonCodes);
   }
+
+  const campaignSync = syncCampaignStateOnStore({
+    store,
+    plan: store.getSlice<PlanArtifact>("planArtifact"),
+    taskList: store.getSlice<TaskList>("taskList"),
+  });
+  reasonCodes.push(...campaignSync.reasonCodes);
 
   return { reasonCodes };
 }

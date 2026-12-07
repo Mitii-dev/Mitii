@@ -19,7 +19,8 @@ export const discoveredPlanDraftSchema = z
   .object({
     objective: z.string().min(1).max(1_000).optional(),
     openQuestions: z.array(z.string().min(1).max(500)).max(8).optional(),
-    steps: z.array(discoveredPlanStepSchema).max(10),
+    // Keep in sync with DISCOVERED_PLAN_POLICY.maxSteps + JSON schema.
+    steps: z.array(discoveredPlanStepSchema).max(12),
   })
   .strict();
 

@@ -169,6 +169,24 @@ export function resolvePlanStrategyRules(
     );
   }
 
+  // Plan mode must always discover+draft (never plan_from_ask / quick skip).
+  // Officer taskBand=small + known App.jsx focus was skipping the draft LLM
+  // and hollow-clarifying clear multi-phase Build asks in ~2s.
+  if (input.mode === "plan") {
+    return sanitizeStrategy(
+      {
+        schemaVersion: 1,
+        strategy: "discover_and_plan",
+        rationale:
+          "Plan mode always runs bounded discovery before drafting a Build-ready plan.",
+        skipDiscover: false,
+        useBuildEvidence: inScopeErrorCount >= 1,
+        confidence: 0.9,
+      },
+      input,
+    );
+  }
+
   if (input.explorationDepth === "quick") {
     return sanitizeStrategy(
       {

@@ -50,5 +50,13 @@ Output (illustrative, abbreviated):
 { "status": "applied", "reasonCodes": ["task_list_replaced"] }
 ```
 
+## Campaign attachment
+`deriveFromPlan` / refill scope to the **active plan phase** (heavy unit). Overflow refill advances to the next phase when the current window is exhausted. Discovery and open-questions skeletons never own Continue.
+
+Host **Continue** means finish the open desk this turn (all remaining rows). Human gates are **phase** boundaries (`Continue with the next phase: …`), not each checklist item.
+
+The live desk is carried only on Continue turns/prompts (`shouldCarryCampaignDesk`). New / steer / unrelated follow-ups drop the sticky desk so leftover CTAs cannot hijack a new work unit.
+
 ## Non-responsibilities
 Does not plan, run tools, verify work, or persist host UI state.
+

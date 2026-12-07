@@ -10,6 +10,7 @@ import { DatabaseModeBanner, isDatabaseMcpServer } from './DatabaseModeBanner.js
 import { ComposerReviewStrip } from './ComposerReviewStrip.js';
 import { ContinueSliceBar } from './ContinueSliceBar.js';
 import { PlanFollowStrip } from './PlanFollowStrip.js';
+import { VerifyRepairOffer } from './VerifyRepairOffer.js';
 import { fetchCheckpoints, restoreCheckpoint, shortPath } from '../api.js';
 import { type CSSProperties } from 'react';
 import type { AppModel } from '../app/useAppModel.js';
@@ -90,11 +91,17 @@ export function ChatComposer({ m }: { m: AppModel }) {
       <PendingPlanBanner
         visible={
           showPendingPlanBuild &&
-          suspension?.kind !== 'plan_approval_required'
+          suspension?.kind !== 'plan_approval_required' &&
+          suspension?.kind !== 'clarification_required' &&
+          suspension?.kind !== 'continue_required'
         }
         busy={busy}
-        description="Build to implement it."
-        primaryLabel="Build"
+        description={
+          mode === 'plan'
+            ? 'Type a follow-up to replan (e.g. “replan with tests first”), or switch to Agent to build.'
+            : 'Switch to Agent to implement it.'
+        }
+        primaryLabel="Switch to Agent"
         onExecuteInAgent={executePendingPlan}
         onDismiss={dismissPendingPlan}
       />
@@ -242,13 +249,18 @@ export function ChatComposer({ m }: { m: AppModel }) {
           }}
         />
       ) : null}
+      {m.showVerifyRepairOffer ? (
+        <VerifyRepairOffer
+          title={m.runOffer?.label || 'Verification failed'}
+          detail={m.runOffer?.detail ?? m.pendingNextActionPrompt ?? undefined}
+          busy={busy}
+          onFix={m.continueVerifyRepair}
+          onDismiss={m.dismissVerifyRepair}
+        />
+      ) : null}
       {m.showContinueSliceBar ? (
         <ContinueSliceBar
-          title={
-            m.pendingTaskList?.items.find(
-              (item) => item.status === 'pending' || item.status === 'active',
-            )?.title ?? m.pendingNextActionPrompt ?? undefined
-          }
+          title={m.runOffer?.label || m.pendingNextActionPrompt || undefined}
           busy={busy}
           onContinue={m.continueNextSlice}
         />

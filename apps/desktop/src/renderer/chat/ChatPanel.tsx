@@ -59,6 +59,11 @@ export function ChatPanel({ m }: { m: AppModel }) {
           onClarify={onClarifySuspension}
           onContinue={onContinueSuspension}
           onStop={onStopSuspension}
+          onOpenPlanFile={(path) => {
+            m.setLayout('code');
+            m.setWorkspaceSide('explorer');
+            m.setOpenPathRequest({ path, view: 'file' });
+          }}
         />
       ) : null}
 

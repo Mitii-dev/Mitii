@@ -19,6 +19,14 @@ export type {
   RunDiscoveryPassInput,
   RunDiscoveryPassResult,
 } from "./RunDiscoveryPass";
+export { runDiscoveryModelLoop } from "./RunDiscoveryModelLoop";
+export type {
+  RunDiscoveryModelLoopInput,
+  RunDiscoveryModelLoopResult,
+} from "./RunDiscoveryModelLoop";
+export { discoveryToolDefinitions } from "./DiscoveryToolSchemas";
+export { filterPackFocusForObjective } from "./FilterPackFocusForObjective";
+export type { FilterPackFocusForObjectiveResult } from "./FilterPackFocusForObjective";
 export {
   pickRootPeekPaths,
   peekDiscoveryFromWorkspaceRoot,

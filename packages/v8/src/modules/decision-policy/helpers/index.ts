@@ -14,6 +14,9 @@ export {
   looksLikeAgentExecuteContinue,
   looksLikeAgentMutationRequest,
 } from "./RouteMessageSignals";
+export { shouldSealAgentPlanFirst } from "./ShouldSealAgentPlanFirst";
+export type { ShouldSealAgentPlanFirstInput } from "./ShouldSealAgentPlanFirst";
+export { GIT_WRITE_COMMAND_PREFIXES } from "./GitWriteCommandPrefixes";
 export {
   hasClarificationTail,
   normalizeRouteMessage,

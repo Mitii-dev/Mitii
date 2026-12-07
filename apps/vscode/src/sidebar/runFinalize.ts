@@ -1,3 +1,4 @@
+import { resolveCampaignSurface, type AgentMode } from '@mitii/sdk';
 import {
   appendTurn,
   loadCheckpoints,
@@ -17,6 +18,7 @@ import { runEventToActivity } from '../hostAsk.js';
 import { planViewFromArtifact } from '../planView.js';
 import { savePlanToWorkspace } from '../planStore.js';
 import type { WebviewToHostMessage } from '../protocol.js';
+import { formatRunOffer } from '../runReport.js';
 import { saveTaskListToWorkspace } from '../taskStore.js';
 import type { SidebarContext } from './context.js';
 import { resolvePendingFixFindings } from './reviewFindingsSync.js';
@@ -123,12 +125,22 @@ export async function finalizeRun(
               savedPlanPath,
             })
           : null;
-  if (outcome.result.taskList) {
+  const engineMode: AgentMode =
+    message.mode === 'plan' || message.mode === 'agent'
+      ? message.mode
+      : message.mode === 'database'
+        ? 'ask'
+        : 'ask';
+  const campaignSurface = resolveCampaignSurface({
+    mode: engineMode,
+    ...(message.mode === 'review' ? { uiMode: 'review' as const } : {}),
+    ...(message.mode === 'database' ? { uiMode: 'database' as const } : {}),
+    taskList: outcome.result.taskList,
+    nextAction: outcome.result.nextAction,
+  });
+  if (outcome.result.taskList && campaignSurface.allowPersistDesk) {
     const root = ctx.effectiveRoot();
-    const isDiscoveryTask =
-      outcome.result.taskList.purpose === 'discovery' ||
-      outcome.result.taskList.source === 'discovery';
-    if (root && !isDiscoveryTask) {
+    if (root) {
       try {
         const saved = saveTaskListToWorkspace({
           workspaceRoot: root,
@@ -142,6 +154,9 @@ export async function finalizeRun(
         );
       }
     }
+  }
+  for (const line of formatRunOffer(outcome.result, engineMode)) {
+    ctx.channel.appendLine(line);
   }
 
   const changeRoot = ctx.effectiveRoot();
@@ -218,7 +233,9 @@ export async function finalizeRun(
     ...(usedPlanHandoff && outcome.result.status === 'completed'
       ? { clearPendingPlan: true }
       : {}),
-    pendingTaskList: outcome.result.taskList ?? null,
+    pendingTaskList: campaignSurface.allowPersistDesk
+      ? (outcome.result.taskList ?? null)
+      : null,
     tokenUsage: ctx.tokens.usage,
   });
   ctx.session.activeThreadId = store.activeThreadId;

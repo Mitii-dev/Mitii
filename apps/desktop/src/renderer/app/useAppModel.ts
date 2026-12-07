@@ -51,7 +51,7 @@ export function useAppModel() {
   const g17 = useWorkspaceSwitch({ ...g3, ...g1, ...g0, ...g14, ...g10 });
   const g18 = useMentionSuggest({ ...g2, ...g1, ...g5 });
   const g19 = useSettingsActions({ ...g1, ...g3, ...g10, ...g5, ...g0 });
-  const g20 = useModeChange({ ...g2, ...g1, ...g19, ...g10 });
+  const g20 = useModeChange({ ...g2, ...g1, ...g19, ...g10, ...g3 });
   const g21 = useThreadActions({ ...g14, ...g3, ...g13, ...g1, ...g0 });
   const g22 = useRunResume({ ...g1, ...g3, ...g14, ...g2, ...g7, ...g10, ...g15, ...g0, ...g13 });
   const g23 = useRunSubmit({ ...g2, ...g1, ...g3, ...g0, ...g14, ...g7, ...g10, ...g15, ...g13 });

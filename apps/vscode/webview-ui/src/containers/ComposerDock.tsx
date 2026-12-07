@@ -25,6 +25,8 @@ export function ComposerDock({ api }: { api: AppApi }) {
     filteredSkillSuggestions,
     fixReviewFindings,
     followingPlan,
+    showPlanContinue,
+    continueNextPlanStep,
     index,
     insertMention,
     mode,
@@ -71,7 +73,11 @@ export function ComposerDock({ api }: { api: AppApi }) {
       }
     >
       <PendingPlanBanner
-        visible={Boolean(pendingPlan) && mode !== 'agent'}
+        visible={
+          Boolean(pendingPlan) &&
+          (mode === 'plan' || mode === 'agent') &&
+          !showPlanContinue
+        }
         onExecuteInAgent={executePendingPlan}
         onDismiss={() => {
           setPendingPlan(null);
@@ -85,6 +91,9 @@ export function ComposerDock({ api }: { api: AppApi }) {
           plan={plan}
           running={running}
           onOpenPlanFile={openFile}
+          onContinueNext={
+            showPlanContinue ? continueNextPlanStep : undefined
+          }
         />
       ) : null}
 

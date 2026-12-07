@@ -85,4 +85,121 @@ describe("applyFinishDeskPolicy", () => {
     expect(result.reasonCodes).not.toContain("tasklist_sealed_verify_repair");
     expect(store.getSlice("taskList")).toEqual(campaign);
   });
+
+  it("defers seal while campaign still has open items", () => {
+    const store = memoryStore({ taskList: campaign });
+    const result = applyFinishDeskPolicy({
+      store,
+      mode: "agent",
+      sealRepair: true,
+      verifyPassed: false,
+      finishStatus: "completed",
+      route: "execute",
+      agentEvidence: {
+        note: "Failed via `node --test a.js` (exit 1)",
+        outcome: "failed",
+        command: "node --test a.js",
+        exitCode: 1,
+        scope: "selective",
+      },
+      changedFiles: ["packages/checks/src/suite.js"],
+      editsLanded: true,
+    });
+    expect(result.reasonCodes).toContain(
+      "tasklist_verify_repair_deferred_open_campaign",
+    );
+    expect(store.getSlice("taskList")).toEqual(campaign);
+    expect(store.getSlice("verifyRepairPending")?.title).toBe(
+      VERIFY_REPAIR_DESK_TITLE,
+    );
+  });
+
+  it("skips seal on repository_answer even with no campaign", () => {
+    const store = memoryStore({});
+    const result = applyFinishDeskPolicy({
+      store,
+      mode: "agent",
+      sealRepair: true,
+      verifyPassed: false,
+      finishStatus: "completed",
+      route: "repository_answer",
+      agentEvidence: {
+        note: "Failed via `npm test` (exit 1)",
+        outcome: "failed",
+        command: "npm test",
+        exitCode: 1,
+        scope: "broad",
+      },
+      changedFiles: [],
+      editsLanded: false,
+    });
+    expect(result.reasonCodes).toContain(
+      "tasklist_verify_repair_skipped_non_execute_route",
+    );
+    expect(store.getSlice("taskList")).toBeUndefined();
+  });
+
+  it("seals repair when campaign has no open items on execute", () => {
+    const doneCampaign = {
+      ...campaign,
+      items: [
+        { id: "s1", title: "HTTP desugar", status: "done" as const },
+        { id: "s2", title: "Session continuity", status: "done" as const },
+      ],
+    };
+    const store = memoryStore({ taskList: doneCampaign });
+    const result = applyFinishDeskPolicy({
+      store,
+      mode: "agent",
+      sealRepair: true,
+      verifyPassed: false,
+      finishStatus: "completed",
+      route: "execute",
+      agentEvidence: {
+        note: "Failed via `node --test a.js` (exit 1)",
+        outcome: "failed",
+        command: "node --test a.js",
+        exitCode: 1,
+        scope: "selective",
+      },
+      changedFiles: ["packages/checks/src/suite.js"],
+      editsLanded: true,
+    });
+    expect(result.reasonCodes).toContain("tasklist_sealed_verify_repair");
+    expect(store.getSlice("taskList")?.title).toBe(VERIFY_REPAIR_DESK_TITLE);
+    expect(store.getSlice("priorExecutionTaskList")).toEqual(doneCampaign);
+  });
+
+  it("promotes stashed repair after campaign empties", () => {
+    const doneCampaign = {
+      ...campaign,
+      items: [
+        { id: "s1", title: "HTTP desugar", status: "done" as const },
+        { id: "s2", title: "Session continuity", status: "done" as const },
+      ],
+    };
+    const pending = sealVerifyRepairDesk({
+      failureNote: "Failed via `node --test a.js` (exit 1)",
+      failedCommand: "node --test a.js",
+    });
+    const store = memoryStore({
+      taskList: doneCampaign,
+      verifyRepairPending: pending,
+    });
+    const result = applyFinishDeskPolicy({
+      store,
+      mode: "agent",
+      sealRepair: false,
+      verifyPassed: false,
+      finishStatus: "completed",
+      route: "execute",
+      changedFiles: [],
+      editsLanded: false,
+    });
+    expect(result.reasonCodes).toContain(
+      "tasklist_sealed_verify_repair_from_pending",
+    );
+    expect(store.getSlice("taskList")).toEqual(pending);
+    expect(store.getSlice("verifyRepairPending")).toBeUndefined();
+  });
 });

@@ -18,8 +18,8 @@ import { normalizeRepoPathText } from "../../repository-state";
 /**
  * Apply a `discover_and_plan` model draft onto the deterministic discovery
  * skeleton. Change+Verify steps are replaced (not index-overwritten) so the
- * model can add or drop rows. The skeleton already has no Discover phase
- * because the strategy set `skipDiscover: true`.
+ * model can add or drop rows. Discover phases are dropped — live research
+ * already ran; never map draft Change rows onto Discover.
  */
 export function applyDiscoveredPlanDraft(params: {
   skeleton: PlanArtifact;
@@ -28,12 +28,14 @@ export function applyDiscoveredPlanDraft(params: {
 }): PlanArtifact {
   const allowlist = buildTargetAllowlist(params.input);
   const grouped = groupByPhase(params.draft, allowlist, params.input);
-  const phases = params.skeleton.phases.map((phase) =>
-    replacePhaseSteps({
-      phase,
-      entries: grouped.get(phaseKind(phase)) ?? [],
-    }),
-  );
+  const phases = params.skeleton.phases
+    .filter((phase) => phaseKind(phase) !== "discover")
+    .map((phase) =>
+      replacePhaseSteps({
+        phase,
+        entries: grouped.get(phaseKind(phase) as "change" | "verify") ?? [],
+      }),
+    );
 
   return {
     ...params.skeleton,
@@ -78,13 +80,25 @@ function replacePhaseSteps(params: {
   const coveredTargets = new Set(
     drafted.flatMap((step) => step.targetRefs.map(normalizePath)),
   );
+  // Keep uncovered surface rows only when they look like real edit targets —
+  // never backfill discovery_root_peek / glob evidence as "Edit README.md".
   const backfill = params.phase.steps
     .filter((step) => step.id.startsWith("step-change-surface-"))
+    .filter((step) => !isDiscoveryEvidenceOnlyStep(step))
     .filter((step) =>
       step.targetRefs.some((target) => !coveredTargets.has(normalizePath(target))),
     )
     .slice(0, Math.max(0, limit - drafted.length));
   return { ...params.phase, steps: [...drafted, ...backfill].slice(0, limit) };
+}
+
+function isDiscoveryEvidenceOnlyStep(step: PlanStep): boolean {
+  const blob = `${step.actionSummary} ${step.intent}`.toLowerCase();
+  return (
+    blob.includes("discovery_root_peek") ||
+    blob.includes("discovery_root_glob") ||
+    blob.includes("situation_pack_surroundings")
+  );
 }
 
 function groupByPhase(
@@ -210,8 +224,13 @@ function resolveScaffoldMappingForInput(input: PlanningParsedInput) {
   });
 }
 
-function phaseKind(phase: PlanPhase): DiscoveredPlanStep["phaseHint"] {
+function phaseKind(
+  phase: PlanPhase,
+): DiscoveredPlanStep["phaseHint"] | "discover" {
   const normalized = phase.name.toLowerCase();
+  if (/discover|inspect|research|recon|investigate/.test(normalized)) {
+    return "discover";
+  }
   return /verify|test|check/.test(normalized) ? "verify" : "change";
 }
 

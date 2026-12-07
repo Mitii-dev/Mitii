@@ -10,6 +10,7 @@ import { isTerminalTaskStatus } from "./1-apply-update";
 import {
   buildTaskItem,
   collectConcretePlanStepCandidates,
+  resolveActivePlanPhaseId,
 } from "./3-derive-from-plan";
 
 /**
@@ -30,14 +31,30 @@ export function refillTaskListFromPlan(params: {
     return unchanged(params.current);
   }
 
-  const candidates = collectConcretePlanStepCandidates(params.plan);
+  // Stay on the current phase window; advance to the next heavy unit when empty.
+  const activePhaseId = resolveActivePhaseFromDesk(params.current, params.plan);
+  let candidates = collectConcretePlanStepCandidates(params.plan, {
+    phaseId: activePhaseId ?? undefined,
+    completedStepIds: params.completedStepIds,
+  });
+  if (candidates.length === 0) {
+    candidates = collectConcretePlanStepCandidates(params.plan, {
+      completedStepIds: params.completedStepIds,
+    });
+  }
   if (candidates.length === 0) {
     return unchanged(params.current);
   }
 
-  const planStepIds = new Set(candidates.map((candidate) => candidate.step.id));
+  // Accept desks derived from any plan step (including a prior phase we just finished).
+  const allPlanStepIds = new Set(
+    collectConcretePlanStepCandidates(params.plan, { phaseId: null }).map(
+      (candidate) => candidate.step.id,
+    ),
+  );
   const stillPlanDerived = params.current.items.some(
-    (item) => item.sourceRef !== undefined && planStepIds.has(item.sourceRef),
+    (item) =>
+      item.sourceRef !== undefined && allPlanStepIds.has(item.sourceRef),
   );
   if (!stillPlanDerived) {
     return unchanged(params.current);
@@ -126,6 +143,31 @@ function sameIds(left: readonly TaskItem[], right: readonly TaskItem[]): boolean
     return false;
   }
   return left.every((item, index) => item.id === right[index]?.id);
+}
+
+/** Infer the desk's current phase from sourceRefs still on the list. */
+function resolveActivePhaseFromDesk(
+  current: TaskList,
+  plan: PlanArtifact,
+): string | undefined {
+  const openRefs = new Set(
+    current.items
+      .filter((item) => !isTerminalTaskStatus(item.status))
+      .map((item) => item.sourceRef)
+      .filter((id): id is string => Boolean(id)),
+  );
+  if (openRefs.size > 0) {
+    for (const phase of plan.phases) {
+      if (phase.steps.some((step) => openRefs.has(step.id))) {
+        return phase.id;
+      }
+    }
+  }
+  const doneRefs = current.items
+    .filter((item) => isTerminalTaskStatus(item.status))
+    .map((item) => item.sourceRef)
+    .filter((id): id is string => Boolean(id));
+  return resolveActivePlanPhaseId(plan, { completedStepIds: doneRefs });
 }
 
 function unchanged(current: TaskList): TaskListApplyResult {
