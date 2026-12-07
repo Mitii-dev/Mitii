@@ -14,16 +14,28 @@ describe("evaluateGates", () => {
     });
   });
 
-  it("after_plan completes for plan mode", () => {
+  it("after_plan suspends plan approval when plan mode has a ready plan", () => {
     const verdict = evaluateGates("after_plan", {
       runId: "r1",
       mode: "plan",
       route: "plan",
+      hasReadyPlan: true,
     });
     expect(verdict).toMatchObject({
-      action: "complete",
-      terminal: "plan_ready_complete",
+      action: "suspend",
+      kind: "plan_approval_required",
     });
+    expect(verdict?.reasonCodes).toContain("gate_plan_ready_approval");
+  });
+
+  it("after_plan does not complete plan mode without a ready plan", () => {
+    const verdict = evaluateGates("after_plan", {
+      runId: "r1",
+      mode: "plan",
+      route: "plan",
+      hasReadyPlan: false,
+    });
+    expect(verdict).toBeUndefined();
   });
 
   it("after_plan requires approval for agent visible execute with ready plan", () => {

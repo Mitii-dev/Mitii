@@ -29,8 +29,12 @@ import type { TaskList } from "../../../modules/task-list";
 import { finalizeCampaignSliceOnFinish } from "../task/FinalizeCampaignSliceOnFinish";
 import { hasOpenExecutionChecklist } from "../task/HydrateStartTaskList";
 import { applyFinishDeskPolicy } from "../task/ApplyFinishDeskPolicy";
-import { shouldSealVerifyRepairDesk } from "../task/SealVerifyRepairDesk";
+import {
+  isVerifyRepairDesk,
+  shouldSealVerifyRepairDesk,
+} from "../task/SealVerifyRepairDesk";
 import { extractAgentVerifyEvidence } from "../task/SummarizeAgentVerifyEvidence";
+import { assembleFinishRunSummary } from "./AssembleFinishRunSummary";
 
 type UsageSketch = ReturnType<typeof buildRuntimeUsageSketch>;
 
@@ -138,7 +142,7 @@ export async function assembleRuntimeStartResult(input: {
     const {
       leftoverAnswer: _planLeftover,
       ...planProgressFields
-    } = sliceProgressFields(through.store);
+    } = sliceProgressFields(through.store, { mode });
     return runtimeRunResultSchema.parse({
       schemaVersion: 1,
       runId,
@@ -168,6 +172,56 @@ export async function assembleRuntimeStartResult(input: {
         ...parity.reasonCodes,
         ...(storeHydrated ? ["runtime_store_hydrated"] : []),
         "runtime_start_plan_gate",
+      ],
+    });
+  }
+
+  // Plan mode finished research→draft: return the artifact for host Build
+  // without entering the execute turn loop.
+  if (
+    through.planGate?.status === "completed" &&
+    through.planGate.terminal === "plan_ready_complete"
+  ) {
+    const planArtifact = through.store.getSlice<Record<string, unknown>>(
+      "planArtifact",
+    );
+    const planFingerprint = buildPlanFingerprint({
+      runId,
+      plateId: decision.plateId,
+    });
+    through.store.setSlice("planFingerprint", planFingerprint);
+    const planAnswer = planArtifact
+      ? formatPlanAsAnswer(planArtifact as unknown as PlanArtifact)
+      : undefined;
+    const {
+      leftoverAnswer: _readyLeftover,
+      ...planProgressFields
+    } = sliceProgressFields(through.store, { mode });
+    return runtimeRunResultSchema.parse({
+      schemaVersion: 1,
+      runId,
+      status: "completed",
+      route: decision.route,
+      plateId: decision.plateId,
+      grantProfile: decision.grantProfile,
+      planningDepth: decision.planningDepth,
+      storeHydrated,
+      planFingerprint,
+      ...(planArtifact ? { plan: planArtifact } : {}),
+      ...planProgressFields,
+      ...(planAnswer ? { answer: planAnswer } : {}),
+      usage: usageSketch.usage,
+      toolInvocations: usageSketch.toolInvocations,
+      mcpServerIds: parity.mcpServerIds,
+      handoff: parity.handoff,
+      context: parity.context,
+      prompt: parity.prompt,
+      reasonCodes: [
+        ...decision.reasonCodes,
+        ...through.planGate.reasonCodes,
+        ...parity.reasonCodes,
+        ...(storeHydrated ? ["runtime_store_hydrated"] : []),
+        "runtime_start_plan_ready",
       ],
     });
   }
@@ -245,6 +299,7 @@ export async function assembleRuntimeStartResult(input: {
     | undefined;
 
   if (body?.runVerify || decision.verification?.required) {
+    // One Verifying… stage only — onProgress used to double-emit the same row.
     pushRuntimeProgressEvents(sink, {
       runId,
       at: new Date().toISOString(),
@@ -273,15 +328,6 @@ export async function assembleRuntimeStartResult(input: {
         runner: deps?.verification,
         workspaceRoot: start.host?.cwd,
         changedPaths: verifyChangedPaths,
-        onProgress: (event) => {
-          if (event.phase === "verify_started") {
-            pushRuntimeProgressEvents(sink, {
-              runId,
-              at: new Date().toISOString(),
-              phase: "verifying",
-            });
-          }
-        },
       },
     );
     if (verify.outcome) {
@@ -345,7 +391,7 @@ export async function assembleRuntimeStartResult(input: {
       ...(typeof item.exitCode === "number" ? { exitCode: item.exitCode } : {}),
     })),
   );
-  const sealRepair = shouldSealVerifyRepairDesk({
+  const evidenceWantsRepair = shouldSealVerifyRepairDesk({
     ...(agentEvidence ? { agentEvidence } : {}),
     ...(runnerStatus ? { runnerStatus } : {}),
     ...(runnerCodes.length > 0 ? { runnerReasonCodes: runnerCodes } : {}),
@@ -353,10 +399,9 @@ export async function assembleRuntimeStartResult(input: {
   const verifyPassed =
     agentEvidence?.outcome === "passed" || runnerStatus === "passed";
 
-  const desk = applyFinishDeskPolicy({
+  const finishDeskBase = {
     store: through.store,
     mode,
-    sealRepair,
     verifyPassed,
     finishStatus,
     ...(agentEvidence ? { agentEvidence } : {}),
@@ -368,15 +413,52 @@ export async function assembleRuntimeStartResult(input: {
     changedFiles,
     editsLanded,
     ...(trimmed ? { answer: trimmed } : {}),
+    ...(decision.route ? { route: decision.route } : {}),
+  } as const;
+
+  // Soft-pass restore / reconcile first — keep campaign live for finalize.
+  const deskPrep = applyFinishDeskPolicy({
+    ...finishDeskBase,
+    sealRepair: false,
   });
 
+  const alreadyRepairing = isVerifyRepairDesk(
+    through.store.getSlice<TaskList>("taskList"),
+  );
+
+  // Advance the campaign slice before any repair seal so the last item can
+  // finish, and mid-plan verify fails do not freeze Plan Continue.
   const campaignFinalize =
-    finishStatus === "completed" && mode === "agent" && !sealRepair
+    finishStatus === "completed" && mode === "agent" && !alreadyRepairing
       ? finalizeCampaignSliceOnFinish({
           store: through.store,
           editsLanded,
         })
       : { advanced: false, advancedIds: [] as string[], reasonCodes: [] as string[] };
+
+  // Seal / defer after finalize — open campaign → defer; exhausted → seal.
+  const deskSeal = evidenceWantsRepair
+    ? applyFinishDeskPolicy({
+        ...finishDeskBase,
+        sealRepair: true,
+      })
+    : applyFinishDeskPolicy({
+        ...finishDeskBase,
+        sealRepair: false,
+      });
+  const desk = {
+    reasonCodes: [
+      ...deskPrep.reasonCodes,
+      ...campaignFinalize.reasonCodes,
+      ...deskSeal.reasonCodes,
+    ],
+  };
+  const sealRepair = desk.reasonCodes.some(
+    (code) =>
+      code === "tasklist_sealed_verify_repair" ||
+      code === "tasklist_updated_verify_repair" ||
+      code === "tasklist_sealed_verify_repair_from_pending",
+  );
   const advancedThisTurn =
     through.store.getSlice<string[]>("campaignAdvancedThisTurn") ??
     campaignFinalize.advancedIds;
@@ -388,8 +470,54 @@ export async function assembleRuntimeStartResult(input: {
     reasonCodes: runnerCodes,
     ...(agentEvidence?.note ? { agentEvidence: agentEvidence.note } : {}),
   });
+  const openTitles =
+    through.store
+      .getSlice<TaskList>("taskList")
+      ?.items.filter(
+        (item) => item.status === "pending" || item.status === "active",
+      )
+      .map((item) => item.title)
+      .filter((title): title is string => Boolean(title?.trim()))
+      .slice(0, 12) ?? [];
+
+  const grantEffect: "read" | "write" | "none" | undefined =
+    decision.grantProfile === "agent_execute"
+      ? "write"
+      : decision.grantProfile === "research" ||
+          decision.grantProfile === "readonly"
+        ? "read"
+        : decision.route === "execute"
+          ? "write"
+          : decision.route === "diagnose" ||
+              decision.route === "repository_answer" ||
+              decision.route === "answer"
+            ? "read"
+            : undefined;
+
+  const runSummary = await assembleFinishRunSummary({
+    mode,
+    finishStatus,
+    userGoal: start.message?.trim() || trimmed || "Complete the requested work",
+    ...(decision.route ? { route: decision.route } : {}),
+    ...(grantEffect ? { maximumWorkspaceEffect: grantEffect } : {}),
+    changedFiles,
+    toolInvocations: usageSketch.toolInvocations.map((item) => ({
+      toolId: item.toolId,
+      status: item.status,
+      ...(item.summary ? { summary: item.summary } : {}),
+      ...(typeof item.exitCode === "number" ? { exitCode: item.exitCode } : {}),
+    })),
+    ...(agentEvidence ? { agentEvidence } : {}),
+    openTitles,
+    ...(trimmed ? { draftAnswer: trimmed } : {}),
+    ...(deps ? { deps } : {}),
+  });
+  const usedLlmSummary = Boolean(runSummary.summaryMarkdown);
+
   const progressFields = sliceProgressFields(through.store, {
+    mode,
     appendLeftover:
+      !usedLlmSummary &&
       finishStatus === "completed" &&
       openAfter &&
       (editsLanded || campaignFinalize.advanced || sealRepair),
@@ -403,7 +531,9 @@ export async function assembleRuntimeStartResult(input: {
     leftoverAnswer,
     ...progressForResult
   } = progressFields;
-  const finalAnswer = mergeAnswerWithLeftover(trimmed, leftoverAnswer);
+  const finalAnswer = usedLlmSummary
+    ? runSummary.mergedAnswer
+    : mergeAnswerWithLeftover(trimmed, leftoverAnswer);
 
   const memory = await assembleFinishMemoryCommit({
     mode,
@@ -452,6 +582,7 @@ export async function assembleRuntimeStartResult(input: {
       ...memory.reasonCodes,
       ...parity.reasonCodes,
       ...input.heartbeatReasonCodes,
+      ...runSummary.reasonCodes,
       ...(storeHydrated ? ["runtime_store_hydrated"] : []),
       ...(progressForResult.nextAction
         ? ["runtime_slice_next_action"]

@@ -6,11 +6,13 @@ import type { useComposerState } from '../chat/hooks/useComposerState.js';
 import type { useEngineSnapshot } from '../shell/hooks/useEngineSnapshot.js';
 import { planArtifactToFollowView } from '../chat/planFollowView.js';
 import { planFollowNeedsContinue } from '../chat/PlanFollowStrip.js';
+import { resolveCampaignSurface } from '../../shared/hostOffer.js';
 
 export function deriveViewState(deps: Pick<
     ReturnType<typeof useChatThreadState>,
-    'history' | 'pendingPlan' | 'busy' | 'pendingTaskList' | 'completedPlanStepIds'
+    'history' | 'pendingPlan' | 'pendingPlanPath' | 'busy' | 'pendingTaskList' | 'completedPlanStepIds'
     | 'messages' | 'reviewDismissed' | 'reviewFindings' | 'pendingNextActionPrompt'
+    | 'suspension'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -18,7 +20,7 @@ export function deriveViewState(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useComposerState>,
-    'mode'
+    'mode' | 'dbAccess'
   > &
   Pick<
     ReturnType<typeof useEngineSnapshot>,
@@ -27,6 +29,7 @@ export function deriveViewState(deps: Pick<
   const {
     history,
     pendingPlan,
+    pendingPlanPath,
     busy,
     pendingTaskList,
     completedPlanStepIds,
@@ -34,10 +37,12 @@ export function deriveViewState(deps: Pick<
     reviewDismissed,
     reviewFindings,
     pendingNextActionPrompt,
+    suspension,
     view,
     chatLayout,
     workspaceSide,
     mode,
+    dbAccess,
     settings,
   } = deps;
 
@@ -62,21 +67,71 @@ export function deriveViewState(deps: Pick<
 
   const settingsOpen = view === 'settings';
 
+  const engineMode =
+    mode === 'plan' || mode === 'agent' ? mode : 'ask';
+  const uiMode =
+    mode === 'database' ? ('database' as const) : undefined;
+
+  // Rough executionStarted before surface (surface uses it for Build).
+  const roughExecutionStarted = Boolean(
+    pendingTaskList?.items.some(
+      (item) => item.status === 'active' || item.status === 'done',
+    ) ||
+      (completedPlanStepIds && completedPlanStepIds.size > 0),
+  );
+
+  const surface = resolveCampaignSurface({
+    mode: engineMode,
+    ...(uiMode ? { uiMode } : {}),
+    databaseReadwrite: dbAccess === 'readwrite',
+    taskList: pendingTaskList,
+    ...(pendingNextActionPrompt
+      ? {
+          nextAction: {
+            kind: pendingNextActionPrompt.startsWith('Fix verification')
+              ? 'verify_repair'
+              : 'continue_checklist',
+            prompt: pendingNextActionPrompt,
+          },
+        }
+      : {}),
+    hasPendingPlan: Boolean(pendingPlan),
+    executionStarted: roughExecutionStarted,
+    busy,
+    suspensionKind: suspension?.kind ?? null,
+  });
+
+  const runOffer = surface.offer;
+  const verifyRepairDesk = surface.showVerifyRepair;
+
   const rawPlanFollowView = planArtifactToFollowView(
     pendingPlan,
-    busy && (mode === 'plan' || mode === 'agent'),
-    pendingTaskList,
+    busy && (surface.effectiveMode === 'plan' || surface.effectiveMode === 'agent'),
+    // Ask / plan execution Continue must not paint sticky desks.
+    surface.effectiveMode === 'agent' || surface.showPlanFollowReadonly
+      ? pendingTaskList
+      : null,
     completedPlanStepIds,
+    pendingPlanPath,
   );
-  // Show while running or when open work remains — hide sticky "Plan complete".
-  const planFollowView = !rawPlanFollowView
-    ? null
-    : busy || planFollowNeedsContinue(rawPlanFollowView, false)
-      ? rawPlanFollowView
-      : null;
+
+  // Plan mode: readonly follow from artifact. Agent: strip when Continue needed.
+  // Repair owns Fix — hide strip that would disagree.
+  let planFollowView =
+    verifyRepairDesk || !rawPlanFollowView
+      ? null
+      : surface.showPlanFollowReadonly
+        ? rawPlanFollowView
+        : busy || planFollowNeedsContinue(rawPlanFollowView, false)
+          ? rawPlanFollowView
+          : null;
+
+  // Ask never shows campaign strip even if a dormant desk remains in state.
+  if (surface.effectiveMode === 'ask') {
+    planFollowView = null;
+  }
 
   // Cursor-like: file changes track the latest assistant turn only.
-  // Scanning older cards left the strip stuck on the first patch round.
   const latestAssistant = [...messages]
     .reverse()
     .find((m) => m.role === 'assistant');
@@ -108,39 +163,20 @@ export function deriveViewState(deps: Pick<
   const activeReviewFindings =
     codeReviewEnabled && !reviewDismissed ? reviewFindings : [];
 
-  // File changes always live on the composer strip (never in the chat feed).
   const showComposerReview =
     latestFileChangeCount > 0 || activeReviewFindings.length > 0;
 
   const showOnboarding = settings.onboarding?.completed === false;
 
-  const discoveryDesk =
-    pendingTaskList?.purpose === 'discovery' ||
-    pendingTaskList?.source === 'discovery';
-  const hasOpenExecutionItem = Boolean(
-    !discoveryDesk &&
-      pendingTaskList?.items.some(
-        (item) => item.status === 'pending' || item.status === 'active',
-      ),
-  );
-  const executionStarted = Boolean(
-    (!discoveryDesk &&
-      pendingTaskList?.items.some(
-        (item) => item.status === 'active' || item.status === 'done',
-      )) ||
-      (completedPlanStepIds && completedPlanStepIds.size > 0),
-  );
-  const followNeedsContinue = planFollowNeedsContinue(planFollowView, busy);
-  // Build when a plan is waiting to start; Continue strip owns mid-campaign.
-  const showPendingPlanBuild =
-    Boolean(pendingPlan) &&
-    (mode === 'plan' || mode === 'agent') &&
-    !executionStarted;
-  // PlanFollowStrip Continue when checklist is live; else prose nextAction bar.
+  const followNeedsContinue =
+    surface.showPlanStripContinue &&
+    planFollowNeedsContinue(planFollowView, busy);
+
+  const showPendingPlanBuild = surface.showBuild;
+  const showVerifyRepairOffer = surface.showVerifyRepair;
+  // Mutual exclusion: strip Continue owns mid-campaign; bar is fallback only.
   const showContinueSliceBar =
-    !busy &&
-    !followNeedsContinue &&
-    Boolean(pendingNextActionPrompt?.trim() || hasOpenExecutionItem);
+    surface.showContinueBar && !followNeedsContinue && !showVerifyRepairOffer;
 
   return {
     planFollowView,
@@ -153,6 +189,9 @@ export function deriveViewState(deps: Pick<
     latestReviewRunId,
     latestAssistantWithChanges,
     showContinueSliceBar,
+    showVerifyRepairOffer,
+    runOffer,
+    campaignSurface: surface,
     inCodeMode,
     recentHistory,
     hasMoreHistory,

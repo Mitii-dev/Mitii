@@ -12,8 +12,15 @@ export {
   hasOpenExecutionChecklist,
   hydrateStartTaskList,
 } from "./HydrateStartTaskList";
+export { shouldCarryCampaignDesk } from "./ShouldCarryCampaignDesk";
+export type {
+  ShouldCarryCampaignDeskInput,
+  ShouldCarryCampaignDeskResult,
+  CampaignDeskTurnKind,
+} from "./ShouldCarryCampaignDesk";
 export {
   buildSliceProgressHandoff,
+  buildContinueChecklistPrompt,
   formatOpenChecklistLeftoverAnswer,
 } from "./BuildSliceProgressHandoff";
 export type { SliceProgressHandoff } from "./BuildSliceProgressHandoff";
@@ -44,5 +51,10 @@ export {
   REPAIR_FIX_ID,
   REPAIR_REVERIFY_ID,
 } from "./SealVerifyRepairDesk";
+export { allowsVerifyRepairSeal } from "./AllowsVerifyRepairSeal";
+export { deferVerifyRepairOnOpenCampaign } from "./DeferVerifyRepairOnOpenCampaign";
+export type { DeferVerifyRepairStore } from "./DeferVerifyRepairOnOpenCampaign";
+export { promotePendingVerifyRepair } from "./PromotePendingVerifyRepair";
+export type { PromotePendingVerifyRepairStore } from "./PromotePendingVerifyRepair";
 export { applyFinishDeskPolicy } from "./ApplyFinishDeskPolicy";
 export type { FinishDeskStore } from "./ApplyFinishDeskPolicy";

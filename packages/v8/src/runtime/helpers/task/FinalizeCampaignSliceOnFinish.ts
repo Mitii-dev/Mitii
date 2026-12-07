@@ -1,6 +1,8 @@
 /**
  * End-of-turn campaign progress when the active checklist row has no bound
- * write targets (seeded / agent desk lists). One mutating turn → one slice.
+ * write targets (seeded / agent desk lists). Advances the active unbound row
+ * once when edits landed; mid-loop path-match + update_todos drain the rest
+ * within a Continue turn.
  */
 
 import type { TaskList } from "../../../modules/task-list";

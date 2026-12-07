@@ -1,8 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
+import { isWeakSeededTaskList } from '../src/shared/hostOffer.js';
 import { planArtifactToFollowView } from '../src/renderer/chat/planFollowView.js';
 
 describe('planArtifactToFollowView desk owner', () => {
+  it('treats focus path-dump desks as weak (no Plan Continue)', () => {
+    expect(
+      isWeakSeededTaskList({
+        schemaVersion: 1,
+        source: 'agent',
+        purpose: 'execution',
+        title: 'Campaign checklist',
+        items: [
+          {
+            id: 'slice_1',
+            title: '`folders` and `folders/files`',
+            status: 'active',
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      planArtifactToFollowView(null, false, {
+        schemaVersion: 1,
+        source: 'agent',
+        purpose: 'execution',
+        title: 'Campaign checklist',
+        items: [
+          {
+            id: 'slice_1',
+            title: '`folders` and `folders/files`',
+            status: 'active',
+          },
+        ],
+      }),
+    ).toBeNull();
+  });
+
   it('prefers sealed taskList titles over plan phase steps', () => {
     const view = planArtifactToFollowView(
       {
@@ -33,6 +67,32 @@ describe('planArtifactToFollowView desk owner', () => {
       'Desk title A',
       'Desk title B',
     ]);
+  });
+
+  it('does not paint Fix→Re-verify as the Plan strip without a plan', () => {
+    const view = planArtifactToFollowView(
+      null,
+      false,
+      {
+        schemaVersion: 1,
+        source: 'agent',
+        purpose: 'execution',
+        title: 'Verification repair',
+        items: [
+          {
+            id: 'repair_fix',
+            title: 'Address verification failures',
+            status: 'active',
+          },
+          {
+            id: 'repair_reverify',
+            title: 'Re-run verification for this change set',
+            status: 'pending',
+          },
+        ],
+      },
+    );
+    expect(view).toBeNull();
   });
 
   it('keeps campaign plan phases visible during verification repair', () => {

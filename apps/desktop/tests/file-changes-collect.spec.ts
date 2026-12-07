@@ -125,7 +125,7 @@ describe('process mutation + continue CTA helpers', () => {
 
   it('strips leftover continue CTA for dedicated bar', () => {
     const text = stripContinueCtaFromAnswer(
-      'Done work.\n\nWant me to start the next slice? Say **continue**.',
+      'Done work.\n\nOpen checklist items remain — say **continue** to finish them this phase.',
     );
     expect(text).toBe('Done work.');
     expect(text).not.toMatch(/continue/i);

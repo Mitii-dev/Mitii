@@ -11,6 +11,7 @@ export {
 export {
   deriveTaskListFromPlan,
   collectConcretePlanStepCandidates,
+  resolveActivePlanPhaseId,
 } from "./3-derive-from-plan";
 export { refillTaskListFromPlan } from "./4-refill-from-plan";
 export {

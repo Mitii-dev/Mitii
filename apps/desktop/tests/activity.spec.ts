@@ -50,6 +50,31 @@ describe('runEventToActivity', () => {
     ).toBeNull();
   });
 
+  it('collapses duplicate Verifying stage rows into one', () => {
+    const started = runEventToActivity({
+      type: 'stage_started',
+      stage: 'verifying',
+      at: new Date().toISOString(),
+    })!;
+    const again = runEventToActivity({
+      type: 'stage_started',
+      stage: 'verifying',
+      at: new Date().toISOString(),
+    })!;
+    const done = runEventToActivity({
+      type: 'stage_completed',
+      stage: 'verifying',
+      at: new Date().toISOString(),
+    })!;
+    const merged = appendActivity(
+      appendActivity(appendActivity([], started), again),
+      done,
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.title).toBe('Verifying...');
+    expect(merged[0]?.status).toBe('done');
+  });
+
   it('merges consecutive thinking rows by concatenating detail', () => {
     const a = runEventToActivity({
       type: 'model_delta',

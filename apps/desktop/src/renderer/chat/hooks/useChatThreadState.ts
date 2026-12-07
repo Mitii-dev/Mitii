@@ -35,6 +35,8 @@ export function useChatThreadState() {
 
   const [pendingPlan, setPendingPlan] = useState<PlanArtifact | null>(null);
 
+  const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
+
   const [pendingPlanStrategy, setPendingPlanStrategy] =
     useState<PlanStrategyDecision | null>(null);
 
@@ -79,6 +81,7 @@ export function useChatThreadState() {
     setThreadId,
     setMessages,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
@@ -96,6 +99,7 @@ export function useChatThreadState() {
     setReviewDismissed,
     editorContext,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
     completedPlanStepIds,

@@ -7,6 +7,7 @@ import {
   looksLikeAgentExecuteContinue,
   looksLikeAgentMutationRequest,
 } from "../helpers/RouteMessageSignals";
+import { shouldSealAgentPlanFirst } from "../helpers/ShouldSealAgentPlanFirst";
 import { clarifyPlate } from "./routes/clarify";
 import { answerResearchPlate } from "./routes/answer";
 import { diagnosePlate } from "./routes/diagnose";
@@ -81,8 +82,8 @@ export function selectDecisionPlate(
     ]);
   }
 
-  // Open checklist without a continue phrase: still execute next desk item
-  // unless the user is clearly asking a read-only status question.
+  // Open campaign desk: only Continue turns execute the desk. Steer / new /
+  // unrelated follow-ups must not inherit campaign execute from a sticky list.
   const openChecklistPureQuestion =
     input.interactionIntent === "question" &&
     (input.primaryTaskIntent === "question" ||
@@ -92,9 +93,7 @@ export function selectDecisionPlate(
     input.mode === "agent" &&
     input.openExecutionChecklist === true &&
     !openChecklistPureQuestion &&
-    (input.turnKind === "follow_up" ||
-      input.turnKind === "continue" ||
-      input.turnKind === "steer")
+    (continuePrompt || input.turnKind === "continue")
   ) {
     return withNag(executeFastPathPlate, [
       ...nag.reasonCodes,
@@ -185,6 +184,19 @@ export function selectDecisionPlate(
         ...continuity.reasonCodes,
       ]);
     }
+    // Agent + clear mutation ask must not stay read-only diagnose just because
+    // deterministic fallback labeled the ask bugfix with medium clarity.
+    if (
+      input.mode === "agent" &&
+      typeof input.message === "string" &&
+      looksLikeAgentMutationRequest(input.message)
+    ) {
+      return withNag(executeFastPathPlate, [
+        ...nag.reasonCodes,
+        ...continuity.reasonCodes,
+        "plate_agent_mutation_despite_bugfix_diagnose",
+      ]);
+    }
     if (intent === "diagnose" || input.clarityConfidence !== "high") {
       return withNag(diagnosePlate, [
         ...nag.reasonCodes,
@@ -228,6 +240,7 @@ export function selectDecisionPlate(
 
   // Clear single-file create/edit asks should not force an empty visible plan
   // gate — execute directly (matches ResolvePlanningDepth fast_path spirit).
+  // Risk stays on grant approvalMode; it does not block localized execute.
   const explicitPaths =
     typeof input.message === "string"
       ? extractExplicitFilePaths(input.message)
@@ -236,26 +249,24 @@ export function selectDecisionPlate(
     explicitPaths.length > 0 &&
     explicitPaths.length <= 4 &&
     typeof input.message === "string" &&
-    looksLikeAgentMutationRequest(input.message) &&
-    input.risk !== "high" &&
-    input.risk !== "critical";
+    looksLikeAgentMutationRequest(input.message);
 
   if (
-    (depthFromHint === "visible" ||
-      input.risk === "high" ||
-      input.risk === "critical") &&
-    !localizedCreate
+    shouldSealAgentPlanFirst({
+      mode: input.mode,
+      planningDepth: depthFromHint,
+      localizedCreate,
+    })
   ) {
-    // Agent complex campaigns: Plan→Build (research + draft + approve) instead
-    // of execute-visible hollow clarify with zero tools.
-    if (input.mode === "agent") {
-      return withNag(planVisiblePlate, [
-        ...nag.reasonCodes,
-        ...continuity.reasonCodes,
-        depthReason,
-        "plate_agent_visible_seals_plan_first",
-      ]);
-    }
+    // Agent visible campaigns: Plan→Build instead of execute-visible hollow.
+    return withNag(planVisiblePlate, [
+      ...nag.reasonCodes,
+      ...continuity.reasonCodes,
+      depthReason,
+      "plate_agent_visible_seals_plan_first",
+    ]);
+  }
+  if (depthFromHint === "visible" && !localizedCreate) {
     return withNag(executeVisiblePlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,

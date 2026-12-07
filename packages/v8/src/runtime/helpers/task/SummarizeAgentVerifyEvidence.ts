@@ -304,7 +304,9 @@ function looksLikeVerifyCommand(argv: readonly string[]): boolean {
     head === "bun" ||
     head === "npx"
   ) {
-    return /\b(test|typecheck|lint|build|vitest|tsc)\b/.test(joined);
+    return /\b(test|typecheck|lint|build|vitest|tsc|case:validate|case:dry-run|validate)\b/.test(
+      joined,
+    );
   }
   return head === "tsc" || head === "vitest" || head === "pytest";
 }

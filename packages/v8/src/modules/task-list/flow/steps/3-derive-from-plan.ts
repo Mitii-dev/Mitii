@@ -91,16 +91,72 @@ function isConcreteDisplayItem(
 }
 
 /**
+ * Pick the active heavy unit (phase) for the live desk.
+ * Prefers Change/Verify/Implement work phases; skips empty/meta-only phases.
+ */
+export function resolveActivePlanPhaseId(
+  plan: PlanArtifact,
+  options?: {
+    /** Prefer this phase when it still has unused concrete steps. */
+    preferredPhaseId?: string;
+    /** Step ids already finished — used to advance to the next phase. */
+    completedStepIds?: readonly string[];
+  },
+): string | undefined {
+  const completed = new Set(
+    (options?.completedStepIds ?? []).filter((id) => id.length > 0),
+  );
+  const phasesWithWork = plan.phases.filter((phase) =>
+    phase.steps.some((step) => {
+      if (completed.has(step.id)) return false;
+      if (isProcessMetaStep(step.intent, step.actionSummary)) return false;
+      const preview = buildTaskItem({
+        phaseName: phase.name,
+        step,
+        index: 0,
+        existing: [],
+      });
+      return isConcreteDisplayItem(preview, step.targetRefs);
+    }),
+  );
+  if (phasesWithWork.length === 0) return undefined;
+  if (options?.preferredPhaseId) {
+    const hit = phasesWithWork.find(
+      (phase) => phase.id === options.preferredPhaseId,
+    );
+    if (hit) return hit.id;
+  }
+  const preferred = phasesWithWork.find((phase) =>
+    TASK_LIST_POLICY.preferredPhaseNames.test(phase.name.trim()),
+  );
+  return (preferred ?? phasesWithWork[0])?.id;
+}
+
+/**
  * Ordered concrete plan steps for the live checklist.
- * Plans may contain more steps than maxTasks; overflow is refilled later.
+ * Default: **one active phase only** (heavy unit). Pass `phaseId: null` for
+ * the legacy full-plan flatten (tests / refill overflow across phases).
  */
 export function collectConcretePlanStepCandidates(
   plan: PlanArtifact,
+  options?: {
+    phaseId?: string | null;
+    completedStepIds?: readonly string[];
+  },
 ): PlanStepCandidate[] {
   const preferred: PlanStepCandidate[] = [];
   const deferred: PlanStepCandidate[] = [];
 
+  const activePhaseId =
+    options?.phaseId === null
+      ? undefined
+      : (options?.phaseId ??
+        resolveActivePlanPhaseId(plan, {
+          completedStepIds: options?.completedStepIds,
+        }));
+
   for (const phase of plan.phases) {
+    if (activePhaseId && phase.id !== activePhaseId) continue;
     for (const step of phase.steps) {
       if (isProcessMetaStep(step.intent, step.actionSummary)) {
         continue;

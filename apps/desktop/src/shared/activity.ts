@@ -403,5 +403,22 @@ export function appendActivity(
     return next;
   }
 
+  // Collapse duplicate Verifying… / stage rows (started then completed).
+  if (
+    lastWorking &&
+    lastWorking.kind === 'info' &&
+    incoming.kind === 'info' &&
+    lastWorking.title === incoming.title
+  ) {
+    const next = [...working];
+    next[next.length - 1] = {
+      ...lastWorking,
+      detail: incoming.detail ?? lastWorking.detail,
+      status: incoming.status ?? lastWorking.status,
+      at: lastWorking.at,
+    };
+    return next;
+  }
+
   return [...working, incoming].slice(-80);
 }

@@ -5,6 +5,7 @@ import type { ExecutionDecision } from "../../../modules/decision-policy";
 import {
   collectDiscoveryImpactSeedPaths,
   collectPlanningImpactReports,
+  type PlanArtifact,
 } from "../../../modules/planning";
 import type {
   PromptInstructions,
@@ -68,6 +69,8 @@ export async function runLiveEnrichmentPlanning(params: {
   repositoryContext: PromptRepositoryContext | undefined;
   contextPaths: string[];
   selectedSkills: PromptInstructions["skills"];
+  /** Prior plan from Plan-mode refine — merged after rediscovery. */
+  priorPlan?: PlanArtifact;
 }): Promise<{ planText: string | undefined; terminal?: StartEnrichmentOutcome }> {
   const {
     runtime,
@@ -93,6 +96,7 @@ export async function runLiveEnrichmentPlanning(params: {
     repositoryContext,
     contextPaths,
     selectedSkills,
+    priorPlan,
   } = params;
 
   let planText: string | undefined;
@@ -109,6 +113,7 @@ export async function runLiveEnrichmentPlanning(params: {
     windowPolicy,
     decision,
     reasonCodes,
+    ...(priorPlan ? { priorPlan } : {}),
   });
   const {
     planningInput,

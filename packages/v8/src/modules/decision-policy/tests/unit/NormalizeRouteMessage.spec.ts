@@ -42,8 +42,26 @@ describe("normalizeRouteMessage", () => {
     ).toBe(true);
     expect(
       looksLikeAgentExecuteContinue(
+        "Fix verification: Address verification failures: node --test a.js",
+      ),
+    ).toBe(true);
+    expect(
+      looksLikeAgentExecuteContinue(
         "Continue with plan item 2/6: Session continuity",
       ),
+    ).toBe(true);
+    expect(
+      looksLikeAgentExecuteContinue(
+        "Continue: finish remaining checklist (3 open)",
+      ),
+    ).toBe(true);
+    expect(
+      looksLikeAgentExecuteContinue(
+        "Continue phase Change: finish remaining checklist (2 open)",
+      ),
+    ).toBe(true);
+    expect(
+      looksLikeAgentExecuteContinue("Continue with the next phase: Verify"),
     ).toBe(true);
   });
 });

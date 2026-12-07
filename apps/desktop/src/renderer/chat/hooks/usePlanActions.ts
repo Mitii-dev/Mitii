@@ -1,6 +1,7 @@
 /** Execute or dismiss the pending plan. */
 
 import { useCallback } from 'react';
+import { resolveRunOffer } from '../../../shared/hostOffer.js';
 import { postHistory } from '../../api.js';
 import type { useChatThreadState } from './useChatThreadState.js';
 import type { useComposerState } from './useComposerState.js';
@@ -11,8 +12,8 @@ import { type HistoryThread } from '../chatTypes.js';
 export function usePlanActions(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'pendingPlan' | 'busy' | 'pendingPlanStrategy' | 'pendingTaskList'
-    | 'pendingNextActionPrompt' | 'setPendingPlan' | 'setPendingPlanStrategy'
-    | 'setPendingTaskList' | 'setCompletedPlanStepIds'
+    | 'pendingNextActionPrompt' | 'setPendingPlan' | 'setPendingPlanPath'
+    | 'setPendingPlanStrategy' | 'setPendingTaskList' | 'setCompletedPlanStepIds'
     | 'setPendingNextActionPrompt' | 'threadId' | 'setHistory'
   > &
   Pick<
@@ -34,6 +35,7 @@ export function usePlanActions(deps: Pick<
     pendingTaskList,
     pendingNextActionPrompt,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
@@ -66,34 +68,65 @@ export function usePlanActions(deps: Pick<
 
   const continueNextSlice = useCallback(() => {
     if (busy) return;
-    // Discovery is recon-only — never Continue on "Find relevant entrypoint".
-    const discoveryDesk =
-      pendingTaskList?.purpose === 'discovery' ||
-      pendingTaskList?.source === 'discovery';
-    const executionDesk = discoveryDesk ? null : pendingTaskList;
-    const nextTitle = executionDesk?.items.find(
-      (item) => item.status === 'pending' || item.status === 'active',
-    )?.title;
-    const repairing =
-      executionDesk?.title === 'Verification repair' ||
-      (executionDesk?.items.some((item) => item.id === 'repair_fix') &&
-        executionDesk?.items.some((item) => item.id === 'repair_reverify'));
-    const prompt =
-      pendingNextActionPrompt?.trim() ||
-      (nextTitle
-        ? repairing
-          ? `Continue with verification repair: ${nextTitle}`
-          : `Continue with the next plan item: ${nextTitle}`
-        : 'Continue with the next plan item.');
+    const offer = resolveRunOffer({
+      taskList: pendingTaskList,
+      ...(pendingNextActionPrompt
+        ? {
+            nextAction: {
+              kind: pendingNextActionPrompt.startsWith('Fix verification')
+                ? 'verify_repair'
+                : 'continue_checklist',
+              prompt: pendingNextActionPrompt,
+            },
+          }
+        : {}),
+    });
+    if (offer.kind !== 'plan_continue' && offer.kind !== 'subtle_continue') {
+      return;
+    }
     setMode('agent');
     void onSubmit({
-      prompt,
+      prompt: offer.prompt,
       mode: 'agent',
       ...(pendingPlan ? { approvedPlan: pendingPlan } : {}),
       ...(pendingPlanStrategy
         ? { approvedPlanStrategy: pendingPlanStrategy }
         : {}),
-      ...(executionDesk ? { taskList: executionDesk } : {}),
+      ...(pendingTaskList ? { taskList: pendingTaskList } : {}),
+    });
+  }, [
+    busy,
+    onSubmit,
+    pendingNextActionPrompt,
+    pendingPlan,
+    pendingPlanStrategy,
+    pendingTaskList,
+    setMode,
+  ]);
+
+  const continueVerifyRepair = useCallback(() => {
+    if (busy) return;
+    const offer = resolveRunOffer({
+      taskList: pendingTaskList,
+      ...(pendingNextActionPrompt
+        ? {
+            nextAction: {
+              kind: 'verify_repair',
+              prompt: pendingNextActionPrompt,
+            },
+          }
+        : {}),
+    });
+    if (offer.kind !== 'verify_repair') return;
+    setMode('agent');
+    void onSubmit({
+      prompt: offer.prompt,
+      mode: 'agent',
+      ...(pendingPlan ? { approvedPlan: pendingPlan } : {}),
+      ...(pendingPlanStrategy
+        ? { approvedPlanStrategy: pendingPlanStrategy }
+        : {}),
+      ...(pendingTaskList ? { taskList: pendingTaskList } : {}),
     });
   }, [
     busy,
@@ -107,6 +140,7 @@ export function usePlanActions(deps: Pick<
 
   const dismissPendingPlan = useCallback(() => {
     setPendingPlan(null);
+    setPendingPlanPath(null);
     setPendingPlanStrategy(null);
     setPendingTaskList(null);
     setCompletedPlanStepIds(new Set());
@@ -124,9 +158,16 @@ export function usePlanActions(deps: Pick<
     });
   }, [engine, threadId]);
 
+  const dismissVerifyRepair = useCallback(() => {
+    setPendingTaskList(null);
+    setPendingNextActionPrompt(null);
+  }, [setPendingNextActionPrompt, setPendingTaskList]);
+
   return {
     executePendingPlan,
     continueNextSlice,
+    continueVerifyRepair,
     dismissPendingPlan,
+    dismissVerifyRepair,
   };
 }

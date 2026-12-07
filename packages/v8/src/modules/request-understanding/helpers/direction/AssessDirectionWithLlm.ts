@@ -7,6 +7,7 @@ import {
   type TaskDirectionAssessment,
 } from "../../contracts/output/TaskDirectionAssessment";
 import { assessDirection as assessDirectionDeterministic } from "./AssessDirection";
+import { coerceDirectionBallot } from "./CoerceDirectionBallot";
 
 /** Minimal complete hook — hosts/runtime adapt their model port to this. */
 export type DirectionLlmComplete = (input: {
@@ -19,9 +20,14 @@ Decision Policy owns route/grant — you only assess.
 Required keys: schemaVersion(1), primaryTaskIntent, interactionIntent, difficulty, taskBand, risk, scope, planningHint, clarityConfidence, askUserSuggested, filesToRead, reasonCodes.
 primaryTaskIntent one of: bugfix,feature,refactor,optimize,diagnose,test,audit,review,security,trace,scaffold,migrate,schema,mock,config,dependency,docs,style,format,question,unclear
 interactionIntent: question|plan|act|help|unknown
+difficulty exactly one of: trivial|simple|moderate|complex|very_complex (never "medium"/"easy"/"hard")
+taskBand exactly one of: small|medium|large (never "standard")
+scope exactly one of: single_location|multi_file|package|repository|workspace|unknown (never "focus_only")
+risk: low|medium|high|critical
 secondaryTaskIntents: optional extra TASK_INTENTS when the user mixes intents (e.g. implement + ask a question)
 planningHint: none|short|medium|long
 When historyDigest.endingPosture is proposal_ready/incomplete/awaiting_approval and the user proceeds or adds constraints, prefer interactionIntent=act (even for short replies). Pure probes about a prior proposal stay question. Mixed act+question → act with secondaryTaskIntents/userQuestions.
+Agent mode + clear implement/improve/make-the-change asks → interactionIntent=act with high clarityConfidence.
 Do not invent mutation fences. Prefer assumptionsMade over askUserSuggested when the ask is clear.`;
 
 function buildUserPrompt(input: DirectionAnalysisInput): string {
@@ -77,13 +83,14 @@ export async function assessDirectionWithLlm(
       system: SYSTEM,
       user: buildUserPrompt(input),
     });
-    const parsed = extractJsonObject(text);
+    const parsed = coerceDirectionBallot(extractJsonObject(text));
+    const coerced = typeof parsed === "object" && parsed !== null ? parsed : {};
     const ballot = taskDirectionAssessmentSchema.parse({
-      ...(typeof parsed === "object" && parsed !== null ? parsed : {}),
+      ...coerced,
       schemaVersion: 1,
       reasonCodes: [
         "assess_direction_llm",
-        ...((parsed as { reasonCodes?: string[] })?.reasonCodes ?? []),
+        ...((coerced as { reasonCodes?: string[] }).reasonCodes ?? []),
       ],
     });
     return ballot;

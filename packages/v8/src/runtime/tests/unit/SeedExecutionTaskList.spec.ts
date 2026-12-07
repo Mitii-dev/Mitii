@@ -206,4 +206,21 @@ describe("isWeakSeededTaskList", () => {
       }),
     ).toBe(true);
   });
+
+  it("detects path-dump desks even when source claims plan", () => {
+    expect(
+      isWeakSeededTaskList({
+        schemaVersion: TASK_LIST_SCHEMA_VERSION,
+        source: "plan",
+        purpose: "execution",
+        items: [
+          {
+            id: "slice_1",
+            title: "`folders` and `folders/files`",
+            status: "active",
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
 });

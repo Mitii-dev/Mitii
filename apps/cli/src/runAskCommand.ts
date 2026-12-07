@@ -28,6 +28,7 @@ import { createCliClient, type CliRuntime } from './ports.js';
 import {
   formatContextInspection,
   formatDiffReview,
+  formatRunOffer,
   formatTaskList,
   formatUsageLine,
 } from './runReport.js';
@@ -254,6 +255,7 @@ function reportOutcome(
   io: SessionIo,
   machineReadable: boolean,
   outcome: Awaited<ReturnType<typeof driveRun>>,
+  mode: AgentMode = 'agent',
 ): void {
   if (machineReadable) return;
   for (const line of formatContextInspection(outcome.events)) {
@@ -263,9 +265,12 @@ function reportOutcome(
     io.writeStderr(`${line}\n`);
   }
   if (outcome.result.taskList) {
-    for (const line of formatTaskList(outcome.result.taskList)) {
+    for (const line of formatTaskList(outcome.result.taskList, mode)) {
       io.writeStderr(`${line}\n`);
     }
+  }
+  for (const line of formatRunOffer(outcome.result, mode)) {
+    io.writeStderr(`${line}\n`);
   }
   io.writeStderr(`${formatUsageLine(outcome.result)}\n`);
 }
@@ -495,7 +500,7 @@ export async function runAsk(options: {
     memoryCapture,
     ...(fullSessionLog ? { sessionLog: fullSessionLog } : {}),
   });
-  reportOutcome(io, machineReadable, outcome);
+  reportOutcome(io, machineReadable, outcome, effectiveMode);
   return { code: outcome.exitCode, mode: effectiveMode, outcome };
 }
 

@@ -61,9 +61,19 @@ describe("formatPlanAsAnswer", () => {
     const answer = formatPlanAsAnswer(planWithTargets());
     expect(answer).toMatch(/Plan ready \(\d+ steps?\)\./);
     expect(answer).toContain("Review steps in the plan strip");
+    expect(answer).toContain("Switch to Agent");
     expect(answer).toContain("Fix TS2322 in Login.ts");
     expect(answer).not.toContain("Alternatives / tradeoffs:");
     expect(answer.length).toBeLessThan(800);
+  });
+
+  it("summarizes a merged refine with Switch to Agent reminder", () => {
+    const plan = planWithTargets();
+    plan.processHintsApplied = ["plan_merged_from_prior"];
+    const answer = formatPlanAsAnswer(plan);
+    expect(answer).toMatch(/Plan updated \(\d+ steps?\)\./);
+    expect(answer).toContain("Merged your latest ask");
+    expect(answer).toContain("Switch to Agent");
   });
 });
 

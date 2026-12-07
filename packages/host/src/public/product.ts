@@ -162,3 +162,18 @@ export {
   HOOK_SPEC_SCHEMA_VERSION,
 } from '../hooks/workspaceHooks.js';
 export type { HookSpec, LoadedHooks } from '../hooks/workspaceHooks.js';
+
+// Plan persistence (.mitii/plans JSON + markdown)
+export {
+  PLAN_STORE_DIR,
+  mitiiPlansDir,
+  buildPlanFileBaseName,
+  savePlanToWorkspace,
+  savedPlanMarkdownRelative,
+  formatTimestamp,
+} from '../plans/index.js';
+export type {
+  SavedPlanRecord,
+  SavePlanOptions,
+  SavePlanResult,
+} from '../plans/index.js';

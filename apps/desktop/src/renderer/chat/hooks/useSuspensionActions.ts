@@ -85,10 +85,8 @@ export function useSuspensionActions(deps: Pick<
   const onDenySuspension = () => {
     if (!suspension) return;
     if (suspension.kind === 'plan_approval_required') {
-      setPendingPlan(null);
-      setPendingPlanStrategy(null);
-      setPendingTaskList(null);
-      setCompletedPlanStepIds(new Set());
+      // Keep the pending plan so the user can replan in chat or use Switch to Agent later.
+      setSuspension(null);
       void runResume({
         runId: suspension.runId,
         planDecision: { decision: 'rejected' },

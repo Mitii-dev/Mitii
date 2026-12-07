@@ -54,6 +54,7 @@ export function serializeTaskListForPrompt(taskList: TaskList): string {
     "Live working list for this run. Use update_todos to keep it current as soon as the work is concrete.",
     "If this is a multi-step run and the list is empty after the first read/diagnose tool turn, call update_todos type=replace with concrete titles naming a file, failure, or behavior.",
     "Keep exactly one item active. Before finishing a slice, patch the active item to done and the next pending item to active.",
+    "When the user says Continue or asks to finish the remaining checklist, complete every open item this turn before stopping. Stop early only for a hard blocker. Phase Continue (next phase) is the intentional human gate — not each checklist row.",
     "Prefer short titles (~5–7 words) that still name a concrete file, failure, or behavior.",
     "Do not copy Discover/Change/Verify process labels into titles. If a plan-derived list is still process-shaped, replace it with type=replace and items (or todos) using title (or content); otherwise prefer patch by id.",
     "Do not mark remaining items done just because the turn is ending. Skip update_todos only for trivial single-step work.",
@@ -150,6 +151,7 @@ export function serializeTaskListGuidance(taskList?: TaskList): string {
     "Each title must name a concrete file, failure, or user-visible behavior.",
     "Do not copy Discover/Change/Verify process labels or skill playbook bullets into titles.",
     "Keep exactly one item active. Before finishing a slice, patch the active item to done and the next pending item to active.",
+    "When the user says Continue or asks to finish the remaining checklist, complete every open item this turn before stopping. Stop early only for a hard blocker.",
     "Skip update_todos only for trivial single-step work.",
     "</task_list>",
   ].join("\n");

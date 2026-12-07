@@ -4,6 +4,7 @@
 
 import type { TaskList } from "../../../modules/task-list";
 import type { RuntimeStartInput } from "../../contracts/input/RuntimeStartInput";
+import { shouldCarryCampaignDesk } from "./ShouldCarryCampaignDesk";
 
 function isExecutionChecklist(list: TaskList | undefined): boolean {
   if (!list?.items?.length) return false;
@@ -25,6 +26,8 @@ export function hasOpenExecutionChecklist(
 
 /**
  * Prefer host taskList over empty store; never clobber a richer live list.
+ * Non-Continue turns drop a sticky campaign desk so leftover CTAs cannot
+ * hijack a new work unit.
  */
 export function hydrateStartTaskList(input: {
   store: {
@@ -36,6 +39,19 @@ export function hydrateStartTaskList(input: {
   const reasonCodes: string[] = [];
   // Fresh run: this-turn advance stamp must not leak across turns.
   input.store.setSlice("campaignAdvancedThisTurn", []);
+
+  const carry = shouldCarryCampaignDesk({
+    message: input.start.message ?? "",
+    turnKind: input.start.turnKind,
+  });
+  if (!carry.carry) {
+    input.store.setSlice("taskList", undefined);
+    input.store.setSlice("campaignState", undefined);
+    input.store.setSlice("activePhaseId", undefined);
+    reasonCodes.push(carry.reasonCode);
+    return { hydrated: reasonCodes.length > 0, reasonCodes };
+  }
+  reasonCodes.push(carry.reasonCode);
 
   const incoming = input.start.taskList;
   if (isExecutionChecklist(incoming)) {

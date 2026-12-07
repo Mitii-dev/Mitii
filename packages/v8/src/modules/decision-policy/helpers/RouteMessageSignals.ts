@@ -190,11 +190,16 @@ export function looksLikeAgentExecuteContinue(message: string): boolean {
   if (text.length === 0) {
     return false;
   }
-  // Desktop / chat leftover Continue — always execute the open desk item.
+  // Desktop / chat leftover Continue — drain the open desk (phase gate only).
   if (
-    /^continue with the next (?:plan item|slice|step|item)\b/i.test(text) ||
+    /^continue with the next (?:plan item|slice|step|item|phase)\b/i.test(
+      text,
+    ) ||
     /^continue with plan item\b/i.test(text) ||
+    /^continue phase\b/i.test(text) ||
+    /^continue:\s*finish\b/i.test(text) ||
     /^continue with verification repair\b/i.test(text) ||
+    /^fix verification\b/i.test(text) ||
     /^continue with the next step\b/i.test(text) ||
     /^start next(?:\s+slice|\s+step|\s+item)?\.?[!]?$/i.test(text) ||
     /^start the next (?:slice|step|item)\b/i.test(text) ||

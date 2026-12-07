@@ -1,5 +1,10 @@
 /** Map plan artifacts and task lists to the plan-follow strip view. */
 
+import {
+  isPathDumpTitle,
+  isVerifyRepairDesk,
+  isWeakSeededTaskList,
+} from '../../shared/hostOffer.js';
 import { type TaskList, type PlanArtifact } from '../../shared/planFormat.js';
 import { type PlanFollowStepStatus, type PlanFollowView } from './PlanFollowStrip.js';
 
@@ -101,42 +106,80 @@ export function taskListToFollowView(
   };
 }
 
-/** Invented desks must not own the strip — LLM steps or nothing. */
-function isWeakSeededTaskList(taskList: TaskList | null | undefined): boolean {
-  if (!taskList?.items?.length) return false;
-  if (taskList.source === 'plan') return false;
-  if (taskList.items.length === 1) {
-    const title = taskList.items[0]?.title?.trim() ?? '';
-    return /…$|\.\.\.$/.test(title) || /^complete requested work$/i.test(title);
-  }
-  if (taskList.items.length !== 2) return false;
-  const second = taskList.items[1]?.title?.trim().toLowerCase() ?? '';
-  return second === 'verify and finish remaining work';
-}
-
-function isVerifyRepairTaskList(taskList: TaskList | null | undefined): boolean {
-  if (!taskList?.items?.length) return false;
-  if (taskList.title === 'Verification repair') return true;
-  const ids = new Set(taskList.items.map((item) => item.id));
-  return ids.has('repair_fix') && ids.has('repair_reverify');
-}
+/** Re-export shared desk predicates so desktop UI stays on one SDK surface. */
+export {
+  isPathDumpTitle,
+  isVerifyRepairDesk as isVerifyRepairTaskList,
+  isWeakSeededTaskList,
+};
 
 export function planArtifactToFollowView(
   plan: PlanArtifact | null,
   running: boolean,
   taskList?: TaskList | null,
   completedPlanStepIds?: ReadonlySet<string>,
+  savedPlanPath?: string | null,
 ): PlanFollowView | null {
-  // Verify-repair is an interrupt — keep showing campaign plan phases so the
-  // user still understands the real roadmap (not only Fix → Re-verify).
-  if (isVerifyRepairTaskList(taskList) && plan) {
+  // Verify-repair never owns the Plan strip (Fix verification is a separate offer).
+  if (isVerifyRepairDesk(taskList ?? undefined)) {
+    if (!plan) return null;
     // fall through to plan artifact steps below
   } else {
-    // Real LLM / plan desk only. Weak invents yield; never fake a one-liner.
     const deskView = taskListToFollowView(taskList);
-    if (deskView && !isWeakSeededTaskList(taskList)) return deskView;
+    if (deskView && !isWeakSeededTaskList(taskList ?? undefined)) return deskView;
   }
   if (!plan) return null;
+
+  // Multi-phase plans: strip shows phases as heavy units (expand = steps).
+  if (plan.phases.length > 1) {
+    const phaseRows: NonNullable<PlanFollowView['steps']> = [];
+    for (const phase of plan.phases) {
+      if (/^(discover|explore|investigate|clarify)$/i.test(phase.name.trim())) {
+        continue;
+      }
+      const stepStatuses = phase.steps.map((step) => {
+        const matched = matchTaskForPlanStep(
+          step,
+          taskList,
+          completedPlanStepIds,
+        );
+        return planStepStatusFromTask(matched?.status);
+      });
+      const allDone =
+        stepStatuses.length > 0 &&
+        stepStatuses.every((status) => status === 'done' || status === 'skipped');
+      const anyActive = stepStatuses.some((status) => status === 'active');
+      const anyDone = stepStatuses.some((status) => status === 'done');
+      phaseRows.push({
+        id: phase.id,
+        title: phase.name,
+        status: allDone
+          ? 'done'
+          : anyActive
+            ? 'active'
+            : anyDone
+              ? 'pending'
+              : 'pending',
+        detail: phase.purpose,
+      });
+      if (phaseRows.length >= 12) break;
+    }
+    if (phaseRows.length > 0) {
+      const hasProgress = phaseRows.some(
+        (step) => step.status === 'active' || step.status === 'done',
+      );
+      if (running && !hasProgress && phaseRows[0]) {
+        phaseRows[0] = { ...phaseRows[0], status: 'active' };
+      }
+      return {
+        objective: plan.objective,
+        title: plan.objective.slice(0, 120),
+        steps: phaseRows,
+        ...(savedPlanPath ? { savedPlanPath } : {}),
+      };
+    }
+  }
+
   const steps: NonNullable<PlanFollowView['steps']> = [];
   for (const phase of plan.phases) {
     for (const step of phase.steps) {
@@ -159,7 +202,6 @@ export function planArtifactToFollowView(
     }
     if (steps.length >= 24) break;
   }
-  // No structured steps → no strip. Build banner covers "execute the plan".
   if (steps.length === 0) return null;
   const hasProgress = steps.some(
     (step) => step.status === 'active' || step.status === 'done',
@@ -171,5 +213,6 @@ export function planArtifactToFollowView(
     objective: plan.objective,
     title: plan.objective.slice(0, 120),
     steps,
+    ...(savedPlanPath ? { savedPlanPath } : {}),
   };
 }

@@ -7,6 +7,7 @@ import type {
   RuntimeNextAction,
   RuntimeProgressSketch,
 } from "../../contracts/output/RuntimeRunResult";
+import { isVerifyRepairDesk } from "./SealVerifyRepairDesk";
 
 export interface SliceProgressHandoff {
   progress?: RuntimeProgressSketch;
@@ -165,8 +166,10 @@ export function formatOpenChecklistLeftoverAnswer(
 
   const repairing = isVerifyRepairDesk(taskList);
   const continueCta = repairing
-    ? "Want me to continue verification repair? Say **continue**."
-    : "Want me to start the next slice? Say **continue**.";
+    ? "Verification still needs attention — use **Fix verification** when you are ready."
+    : open.length > 1
+      ? "Open checklist items remain — say **continue** to finish them this phase."
+      : "One checklist item remains — say **continue** to finish it.";
   const lines = [
     verifyFailed
       ? repairing
@@ -185,16 +188,68 @@ export function formatOpenChecklistLeftoverAnswer(
   return lines.join("\n");
 }
 
+/**
+ * Host Continue prompt for an open desk.
+ * One Continue drains the live checklist (phase desk); phase transitions are
+ * the intentional human gates — not each row.
+ */
+export function buildContinueChecklistPrompt(input: {
+  openCount: number;
+  nextTitle: string;
+  campaignActivePhaseName?: string;
+}): string {
+  const title = input.nextTitle.trim().slice(0, 120) || "remaining work";
+  const phase = input.campaignActivePhaseName?.trim();
+  const many = input.openCount > 1;
+  if (phase) {
+    return (
+      many
+        ? `Continue phase ${phase}: finish remaining checklist (${input.openCount} open)`
+        : `Continue phase ${phase}: finish ${title}`
+    ).slice(0, 160);
+  }
+  return (
+    many
+      ? `Continue: finish remaining checklist (${input.openCount} open)`
+      : `Continue: finish ${title}`
+  ).slice(0, 160);
+}
+
 function isDiscoveryDesk(taskList: TaskList | undefined): boolean {
   if (!taskList) return false;
   return taskList.purpose === "discovery" || taskList.source === "discovery";
 }
 
-function isVerifyRepairDesk(taskList: TaskList | undefined): boolean {
-  if (!taskList?.items?.length) return false;
-  if (taskList.title === "Verification repair") return true;
-  const ids = new Set(taskList.items.map((item) => item.id));
-  return ids.has("repair_fix") && ids.has("repair_reverify");
+/** Next plan phase that still has unfinished steps (heavy unit Continue). */
+function nextIncompletePlanPhase(
+  plan: Record<string, unknown> | undefined,
+  completedIds: readonly string[],
+): { id: string; name: string } | undefined {
+  if (!plan) return undefined;
+  const phases = plan.phases;
+  if (!Array.isArray(phases)) return undefined;
+  const done = new Set(completedIds);
+  for (const phaseRaw of phases) {
+    if (!phaseRaw || typeof phaseRaw !== "object") continue;
+    const phase = phaseRaw as {
+      id?: unknown;
+      name?: unknown;
+      steps?: unknown;
+    };
+    const steps = Array.isArray(phase.steps) ? phase.steps : [];
+    const hasOpen = steps.some((stepRaw) => {
+      if (!stepRaw || typeof stepRaw !== "object") return false;
+      const id = (stepRaw as { id?: unknown }).id;
+      return typeof id === "string" && id.trim().length > 0 && !done.has(id.trim());
+    });
+    if (!hasOpen) continue;
+    const id = typeof phase.id === "string" ? phase.id.trim() : "";
+    const name = typeof phase.name === "string" ? phase.name.trim() : "";
+    if (!id || !name) continue;
+    if (/^(discover|explore|investigate|clarify)$/i.test(name)) continue;
+    return { id, name };
+  }
+  return undefined;
 }
 
 export function buildSliceProgressHandoff(input: {
@@ -202,6 +257,8 @@ export function buildSliceProgressHandoff(input: {
   taskList?: TaskList;
   completedPlanStepIds?: readonly string[];
   nextPlanPhaseOffer?: string;
+  /** Active heavy phase name from campaignState (optional). */
+  campaignActivePhaseName?: string;
   /** When true and checklist still open, append leftover prose. */
   appendLeftover?: boolean;
   /** Item ids advanced during this run (honest "Done this turn"). */
@@ -265,33 +322,49 @@ export function buildSliceProgressHandoff(input: {
   const campaignOffer = input.nextPlanPhaseOffer?.trim();
   const repairing = isVerifyRepairDesk(deskForContinue);
   if (repairing && pendingCount > 0 && next) {
-    // Repair desk owns Continue while open — do not surface campaign-scope CTA.
-    const title = (next.title?.trim() || next.id).slice(0, 160);
+    // Explicit repair offer — short professional prompt (detail holds command).
+    const title = (next.title?.trim() || "").replace(
+      /^Verification failed(?:\s*·\s*)?/i,
+      "",
+    );
     nextAction = {
-      kind: "continue_checklist",
-      prompt: `Continue with verification repair: ${title}`,
+      kind: "verify_repair",
+      prompt: title
+        ? `Fix verification for ${title}`.slice(0, 160)
+        : "Fix verification",
     };
   } else if (campaignOffer) {
     nextAction = {
       kind: "next_campaign_scope",
       prompt: "Say which remaining scope to tackle next.",
     };
-  } else if (pendingCount > 0 && next) {
-    const title = (next.title?.trim() || next.id).slice(0, 160);
-    const index = Math.max(1, doneCount + 1);
-    const total = Math.max(planTotalCount, doneCount + pendingCount);
-    const prompt =
-      total > 1
-        ? `Continue with plan item ${index}/${total}: ${title}`
-        : `Continue with the next plan item: ${title}`;
+  } else if (pendingCount > 0 && next && input.plan) {
+    // Continue nextAction only for plan-backed campaigns. Answer/diagnose
+    // desks must not invent a Continue chip from prose.
+    const title = next.title?.trim() || next.id;
     nextAction = {
       kind: "continue_checklist",
-      prompt,
+      prompt: buildContinueChecklistPrompt({
+        openCount: pendingCount,
+        nextTitle: title,
+        ...(input.campaignActivePhaseName?.trim()
+          ? { campaignActivePhaseName: input.campaignActivePhaseName.trim() }
+          : {}),
+      }),
     };
+  } else if (pendingCount === 0) {
+    // Phase desk cleared — offer the next heavy plan phase when one remains.
+    const nextPhase = nextIncompletePlanPhase(input.plan, completedIds);
+    if (nextPhase) {
+      nextAction = {
+        kind: "next_campaign_scope",
+        prompt: `Continue with the next phase: ${nextPhase.name}`.slice(0, 160),
+      };
+    }
   }
 
   const leftoverAnswer =
-    input.appendLeftover && pendingCount > 0
+    input.appendLeftover && pendingCount > 0 && Boolean(input.plan)
       ? formatOpenChecklistLeftoverAnswer(deskForContinue, {
           advancedThisTurnIds: input.advancedThisTurnIds,
           ...(input.changedFiles?.length

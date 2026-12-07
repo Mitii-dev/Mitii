@@ -48,8 +48,8 @@ export function useRunSubmit(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'busy' | 'setBusy' | 'runActiveRef' | 'setSuspension' | 'setReviewDismissed'
     | 'editorContext' | 'messages' | 'setMessages' | 'threadId' | 'setThreadId'
-    | 'setHistory' | 'pendingPlan' | 'pendingPlanStrategy' | 'pendingTaskList'
-    | 'setPendingPlan' | 'setPendingPlanStrategy' | 'setPendingTaskList'
+    | 'setHistory' | 'pendingPlan' | 'pendingPlanPath' | 'pendingPlanStrategy' | 'pendingTaskList'
+    | 'setPendingPlan' | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingTaskList'
     | 'completedPlanStepIds' | 'setCompletedPlanStepIds'
     | 'setPendingNextActionPrompt' | 'setTokenUsage'
   > &
@@ -106,9 +106,11 @@ export function useRunSubmit(deps: Pick<
     setThreadId,
     setHistory,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
     completedPlanStepIds,
@@ -306,10 +308,16 @@ export function useRunSubmit(deps: Pick<
             ...(completedPlanStepIds.size > 0
               ? { completedPlanStepIds: [...completedPlanStepIds] }
               : {}),
+            ...(runMode === 'plan' && pendingPlanPath
+              ? { existingPlanMarkdownPath: pendingPlanPath }
+              : {}),
             ...(snap.authToken ? { token: snap.authToken } : {}),
           }),
           assistantId,
-          { formatPlanAnswer: runMode === 'plan' },
+          {
+            formatPlanAnswer: runMode === 'plan',
+            persistDesk: carryMode === 'agent',
+          },
         );
 
       let streamResult: Awaited<ReturnType<typeof runPromptStream>>;
@@ -434,11 +442,16 @@ export function useRunSubmit(deps: Pick<
 
       // Visible plan UI (PlanFollowStrip / PendingPlanBanner) needs pendingPlan
       // for both Plan and Agent — Agent used to drop the artifact entirely.
-      const pendingFromRun =
-        resultPlan ??
-        (runMode === 'plan'
-          ? synthesizePlanArtifactFromAnswer(finalAssistant)
-          : undefined);
+      // Never promote a clarify/continue suspension into a Build-ready plan.
+      const clarifyOrContinue =
+        nextSuspension?.kind === 'clarification_required' ||
+        nextSuspension?.kind === 'continue_required';
+      const pendingFromRun = clarifyOrContinue
+        ? undefined
+        : resultPlan ??
+          (runMode === 'plan'
+            ? synthesizePlanArtifactFromAnswer(finalAssistant)
+            : undefined);
 
       if (resultCompletedIds?.length) {
         setCompletedPlanStepIds(new Set(resultCompletedIds));
@@ -480,6 +493,7 @@ export function useRunSubmit(deps: Pick<
         };
       } else if (usedPlanHandoff || override?.clearPendingPlanAfter) {
         setPendingPlan(null);
+        setPendingPlanPath(null);
         setPendingPlanStrategy(null);
         setPendingTaskList(null);
         setCompletedPlanStepIds(new Set());
@@ -563,6 +577,7 @@ export function useRunSubmit(deps: Pick<
     mode,
     needsModel,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
     completedPlanStepIds,

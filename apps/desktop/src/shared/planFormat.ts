@@ -647,7 +647,9 @@ export function resolvePlanHandoff(options: {
   mode: 'ask' | 'plan' | 'agent';
   pendingPlan: unknown;
 }): PlanArtifact | undefined {
-  if (options.mode !== 'agent') return undefined;
+  // Agent Build: carry as approved execute plan.
+  // Plan mode: carry as priorPlan so refine merges instead of replacing.
+  if (options.mode !== 'agent' && options.mode !== 'plan') return undefined;
   return parsePlanArtifact(options.pendingPlan);
 }
 
@@ -655,6 +657,6 @@ export function resolvePlanStrategyHandoff(options: {
   mode: 'ask' | 'plan' | 'agent';
   pendingPlanStrategy: unknown;
 }): PlanStrategyDecision | undefined {
-  if (options.mode !== 'agent') return undefined;
+  if (options.mode !== 'agent' && options.mode !== 'plan') return undefined;
   return parsePlanStrategy(options.pendingPlanStrategy);
 }

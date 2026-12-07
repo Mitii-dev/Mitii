@@ -1,10 +1,11 @@
 import type {
+  AgentMode,
   AgentRunResult,
   RunEvent,
   TaskItemStatus,
   TaskList,
 } from '@mitii/sdk';
-import { taskListProgress } from '@mitii/sdk';
+import { resolveCampaignSurface, taskListProgress } from '@mitii/sdk';
 
 /** Format run usage for TTY / OutputChannel (cost/budget view). */
 export function formatUsageLine(result: AgentRunResult): string {
@@ -89,7 +90,13 @@ const TASK_MARK: Record<TaskItemStatus, string> = {
 };
 
 /** Render a live task list for TTY / OutputChannel. */
-export function formatTaskList(taskList: TaskList): string[] {
+export function formatTaskList(
+  taskList: TaskList,
+  mode: AgentMode = 'agent',
+): string[] {
+  const surface = resolveCampaignSurface({ mode, taskList });
+  // Ask/plan/weak desks must not own the CLI checklist.
+  if (!surface.allowPersistDesk || surface.offer.kind === 'none') return [];
   const progress = taskListProgress(taskList);
   const lines = [
     `[tasks] ${progress.completedCount}/${progress.totalCount} complete${
@@ -100,6 +107,24 @@ export function formatTaskList(taskList: TaskList): string[] {
     lines.push(`  ${TASK_MARK[item.status]} ${item.title}`);
   }
   return lines;
+}
+
+/** Host-neutral next-step hint from runtime nextAction + taskList + mode. */
+export function formatRunOffer(
+  result: AgentRunResult,
+  mode: AgentMode = 'agent',
+): string[] {
+  const surface = resolveCampaignSurface({
+    mode,
+    taskList: result.taskList,
+    nextAction: result.nextAction,
+  });
+  const offer = surface.offer;
+  if (offer.kind === 'none') return [];
+  if (offer.kind === 'verify_repair') {
+    return [`[offer] Fix verification — ${offer.label}`, `  say: ${offer.prompt}`];
+  }
+  return [`[offer] Continue — ${offer.label}`, `  say: ${offer.prompt}`];
 }
 
 /** Surface approval/diff metadata from a suspended approval result. */

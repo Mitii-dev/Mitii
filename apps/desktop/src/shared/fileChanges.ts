@@ -311,7 +311,7 @@ export function inferStatusFromDiff(
 
 /** Trailing prose CTA that should become the Continue button instead. */
 const CONTINUE_CTA_RE =
-  /\n*(?:Want me to[\s\S]*?\?\s*)?Say\s+\*{0,2}continue\*{0,2}\b[^\n]*$/i;
+  /\n*(?:(?:Open checklist items remain|One checklist item remains)[^\n]*|(?:Want me to[\s\S]*?\?\s*)?Say\s+\*{0,2}continue\*{0,2}\b[^\n]*)$/i;
 
 /** Drop leftover Continue CTA when a dedicated Continue bar is shown. */
 export function stripContinueCtaFromAnswer(text: string): string {

@@ -5,6 +5,24 @@ export async function collectCompletionText(params: {
   llm: LlmPort;
   request: ModelRequest;
 }): Promise<string> {
+  const result = await collectCompletionTextAllowPartial(params);
+  if (result.truncated) {
+    throw new Error("model_output_truncated");
+  }
+  if (!result.text) {
+    throw new Error("model_returned_empty_text");
+  }
+  return result.text;
+}
+
+/**
+ * Like collectCompletionText but returns truncated content instead of throwing
+ * on finishReason=length (Plan mode draft retry / partial parse).
+ */
+export async function collectCompletionTextAllowPartial(params: {
+  llm: LlmPort;
+  request: ModelRequest;
+}): Promise<{ text: string; truncated: boolean }> {
   let content = "";
   let reasoning = "";
   let finishReason: string | undefined;
@@ -26,15 +44,12 @@ export async function collectCompletionText(params: {
     }
   }
 
-  if (finishReason === "length") {
-    throw new Error("model_output_truncated");
-  }
-
+  const truncated = finishReason === "length";
   const text = content.trim() || reasoning.trim();
-  if (!text) {
+  if (!text && !truncated) {
     throw new Error("model_returned_empty_text");
   }
-  return text;
+  return { text, truncated };
 }
 
 export function parseLastJsonObject(text: string): unknown {
@@ -52,8 +67,14 @@ export function parseLastJsonObject(text: string): unknown {
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+function stripMarkdownFences(response: string): string {
+  const trimmed = response.trim();
+  const fenced = trimmed.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```$/);
+  return fenced?.[1]?.trim() ?? trimmed;
+}
+
 function extractJsonObjects(response: string): string[] {
-  const text = response.trim();
+  const text = stripMarkdownFences(response);
   const objects: string[] = [];
   let start = -1;
   let depth = 0;

@@ -28,6 +28,7 @@ export default defineConfig({
       'src/modules/skills/**/*.spec.ts',
       'src/modules/mcp-attach/**/*.spec.ts',
       'src/modules/verification/**/*.spec.ts',
+      'src/modules/run-summary/**/*.spec.ts',
       'src/modules/repository-state/helpers/repo-map/**/*.spec.ts',
       'src/modules/repository-state/tests/adapters/**/*.spec.ts',
       'src/modules/repository-state/tests/helpers/**/*.spec.ts',

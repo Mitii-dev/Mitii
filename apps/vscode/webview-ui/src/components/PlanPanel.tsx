@@ -8,6 +8,8 @@ interface PlanFollowStripProps {
   plan: PlanView | null;
   running?: boolean;
   onOpenPlanFile?: (path: string) => void;
+  /** Agent mid-campaign Continue (host-owned prompt). */
+  onContinueNext?: () => void;
 }
 
 interface CurrentPlanStep {
@@ -76,6 +78,7 @@ export function PlanFollowStrip({
   plan,
   running = false,
   onOpenPlanFile,
+  onContinueNext,
 }: PlanFollowStripProps) {
   const [expanded, setExpanded] = useState(false);
   const current = currentPlanStep(plan, running);
@@ -87,7 +90,11 @@ export function PlanFollowStrip({
   ).length;
   const statusText = current?.complete ? 'Done' : running ? 'Running' : 'Ready';
   const showLoader = running && !current?.complete;
-  const headingText = current?.complete ? 'Plan complete' : 'Following plan';
+  const headingText = current?.complete
+    ? 'Plan complete'
+    : onContinueNext && !running
+      ? 'Next up'
+      : 'Following plan';
   const fallbackTitle = plan.objective || plan.title;
   const currentIsRunning =
     current &&
@@ -131,6 +138,15 @@ export function PlanFollowStrip({
               title={`Open ${plan.savedPlanPath}`}
             >
               Location
+            </button>
+          ) : null}
+          {onContinueNext && !running && !current?.complete ? (
+            <button
+              type="button"
+              className="plan-follow__continue"
+              onClick={onContinueNext}
+            >
+              Continue
             </button>
           ) : null}
         </div>

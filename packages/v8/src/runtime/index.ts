@@ -116,5 +116,33 @@ export type {
   BlastRadiusEscalate,
 } from "./helpers/rails";
 
+/** Host-neutral Continue / Fix verification offer (desktop, CLI, VS Code). */
+export { resolveRunOffer, resolveCampaignSurface } from "./helpers/host-offer";
+export type {
+  RunOffer,
+  RunOfferKind,
+  CampaignEngineMode,
+  CampaignSurface,
+  CampaignUiMode,
+} from "./helpers/host-offer";
+/** Phase-scoped campaign pointer (plan heavy unit + live desk). */
+export {
+  CAMPAIGN_STATE_SCHEMA_VERSION,
+  campaignStateSchema,
+  buildCampaignState,
+  advanceCampaignPhase,
+  isCampaignState,
+  syncCampaignStateOnStore,
+} from "./helpers/campaign";
+export type { CampaignState, CampaignStore } from "./helpers/campaign";
+export {
+  isWeakSeededTaskList,
+  isPathDumpTitle,
+} from "./helpers/plan";
+export {
+  isVerifyRepairDesk,
+  allowsVerifyRepairSeal,
+} from "./helpers/task";
+
 export * from "./surface/PlanDiscoverStore";
 export * from "./surface/VerifyGatesAdapters";

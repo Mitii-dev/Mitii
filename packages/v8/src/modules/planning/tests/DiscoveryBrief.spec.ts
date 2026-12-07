@@ -140,6 +140,33 @@ describe("DiscoveryBrief contract", () => {
     expect(compiled.confidence).toBe("high");
   });
 
+  it("does not promote discovery_root_peek files into change surfaces", () => {
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: "Notes UI in src/App.jsx with Vitest",
+      filesRead: [
+        { path: "src/App.jsx", reason: "discovery_tool_read" },
+        { path: "CONTRIBUTING.md", reason: "discovery_root_peek" },
+        { path: "README.md", reason: "discovery_root_peek" },
+        {
+          path: "scripts/data/react-core-cases.mjs",
+          reason: "discovery_root_glob",
+        },
+      ],
+      explicitTargets: [
+        {
+          kind: "file",
+          value: "src/App.jsx",
+          reason: "Named in ask",
+          explicit: true,
+        },
+      ],
+    });
+    expect(compiled.proposedChangeSurfaces.map((item) => item.path)).toEqual([
+      "src/App.jsx",
+    ]);
+  });
+
   it("remaps scaffold template surfaces onto the target package", () => {
     const compiled = compileDiscoveryBrief({
       schemaVersion: 1,

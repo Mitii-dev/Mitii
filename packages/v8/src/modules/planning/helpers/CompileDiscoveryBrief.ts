@@ -147,6 +147,14 @@ function inferChangeSurfaces(params: {
     if (!FILE_LIKE.test(item.path) || TEST_LIKE.test(item.path)) {
       return false;
     }
+    // Root peeks / globs are evidence for drafting — not edit surfaces unless
+    // the ask explicitly named them.
+    if (
+      /discovery_root_(?:peek|glob)/i.test(item.reason) &&
+      !explicitPaths.has(item.path)
+    ) {
+      return false;
+    }
     if (NOISE_CONFIG.test(item.path)) {
       return false;
     }

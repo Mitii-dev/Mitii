@@ -39,5 +39,9 @@ Output (illustrative, abbreviated):
 { "status": "validated", "strategy": "discover_and_plan", "plan": { "steps": [{ "kind": "change", "title": "Update src/LoginForm.tsx" }, { "kind": "verify" }] } }
 ```
 
+## Campaign attachment
+Phases are the heavy units of work. Task-list derives a **live desk for the active phase** only; hosts use `resolveCampaignSurface` for Continue / Build. Clarify skeletons (e.g. “Resolve remaining open questions…”) must not become execution Continue rows.
+
 ## Non-responsibilities
 Does not run tools, own run state, approve plans, or decide when discovery runs — the engine owns that orchestration.
+

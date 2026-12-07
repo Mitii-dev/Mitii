@@ -220,11 +220,16 @@ export function formatPlanSummaryAnswer(plan: PlanArtifact): string {
     objective.length > 160
       ? `${objective.slice(0, 157).trimEnd()}…`
       : objective;
+  const merged = plan.processHintsApplied.includes("plan_merged_from_prior");
   const lines: string[] = [
-    `Plan ready (${stepCount} step${stepCount === 1 ? "" : "s"}).`,
+    merged
+      ? `Plan updated (${stepCount} step${stepCount === 1 ? "" : "s"}).`
+      : `Plan ready (${stepCount} step${stepCount === 1 ? "" : "s"}).`,
     shortObjective,
     "",
-    "Review steps in the plan strip, then Approve to execute.",
+    merged
+      ? "Merged your latest ask into the plan. Keep refining in chat, or Switch to Agent to build."
+      : "Review steps in the plan strip. Keep refining in chat, or Switch to Agent to build.",
   ];
   let listed = 0;
   for (const phase of plan.phases) {

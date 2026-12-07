@@ -54,6 +54,9 @@ describe("serializeTaskList", () => {
     expect(prompt).toContain("update_todos");
     expect(prompt).toContain("a: Analyze project structure");
     expect(prompt).toContain("Keep exactly one item active");
+    expect(prompt).toContain(
+      "complete every open item this turn before stopping",
+    );
     expect(prompt).toContain("prefer patch by id");
     expect(prompt).toContain("Skip update_todos only for trivial single-step work");
   });

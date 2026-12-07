@@ -76,10 +76,13 @@ export function applyContinuityBias(
   const wantsAct = stanceWantsAct(input);
   const pureQuestion = stancePureQuestion(input);
 
-  // Open checklist is the campaign desk: Continue/next means execute the
-  // next open item — not re-plan or re-research — unless the user is clearly
-  // asking a read-only question about the work.
-  if (input.openExecutionChecklist === true && !pureQuestion) {
+  // Open checklist is Continue-only: sticky desks must not force execute on
+  // steer / new act asks (those drop the desk at hydrate).
+  if (
+    input.openExecutionChecklist === true &&
+    !pureQuestion &&
+    input.turnKind === "continue"
+  ) {
     return {
       preferredRoute: "execute",
       reasonCodes: ["continuity_open_checklist"],

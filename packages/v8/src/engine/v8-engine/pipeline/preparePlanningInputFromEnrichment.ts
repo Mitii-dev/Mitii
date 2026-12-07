@@ -2,6 +2,7 @@ import {
   PLANNING_SCHEMA_VERSION,
   mapUnderstandingToPlanningEvidence,
   planningInputSchema,
+  type PlanArtifact,
   type PlanningInput,
   type PlanningParsedInput,
 } from "../../../modules/planning";
@@ -47,6 +48,8 @@ export function preparePlanningInputFromEnrichment(params: {
   planningDepth: PlanningInput["planningDepth"];
   explorationDepth: PlanningInput["explorationDepth"];
   reasonCodes: AgentReasonCode[];
+  /** Plan-mode refine: merge rediscovery draft into this artifact. */
+  priorPlan?: PlanArtifact;
 }): {
   planningInput: PlanningParsedInput;
   knownPathHints: string[];
@@ -130,6 +133,7 @@ export function preparePlanningInputFromEnrichment(params: {
     processHints: [],
     contextReviewed: contextReviewed.length > 0 ? contextReviewed : undefined,
     ...(knownPathHints.length > 0 ? { knownPathHints } : {}),
+    ...(params.priorPlan ? { priorPlan: params.priorPlan } : {}),
     budgetTokens: windowPolicy.planning.budgetTokens,
     maxDiagnosticSteps: windowPolicy.planning.maxDiagnosticSteps,
     maxFilesPerBatch: windowPolicy.mutation.preferredBatchSize,

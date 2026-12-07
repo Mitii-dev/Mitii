@@ -16,9 +16,15 @@ export function finalizeResultStep(params: {
   ]);
 
   if (state.blocked) {
+    // Keep a drafted artifact even when validation blocks — Plan mode needs it
+    // for Switch-to-Agent instead of an empty hollow clarify.
+    const keepPlan =
+      state.drafted.phases.some((phase) => phase.steps.length > 0) ||
+      state.drafted.objective.trim().length > 0;
     return planningResultSchema.parse({
       schemaVersion: PLANNING_SCHEMA_VERSION,
       status: "blocked",
+      ...(keepPlan ? { plan: state.drafted } : {}),
       warnings: [...state.strategyWarnings, ...state.draftWarnings],
       reasonCodes,
       usedTokens: 0,

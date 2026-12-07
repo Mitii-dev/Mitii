@@ -19,7 +19,6 @@ export async function gatesAfterPlan(
     return undefined;
   }
 
-  // Hollow fail-close → clarification gate when plate said continue
   const planGate =
     decision.planGate === "required_before_execute"
       ? ("required_before_execute" as const)
@@ -31,23 +30,66 @@ export async function gatesAfterPlan(
       : ("none" as const);
 
   const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
-  const hollow =
-    Boolean(plan.hollowCheck && !plan.hollowCheck.ok) ||
-    (planGate === "required_before_execute" &&
-      planningDepth === "visible" &&
-      !planArtifact);
-  const hasReadyPlan = Boolean(planArtifact) && !hollow;
+  const allSteps = planArtifact?.phases.flatMap((phase) => phase.steps) ?? [];
+  const targetedSteps = allSteps.filter(
+    (step) => (step.targetRefs?.length ?? 0) > 0,
+  ).length;
+  const changeNamedTargetedSteps =
+    planArtifact?.phases
+      .filter((phase) =>
+        /change|implement|build|edit|fix|apply/i.test(phase.name),
+      )
+      .flatMap((phase) => phase.steps)
+      .filter((step) => (step.targetRefs?.length ?? 0) > 0).length ?? 0;
+  const draftedStatus =
+    plan.planningStatus === "drafted" ||
+    plan.planningStatus === "validated" ||
+    plan.planningStatus === "compacted";
+  const planMode = ctx.mode === "plan" || decision.route === "plan";
+
+  const planModeReady =
+    planMode &&
+    Boolean(planArtifact) &&
+    (changeNamedTargetedSteps >= 1 ||
+      targetedSteps >= 1 ||
+      allSteps.length >= 1 ||
+      draftedStatus ||
+      Boolean(planArtifact?.objective?.trim()) ||
+      plan.planExit?.kind === "complete_plan_ready");
+
+  // Plan mode NEVER hollow-clarifies. A drafted (or even thin) artifact goes to
+  // Switch-to-Agent; missing artifact continues without a "Plan needed" card.
+  const hollow = planMode
+    ? false
+    : !planModeReady &&
+      (Boolean(plan.hollowCheck && !plan.hollowCheck.ok) ||
+        (planGate === "required_before_execute" &&
+          planningDepth === "visible" &&
+          !planArtifact));
+
+  const hasReadyPlan = planMode
+    ? Boolean(planArtifact)
+    : Boolean(planArtifact) && !hollow;
 
   const planExit =
-    plan.planExit ??
-    resolvePlanExit({
-      mode: ctx.mode,
-      route: decision.route,
-      planGate,
-      planningDepth,
-      hollow,
-      planRan: true,
-    });
+    planMode || planModeReady
+      ? resolvePlanExit({
+          mode: ctx.mode,
+          route: decision.route,
+          planGate,
+          planningDepth,
+          hollow: false,
+          planRan: true,
+        })
+      : (plan.planExit ??
+        resolvePlanExit({
+          mode: ctx.mode,
+          route: decision.route,
+          planGate,
+          planningDepth,
+          hollow,
+          planRan: true,
+        }));
 
   if (hollow && ctx.mode !== "agent") {
     const verdict = evaluateGates("after_plan", {
@@ -107,7 +149,6 @@ export async function gatesAfterPlan(
     });
   }
 
-  // Internal plan → no suspend (S3A-EXIT continue_internal).
   if (planExit.kind === "continue_internal") {
     ctx.store.setSlice("lastGate", {
       status: "completed",

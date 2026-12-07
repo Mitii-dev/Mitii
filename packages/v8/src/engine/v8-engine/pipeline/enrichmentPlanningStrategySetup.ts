@@ -13,6 +13,10 @@ import type {
 import type { UserRequestEnvelope } from "../../../modules/request-intake";
 import type { RequestUnderstandingResult } from "../../../modules/request-understanding";
 import type { WindowPolicy } from "../../../modules/window-budget";
+import {
+  amplifyDiscoveryPassBudget,
+  resolveDiscoveryPassBudget,
+} from "../../../modules/window-budget";
 
 import { preparePlanningInputFromEnrichment } from "./preparePlanningInputFromEnrichment";
 import {
@@ -66,6 +70,7 @@ export function setupEnrichmentPlanningStrategy(params: {
   windowPolicy: WindowPolicy;
   decision: ExecutionDecision;
   reasonCodes: AgentReasonCode[];
+  priorPlan?: import("../../../modules/planning").PlanArtifact;
 }): EnrichmentPlanningStrategySetup {
   const {
     envelope,
@@ -78,6 +83,7 @@ export function setupEnrichmentPlanningStrategy(params: {
     windowPolicy,
     decision,
     reasonCodes,
+    priorPlan,
   } = params;
 
   const {
@@ -96,6 +102,7 @@ export function setupEnrichmentPlanningStrategy(params: {
     planningDepth: decision.planningDepth,
     explorationDepth: input.explorationDepth,
     reasonCodes,
+    ...(priorPlan ? { priorPlan } : {}),
   });
   let planningInput = preparedPlanningInput;
 
@@ -124,9 +131,16 @@ export function setupEnrichmentPlanningStrategy(params: {
     resolvedScopeId,
     scopeChoiceResolved,
     discoveryPreferredPaths,
-    discoveryBudgetOverride,
     discoveryScopeHint,
   } = scopePhase;
+  // Plan mode gets 2× the agent 3A discovery envelope.
+  let discoveryBudgetOverride = scopePhase.discoveryBudgetOverride;
+  if (envelope.mode === "plan") {
+    const base =
+      discoveryBudgetOverride ??
+      resolveDiscoveryPassBudget(taskSize, windowPolicy.contextWindowTokens);
+    discoveryBudgetOverride = amplifyDiscoveryPassBudget(base, 2);
+  }
   if (scopePhase.nextPlanPhaseOffer) {
     shared.nextPlanPhaseOffer = scopePhase.nextPlanPhaseOffer;
   }

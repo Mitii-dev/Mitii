@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+
+import { coerceDiscoveredPlanDraft } from "../../../adapters/llm/coerceDiscoveredPlanDraft";
+
+describe("coerceDiscoveredPlanDraft", () => {
+  it("coerces kind/title/detail drafts into phaseHint/intent/actionSummary", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      steps: [
+        {
+          kind: "change",
+          title: "Phase 1: Build the notes UI shell",
+          targetRefs: ["src/App.jsx"],
+          detail: "Add textarea and save button testids",
+          rationale: "Discovery confirms App.jsx",
+        },
+        {
+          type: "Verify",
+          title: "Run vitest",
+          commands: ["npx vitest run"],
+          detail: "Cover save/delete/reload",
+          targetRefs: ["src/App.jsx"],
+        },
+      ],
+      openQuestions: [
+        { question: "Where should tests live?" },
+        "Confirm vitest config",
+      ],
+    });
+    expect(draft).toBeDefined();
+    expect(draft?.steps).toHaveLength(2);
+    expect(draft?.steps[0]).toMatchObject({
+      phaseHint: "change",
+      intent: "Phase 1: Build the notes UI shell",
+      actionSummary: "Add textarea and save button testids",
+      targetRefs: ["src/App.jsx"],
+    });
+    expect(draft?.steps[1]?.phaseHint).toBe("verify");
+    expect(draft?.openQuestions).toEqual([
+      "Where should tests live?",
+      "Confirm vitest config",
+    ]);
+  });
+
+  it("wraps a single root step object (DeepSeek shape without steps[])", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      phaseHint: "multi-phase implementation plan; no code yet",
+      intent: "Plan Phase 1 UI shell, Phase 2 behavior, Phase 3 tests",
+      actionSummary: "Phased notes plan for src/App.jsx",
+      targetRefs: ["src/App.jsx"],
+      expectedOutcome: "Build-ready phased plan",
+    });
+    expect(draft?.steps).toHaveLength(1);
+    expect(draft?.steps[0]?.phaseHint).toBe("change");
+    expect(draft?.steps[0]?.intent).toContain("Phase 1");
+    expect(draft?.steps[0]?.targetRefs).toEqual(["src/App.jsx"]);
+  });
+
+  it("coerces description-only step rows from the latest suspended session", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      phaseHint: "phased build",
+      intent: "Plan a 3-phase Notes app in src/App.jsx",
+      actionSummary: "Shell, behavior, tests",
+      targetRefs: ["src/App.jsx"],
+      expectedOutcome: "Ready to Build",
+      steps: [
+        {
+          phase: "Phase 1",
+          kind: "change",
+          targetRefs: ["src/App.jsx"],
+          description:
+            'Replace App.jsx with Notes shell: textarea data-testid="note-input"',
+        },
+        {
+          phase: "Phase 1",
+          kind: "verify",
+          targetRefs: ["src/App.jsx", "package.json"],
+          commands: ["pnpm build"],
+          description: "Confirm shell renders and build passes.",
+        },
+        {
+          phase: "Phase 2",
+          kind: "change",
+          targetRefs: ["src/App.jsx"],
+          description: "Add notes state, save with timestamp, delete, localStorage.",
+        },
+      ],
+    });
+    expect(draft?.steps.length).toBeGreaterThanOrEqual(3);
+    expect(draft?.steps[0]).toMatchObject({
+      phaseHint: "change",
+      targetRefs: ["src/App.jsx"],
+    });
+    expect(draft?.steps[0]?.intent).toMatch(/Phase 1|Replace App/);
+    expect(draft?.steps[1]?.phaseHint).toBe("verify");
+  });
+
+  it("coerces 11 actionSummary detail rows without schema max failure", () => {
+    const rows = Array.from({ length: 11 }, (_, index) => ({
+      type: index % 2 === 0 ? "change" : "verify",
+      phase: `Phase ${(index % 3) + 1}`,
+      targetRefs: ["src/App.jsx"],
+      detail: `Step ${index + 1}: implement notes shell detail for App.jsx`,
+    }));
+    const draft = coerceDiscoveredPlanDraft({
+      intent: "Notes plan",
+      actionSummary: rows,
+      targetRefs: ["src/App.jsx"],
+      expectedOutcome: "Ready",
+    });
+    expect(draft).toBeDefined();
+    expect(draft!.steps.length).toBeGreaterThanOrEqual(10);
+    expect(draft!.steps.length).toBeLessThanOrEqual(12);
+  });
+
+  it("expands actionSummary arrays that hold Change/Verify rows", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      phaseHint: "Phase 1 UI shell -> Phase 2 behavior -> Phase 3 test wiring",
+      intent: "Build the notes app testids and persistence",
+      targetRefs: ["src/App.jsx", "package.json"],
+      expectedOutcome: "Notes app ready to Build",
+      actionSummary: [
+        {
+          type: "Change",
+          phase: 1,
+          targetRefs: ["src/App.jsx"],
+          description:
+            'Add notes shell: textarea data-testid="note-input", button data-testid="save-note-btn"',
+        },
+        {
+          type: "Verify",
+          phase: 1,
+          targetRefs: ["src/App.jsx"],
+          description: "Run pnpm build to confirm the UI shell compiles.",
+        },
+        {
+          type: "Change",
+          phase: 2,
+          targetRefs: ["src/App.jsx"],
+          description: 'Persist notes under localStorage key "mitii-notes".',
+        },
+      ],
+    });
+    expect(draft?.steps.length).toBeGreaterThanOrEqual(3);
+    expect(draft?.steps[0]?.phaseHint).toBe("change");
+    expect(draft?.steps[1]?.phaseHint).toBe("verify");
+    expect(draft?.steps[0]?.targetRefs).toEqual(["src/App.jsx"]);
+  });
+
+  it("returns undefined when steps cannot be coerced", () => {
+    expect(coerceDiscoveredPlanDraft({ steps: [{ foo: 1 }] })).toBeUndefined();
+  });
+});

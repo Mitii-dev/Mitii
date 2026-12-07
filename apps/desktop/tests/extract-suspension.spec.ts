@@ -57,4 +57,21 @@ describe('extractSuspension', () => {
       ],
     });
   });
+
+  it('reads savedPlanPath from the result root for plan approval', () => {
+    const suspension = extractSuspension({
+      status: 'suspended',
+      runId: 'run-3',
+      savedPlanPath: '.mitii/plans/notes-plan.md',
+      suspension: {
+        kind: 'plan_approval_required',
+        rationale: 'Runtime shell suspended for plan approval.',
+        plan: {
+          objective: 'Notes app',
+          phases: [],
+        },
+      },
+    });
+    expect(suspension?.savedPlanPath).toBe('.mitii/plans/notes-plan.md');
+  });
 });

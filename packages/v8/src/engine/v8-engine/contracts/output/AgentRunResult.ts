@@ -158,7 +158,11 @@ export const agentRunResultSchema = z
     /** Host CTA after a partial slice (no continue_required). */
     nextAction: z
       .object({
-        kind: z.enum(["continue_checklist", "next_campaign_scope"]),
+        kind: z.enum([
+          "continue_checklist",
+          "next_campaign_scope",
+          "verify_repair",
+        ]),
         prompt: z.string().min(1).max(500),
       })
       .strict()

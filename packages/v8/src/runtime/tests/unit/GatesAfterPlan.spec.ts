@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import { gatesAfterPlan } from "../../flow/steps/8-GatesAfterPlan";
+import type { StepContext } from "../../flow/steps/StepContext";
+import { StoreManager } from "../../helpers/store";
+
+function thinPlan() {
+  return {
+    schemaVersion: 1 as const,
+    objective: "Notes app multi-phase plan",
+    phases: [
+      {
+        name: "Change",
+        steps: [
+          {
+            id: "s1",
+            intent: "UI shell in App.jsx",
+            targetRefs: ["src/App.jsx"],
+            expectedOutcome: "textarea + save + list testids",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe("gatesAfterPlan", () => {
+  it("plan mode with artifact suspends plan_approval_required (never hollow clarify)", async () => {
+    const store = StoreManager.create("gap-1");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "drafted",
+      hollowCheck: { ok: false, reasonCode: "plan_hollow_rejected" },
+    });
+    store.setSlice("planArtifact", thinPlan());
+
+    const ctx: StepContext = {
+      input: { message: "plan notes", runId: "gap-1" },
+      mode: "plan",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.status).toBe("suspended");
+    expect(result?.kind).toBe("plan_approval_required");
+    expect(result?.kind).not.toBe("clarification_required");
+    expect(result?.payload?.clarifyOrigin).not.toBe("hollow_plan");
+  });
+
+  it("plan mode never hollow-clarifies even when hollowCheck fails and artifact is thin", async () => {
+    const store = StoreManager.create("gap-2");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "required_before_execute",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_quality_failed" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Thin objective only",
+      phases: [],
+    });
+
+    const ctx: StepContext = {
+      input: { message: "plan notes", runId: "gap-2" },
+      mode: "plan",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.kind).not.toBe("clarification_required");
+    expect(result?.kind).toBe("plan_approval_required");
+  });
+});

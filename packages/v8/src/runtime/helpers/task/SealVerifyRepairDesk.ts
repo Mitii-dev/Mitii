@@ -100,6 +100,15 @@ export function shouldSealVerifyRepairDesk(input: {
   }
   // Infra/unavailable (even when remapped to failed) is not product repair.
   if (isInfraVerifyNoise(input)) return false;
+  // Hollow finish-phase repair_requested/capped without an agent product fail
+  // must not invent Fix verification (common after green case:validate).
+  if (
+    (input.runnerStatus === "repair_requested" ||
+      input.runnerStatus === "repair_capped") &&
+    input.agentEvidence?.outcome !== "failed"
+  ) {
+    return false;
+  }
   return isRunnerVerifyFailed(input.runnerStatus);
 }
 
@@ -128,7 +137,7 @@ export function sealVerifyRepairDesk(input: {
       },
       {
         id: REPAIR_REVERIFY_ID,
-        title: "Re-run verification for this change set",
+        title: "Re-run verification",
         status: "pending",
         detail: titles.reverifyDetail,
       },
@@ -182,7 +191,7 @@ export function updateVerifyRepairDeskOnFail(input: {
       },
       {
         id: REPAIR_REVERIFY_ID,
-        title: "Re-run verification for this change set",
+        title: "Re-run verification",
         status: advanceFix ? "active" : (priorReverify?.status ?? "pending"),
         detail: titles.reverifyDetail,
       },
@@ -219,6 +228,51 @@ export function clearOrRestoreAfterVerifyPass(input: {
   };
 }
 
+/** Basename-ish target from a verify command (no dry-workspace noise in titles). */
+function shortVerifyTarget(command: string): string {
+  const normalized = command.replace(/\\/g, "/").trim();
+  if (!normalized) return "";
+  const withoutDry = normalized.replace(
+    /\.workspaces\/dry-\d+\//g,
+    "",
+  );
+  const fileHit = withoutDry.match(
+    /([\w.@-]+\/)*[\w.@-]+\.(?:test|spec)\.[\w]+|[\w.@-]+\.(?:test|spec)\.[\w]+/,
+  )?.[0];
+  if (fileHit) {
+    const base = fileHit.includes("/")
+      ? fileHit.slice(fileHit.lastIndexOf("/") + 1)
+      : fileHit;
+    return base;
+  }
+  const tokens = withoutDry.split(/\s+/).filter(Boolean);
+  const lastPath = [...tokens]
+    .reverse()
+    .find((token) => token.includes("/") || /\.\w+$/.test(token));
+  if (lastPath) {
+    const clean = lastPath.replace(/^['"]|['"]$/g, "");
+    return clean.includes("/")
+      ? clean.slice(clean.lastIndexOf("/") + 1)
+      : clean;
+  }
+  return withoutDry.length > 48
+    ? `${withoutDry.slice(0, 45)}...`
+    : withoutDry;
+}
+
+function extractVerifyCounts(note: string): string | undefined {
+  const tally = note.match(
+    /(\d+)\s+passed\b[^.\n]*?(\d+)\s+failed\b(?:[^.\n]*?(\d+)\s+skipped)?/i,
+  );
+  if (tally) {
+    const skipped = tally[3] ? `, ${tally[3]} skipped` : "";
+    return `${tally[1]} passed, ${tally[2]} failed${skipped}`;
+  }
+  const cases = note.match(/\b(\d+)\s+(?:tests?|cases?)\b/i);
+  if (cases) return `${cases[1]} tests`;
+  return undefined;
+}
+
 function repairTitles(input: {
   failureNote: string;
   failedCommand?: string;
@@ -226,17 +280,22 @@ function repairTitles(input: {
   hint?: string;
 }): { fixTitle: string; fixDetail: string; reverifyDetail: string } {
   const command = input.failedCommand?.trim() ?? "";
-  const shortCmd =
-    command.length > 80 ? `${command.slice(0, 77)}...` : command;
-  const fixTitle = shortCmd
-    ? `Address verification failures: ${shortCmd}`
-    : "Address verification failures";
+  const target = shortVerifyTarget(command);
+  const counts = extractVerifyCounts(input.failureNote);
+  const fixTitle = [
+    target ? `Verification failed · ${target}` : "Verification failed",
+    counts ? `· ${counts}` : "",
+  ]
+    .filter((part) => part.length > 0)
+    .join(" ");
   const fixDetailParts = [
+    counts ? `Results: ${counts}` : "",
     input.failureNote.trim(),
+    command ? `Command: ${command}` : "",
     input.hint?.trim() ? `Hint: ${input.hint.trim()}` : "",
   ].filter((part) => part.length > 0);
-  const reverifyDetail = shortCmd
-    ? `Re-run: ${shortCmd}`
+  const reverifyDetail = command
+    ? `Re-run: ${command}`
     : input.checksRun && input.checksRun.length > 0
       ? `Re-run checks: ${input.checksRun.slice(0, 4).join(", ")}`
       : "Re-run the same verification checks for this change set";
