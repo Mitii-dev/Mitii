@@ -337,6 +337,38 @@ describe("applyDiscoveredPlanDraft", () => {
     expect(plan.findings).toContain("dual-root paths still active");
   });
 
+  it("applies rules, outputShape, and outOfScope", () => {
+    const draft: DiscoveredPlanDraft = {
+      rules: ["Keep existing IDs"],
+      outputShape: '{ "count": 0, "tasks": [] }',
+      outOfScope: ["Starter layout"],
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Add JSON output",
+          actionSummary: "Print catalog records",
+          targetRefs: ["src/App.jsx"],
+          expectedOutcome: "JSON parses",
+        },
+        {
+          phaseHint: "verify",
+          intent: "Parse output",
+          actionSummary: "Run `pnpm test`",
+          targetRefs: [],
+          expectedOutcome: "Exit 0",
+        },
+      ],
+    };
+    const plan = applyDiscoveredPlanDraft({
+      skeleton: skeletonWithDiscover(),
+      draft,
+      input: baseInput(),
+    });
+    expect(plan.rules).toEqual(["Keep existing IDs"]);
+    expect(plan.outputShape).toContain("count");
+    expect(plan.outOfScope).toEqual(["Starter layout"]);
+  });
+
   it("materializes Phase 1–N + Verify from Phase-prefixed Change intents", () => {
     const draft: DiscoveredPlanDraft = {
       flowMermaid:

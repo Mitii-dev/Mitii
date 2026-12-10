@@ -63,6 +63,10 @@ export {
 } from "./helpers/concretePlanTargets";
 
 export { thinDiscoveryBriefForClarify } from "./helpers/thinDiscoveryBriefForClarify";
+export { retainDiscoveryExcerpt } from "./helpers/retainDiscoveryExcerpt";
+export { collectObservedFacts } from "./helpers/collectObservedFacts";
+export { inspectPackageScripts } from "./helpers/inspectPackageScripts";
+export { listObservedTests } from "./helpers/listObservedTests";
 export {
   hasResolvedPlanScopeChoice,
   resolvePlanScopeId,
@@ -131,6 +135,7 @@ export type {
   DiscoveryBrief,
   DiscoveryObservation,
   DiscoveryFileRef,
+  DiscoveryListing,
   DiscoveryTarget,
   DiscoveryChangeSurface,
   DiscoveryVerificationHint,

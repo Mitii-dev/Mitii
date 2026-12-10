@@ -171,6 +171,26 @@ describe("coerceDiscoveredPlanDraft", () => {
     expect(draft?.findings).toEqual(["category vs family mismatch"]);
   });
 
+  it("coerces rules, outputShape, and outOfScope", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      rules: ["Keep existing IDs"],
+      outputShape: '{ "count": 0, "tasks": [] }',
+      outOfScope: ["Starter layout"],
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Add JSON output",
+          actionSummary: "Print catalog records",
+          targetRefs: ["packages/runner/src/cli.js"],
+          expectedOutcome: "JSON parses",
+        },
+      ],
+    });
+    expect(draft?.rules).toEqual(["Keep existing IDs"]);
+    expect(draft?.outputShape).toContain("count");
+    expect(draft?.outOfScope).toEqual(["Starter layout"]);
+  });
+
   it("returns undefined when steps cannot be coerced", () => {
     expect(coerceDiscoveredPlanDraft({ steps: [{ foo: 1 }] })).toBeUndefined();
   });

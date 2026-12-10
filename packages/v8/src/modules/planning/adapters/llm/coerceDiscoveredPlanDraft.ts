@@ -285,6 +285,15 @@ export function coerceDiscoveredPlanDraft(
     asString(root.proposedStructure) ??
     asString(root.targetStructure) ??
     asString(root.structure);
+  const rules = asStringArray(root.rules).slice(0, 16);
+  const outputShape =
+    asString(root.outputShape) ??
+    asString(root.jsonShape) ??
+    asString(root.contract);
+  const outOfScope = asStringArray(root.outOfScope ?? root.out_of_scope).slice(
+    0,
+    12,
+  );
   const flowMermaid =
     asString(root.flowMermaid) ??
     asString(root.mermaid) ??
@@ -303,6 +312,9 @@ export function coerceDiscoveredPlanDraft(
       ...(proposedStructure
         ? { proposedStructure: proposedStructure.slice(0, 4_000) }
         : {}),
+      ...(rules.length > 0 ? { rules } : {}),
+      ...(outputShape ? { outputShape: outputShape.slice(0, 4_000) } : {}),
+      ...(outOfScope.length > 0 ? { outOfScope } : {}),
       ...(flowMermaid ? { flowMermaid: flowMermaid.slice(0, 4_000) } : {}),
       ...(verificationCommands.length > 0 ? { verificationCommands } : {}),
       ...(openQuestions.length > 0 ? { openQuestions } : {}),

@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { PlanArtifact } from "@mitii/sdk";
 import { serializePlanText, shortPlanTitle } from "@mitii/sdk";
+import { shouldReuseSavedPlan } from "./shouldReuseSavedPlan.js";
 
 export const PLAN_STORE_DIR = "plans" as const;
 
@@ -90,7 +91,16 @@ export function savePlanToWorkspace(options: SavePlanOptions): SavePlanResult {
   let relativePath: string;
   let markdownRelativePath: string;
 
-  const existingMd = options.existingMarkdownRelativePath?.trim();
+  const requestedMd = options.existingMarkdownRelativePath?.trim();
+  const existingMd =
+    requestedMd &&
+    shouldReuseSavedPlan({
+      workspaceRoot: root,
+      existingMarkdownRelativePath: requestedMd,
+      nextObjective: options.plan.objective,
+    })
+      ? requestedMd
+      : undefined;
   if (existingMd) {
     markdownRelativePath = existingMd.replace(/\\/g, "/");
     relativePath = markdownRelativePath.replace(/\.md$/i, ".json");

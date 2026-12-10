@@ -71,8 +71,7 @@ describe("savePlanToWorkspace", () => {
     const md = readFileSync(saved.markdownPath, "utf8");
     expect(md).toContain("# Add notes");
     expect(md).toContain("Write the feature");
-    expect(md).toContain("## Flow");
-    expect(md).toContain("```mermaid");
+    expect(md).not.toContain("## Flow");
   });
 
   it("overwrites the same paths when refining via existingMarkdownRelativePath", () => {
@@ -95,5 +94,32 @@ describe("savePlanToWorkspace", () => {
     expect(second.relativePath).toBe(first.relativePath);
     const md = readFileSync(second.markdownPath, "utf8");
     expect(md).toContain("# Add notes and edit");
+  });
+
+  it("mints a new file when the next objective is a different plan", () => {
+    const root = mkdtempSync(join(tmpdir(), "mitii-plan-"));
+    roots.push(root);
+    const first = savePlanToWorkspace({
+      workspaceRoot: root,
+      plan: samplePlan("Canonicalize the case layout"),
+      source: "plan_mode",
+      id: "abc123",
+      now: new Date("2026-01-15T12:00:00"),
+    });
+    const second = savePlanToWorkspace({
+      workspaceRoot: root,
+      plan: samplePlan("Add a JSON inventory command"),
+      source: "plan_mode",
+      id: "def456",
+      now: new Date("2026-01-15T12:05:00"),
+      existingMarkdownRelativePath: first.markdownRelativePath,
+    });
+    expect(second.markdownRelativePath).not.toBe(first.markdownRelativePath);
+    expect(readFileSync(first.markdownPath, "utf8")).toContain(
+      "# Canonicalize the case layout",
+    );
+    expect(readFileSync(second.markdownPath, "utf8")).toContain(
+      "# Add a JSON inventory command",
+    );
   });
 });

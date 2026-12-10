@@ -25,6 +25,7 @@ const SYSTEM = [
   "Return ONLY raw JSON: {\"progressPct\":0-100,\"readyToDraft\":boolean,\"gaps\":[\"...\"]}.",
   "progressPct = how complete discovery is for the objective (not how much budget was used).",
   "readyToDraft=true when files already read cover the objective's change surfaces enough to plan (findings + phases), even if more polish is possible.",
+  "Prefer ready only after excerpts show the commands, fields, or layout the plan must name. Continue truncated files before treating them as fully read.",
   "gaps = only still-unread paths that block drafting. Never list a path/prefix that already appears under Files read or Search hits.",
   "Do not invent gaps that restate the objective's research checklist after those surfaces were inspected.",
   "List at most 4 concrete gaps. No markdown. JSON object only.",
@@ -37,7 +38,11 @@ const SYSTEM = [
 export async function assessDiscoveryProgress(params: {
   llm: LlmPort;
   objective: string;
-  filesRead: readonly { path: string }[];
+  filesRead: readonly {
+    path: string;
+    excerpt?: string;
+    truncated?: boolean;
+  }[];
   searchHits: readonly { path: string }[];
   notes?: readonly string[];
   /** When true, this is the post-cap final call — still return %. */
@@ -57,13 +62,19 @@ export async function assessDiscoveryProgress(params: {
             `Objective:\n${params.objective.slice(0, 1_000)}`,
             `Files read (${params.filesRead.length}):\n${
               params.filesRead
-                .slice(0, 24)
-                .map((file) => file.path)
+                .slice(0, 40)
+                .map((file) => {
+                  const excerpt = file.excerpt?.trim()
+                    ? `\n${file.excerpt.trim().slice(0, 400)}`
+                    : "";
+                  const truncated = file.truncated ? " (truncated)" : "";
+                  return `${file.path}${truncated}${excerpt}`;
+                })
                 .join("\n") || "(none)"
             }`,
             `Search hits (${params.searchHits.length}):\n${
               params.searchHits
-                .slice(0, 16)
+                .slice(0, 40)
                 .map((hit) => hit.path)
                 .join("\n") || "(none)"
             }`,
@@ -331,7 +342,7 @@ export function formatDiscoveryProgressPreview(
     assessment.gaps.length > 0
       ? ` Gaps: ${assessment.gaps.slice(0, 2).join("; ")}`
       : "";
-  return `Discovery ${assessment.progressPct}%${
-    assessment.readyToDraft ? " — ready to draft" : " — keep digging"
+  return `Discovery — ${
+    assessment.readyToDraft ? "ready to draft" : "still reading"
   }.${gaps}`.slice(0, 200);
 }

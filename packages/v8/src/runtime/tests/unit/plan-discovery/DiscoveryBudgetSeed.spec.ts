@@ -164,7 +164,8 @@ describe("discovery budget vs situation_pack seeds", () => {
       ),
     ).toBeGreaterThanOrEqual(3);
     expect(result.reasonCodes).toContain("discovery_dig_idle_need_reads");
-    expect(result.reasonCodes).toContain("discovery_dig_llm_ready");
+    expect(result.reasonCodes).toContain("discovery_dig_need_tests");
+    expect(result.reasonCodes).not.toContain("discovery_dig_llm_ready");
   });
 
   it("preferLiveResearch does not hard-cap dig when pack focus is large", async () => {

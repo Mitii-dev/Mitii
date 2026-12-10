@@ -11,15 +11,21 @@ import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
 import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import {
-  pushRuntimeModelStreamEvent,
   pushRuntimeToolCompletedEvent,
   pushRuntimeToolStartedEvent,
 } from "../events/PushRuntimeModelEvents";
 import {
   assessDiscoveryProgress,
-  formatDiscoveryProgressPreview,
   type DiscoveryProgressAssessment,
 } from "./AssessDiscoveryProgress";
+import { applyDiscoveryLoopResult } from "./applyDiscoveryLoopResult";
+import {
+  discoveryEvidenceGrew,
+  emitDiscoveryLoopProgress,
+  scoreDiscoveryLoopProgress,
+  snapshotDiscoveryEvidence,
+} from "./scoreDiscoveryLoopProgress";
+import { discoveryCoverageIncomplete } from "./DiscoveryCoverage";
 import {
   decideDiscoveryDigAction,
   isDiscoveryDigFloorMet,
@@ -32,20 +38,20 @@ import {
 import { allowsDiscoveryDryRunChecks } from "./BuildReadonlyDiscoveryGrant";
 import {
   executeDiscoveryTool,
-  recordDiscoveryDryRunCheck,
   summarizeDiscoveryToolArgs,
 } from "./ExecuteDiscoveryTool";
-import {
-  countDigLoopReads,
-  DISCOVERY_DIG_LOOP_READ_REASON,
-} from "./PlanDiscoveryQuality";
+import { countDigLoopReads } from "./PlanDiscoveryQuality";
 import { discoveryToolDefinitions } from "./DiscoveryToolSchemas";
 import { collectDiscoveryModelTurn } from "./CollectDiscoveryModelTurn";
 
 export type DiscoveryProgressAssessor = (params: {
   llm: LlmPort;
   objective: string;
-  filesRead: readonly { path: string }[];
+  filesRead: readonly {
+    path: string;
+    excerpt?: string;
+    truncated?: boolean;
+  }[];
   searchHits: readonly { path: string }[];
   notes?: readonly string[];
   afterHardCap?: boolean;
@@ -92,6 +98,8 @@ function discoverySystemPrompt(allowDryRun: boolean): string {
     "You are Mitii discovery research for Plan mode.",
     "Use readonly tools to inspect the repository before any plan is drafted.",
     "Read concrete files named in the ask and in progress gaps with read_file.",
+    "When a read is truncated, call continue_file_read or read_file again with startLine set to nextStartLine.",
+    "After several reads, call summarize_observed_facts, inspect_package_scripts, and list_observed_tests so commands, fields, scripts, and tests are explicit.",
     "Prefer read_file and search_files / glob_files. Use list_directory or directory_tree at most once per new folder, then read files.",
     "Do NOT write a plan, Change/Verify steps, or markdown checklists.",
     "Keep calling tools until ownership, change surfaces, and verification approach are clear.",
@@ -151,6 +159,7 @@ export async function runDiscoveryModelLoop(
     searchHits: [...(input.observation.searchHits ?? [])],
     notes: [...(input.observation.notes ?? [])],
     verificationHints: [...(input.observation.verificationHints ?? [])],
+    listings: [...(input.observation.listings ?? [])],
   };
 
   const seedPaths = (observation.filesRead ?? [])
@@ -200,7 +209,7 @@ export async function runDiscoveryModelLoop(
   let stoppedForHardCap = false;
 
   for (let turn = 0; turn < limits.maxModelTurns; turn += 1) {
-    const evidenceBefore = snapshotEvidence(observation, searches);
+    const evidenceBefore = snapshotDiscoveryEvidence(observation, searches);
 
     if (toolCalls >= limits.maxToolCalls) {
       reasonCodes.push("discovery_model_loop_tool_cap");
@@ -258,7 +267,7 @@ export async function runDiscoveryModelLoop(
 
       idleTurns += 1;
       const scored = keepDigging
-        ? await scoreProgress({
+        ? await scoreDiscoveryLoopProgress({
             assess,
             llm: input.llm,
             objective: input.objective,
@@ -273,7 +282,7 @@ export async function runDiscoveryModelLoop(
         lastGaps = scored.gaps;
       }
 
-      const evidence = snapshotEvidence(observation, searches);
+      const evidence = snapshotDiscoveryEvidence(observation, searches);
       const decision = decideDiscoveryDigAction({
         keepDigging,
         floorMet: isDiscoveryDigFloorMet(evidence, floor),
@@ -334,6 +343,7 @@ export async function runDiscoveryModelLoop(
         tools: input.tools,
         grant: input.grant,
         invocationId,
+        observation,
       });
       toolCalls += 1;
       const ok = !executed.outputText.startsWith("error:");
@@ -351,58 +361,33 @@ export async function runDiscoveryModelLoop(
         content: executed.outputText.slice(0, 6_000),
       });
 
-      if (executed.kind === "read" && executed.path) {
-        fileReads += 1;
-        observation.filesRead = [
-          ...(observation.filesRead ?? []).filter(
-            (file) => file.path !== executed.path,
-          ),
-          { path: executed.path, reason: DISCOVERY_DIG_LOOP_READ_REASON },
-        ];
-        reasonCodes.push("discovery_model_loop_read_ok");
-      } else if (executed.kind === "search") {
-        searches += 1;
-        const searchRef = executed.path ?? executed.queryRef;
-        if (searchRef) {
-          observation.searchHits = [
-            ...(observation.searchHits ?? []),
-            { path: searchRef, reason: "discovery_model_search" },
-          ].slice(0, 40);
-        }
-        reasonCodes.push("discovery_model_loop_search_ok");
-      } else if (executed.kind === "list" && executed.path) {
-        observation.notes = [
-          ...(observation.notes ?? []),
-          `listed:${executed.path}`,
-        ].slice(0, 12);
-        reasonCodes.push("discovery_model_loop_list_ok");
-      } else if (executed.kind === "check") {
-        // W8b / D20: dry-run checks are soft — never dig hard-fail.
-        recordDiscoveryDryRunCheck({
-          observation,
-          reasonCodes,
-          command: executed.command,
-          ok,
-          outputPreview: executed.outputText.slice(0, 240),
-        });
-        if (!ok) {
-          lastGaps = [
-            ...lastGaps.filter((g) => !g.startsWith("dry_run_failed:")),
-            `dry_run_failed:${(executed.command ?? "check").slice(0, 80)}`,
-          ].slice(0, 8);
-        }
-      }
+      const applied = await applyDiscoveryLoopResult({
+        executed,
+        ok,
+        observation,
+        counters: { toolCalls, fileReads, searches },
+        reasonCodes,
+        lastGaps,
+        tools: input.tools,
+        grant: input.grant,
+        invocationId,
+        maxFileReads: limits.maxFileReads,
+      });
+      toolCalls = applied.counters.toolCalls;
+      fileReads = applied.counters.fileReads;
+      searches = applied.counters.searches;
+      lastGaps = applied.lastGaps;
     }
 
-    const evidenceAfter = snapshotEvidence(observation, searches);
-    if (evidenceGrew(evidenceBefore, evidenceAfter)) {
+    const evidenceAfter = snapshotDiscoveryEvidence(observation, searches);
+    if (discoveryEvidenceGrew(evidenceBefore, evidenceAfter)) {
       idleTurns = 0;
     } else {
       idleTurns += 1;
     }
 
     const scored = keepDigging
-      ? await scoreProgress({
+      ? await scoreDiscoveryLoopProgress({
           assess,
           llm: input.llm,
           objective: input.objective,
@@ -415,6 +400,18 @@ export async function runDiscoveryModelLoop(
     if (scored) {
       lastProgress = scored.progress;
       lastGaps = scored.gaps;
+    }
+    if (
+      keepDigging &&
+      lastProgress?.readyToDraft &&
+      discoveryCoverageIncomplete(observation)
+    ) {
+      lastProgress = { ...lastProgress, readyToDraft: false };
+      lastGaps = [
+        ...lastGaps,
+        "Read existing tests next to the files already inspected.",
+      ].slice(0, 4);
+      reasonCodes.push("discovery_dig_need_tests");
     }
 
     const decision = decideDiscoveryDigAction({
@@ -480,7 +477,7 @@ export async function runDiscoveryModelLoop(
       progressPct: finalAssess.progressPct,
       readyToDraft: finalAssess.readyToDraft,
     };
-    emitProgress(input.eventSink, input.runId, finalAssess);
+    emitDiscoveryLoopProgress(input.eventSink, input.runId, finalAssess);
     if (finalAssess.gaps.length > 0) {
       observation.notes = [
         ...(observation.notes ?? []),
@@ -508,68 +505,5 @@ export async function runDiscoveryModelLoop(
       : {}),
     reasonCodes: [...new Set(reasonCodes)],
   };
-}
-
-async function scoreProgress(params: {
-  assess: DiscoveryProgressAssessor;
-  llm: LlmPort;
-  objective: string;
-  observation: DiscoveryObservation;
-  eventSink?: RuntimeEventSink;
-  runId?: string;
-  reasonCodes: string[];
-}): Promise<{ progress: DiscoveryLlmProgress; gaps: string[] } | undefined> {
-  const assessment = await params.assess({
-    llm: params.llm,
-    objective: params.objective,
-    filesRead: params.observation.filesRead ?? [],
-    searchHits: params.observation.searchHits ?? [],
-    notes: params.observation.notes,
-  });
-  params.reasonCodes.push(...assessment.reasonCodes);
-  params.reasonCodes.push(`discovery_progress_${assessment.progressPct}`);
-  emitProgress(params.eventSink, params.runId, assessment);
-  return {
-    progress: {
-      progressPct: assessment.progressPct,
-      readyToDraft: assessment.readyToDraft,
-    },
-    gaps: assessment.gaps,
-  };
-}
-
-function emitProgress(
-  sink: RuntimeEventSink | undefined,
-  runId: string | undefined,
-  assessment: DiscoveryProgressAssessment,
-): void {
-  pushRuntimeModelStreamEvent(sink, {
-    runId: runId ?? "discovery",
-    event: {
-      type: "reasoning_delta",
-      reasoning: formatDiscoveryProgressPreview(assessment),
-    },
-  });
-}
-
-function snapshotEvidence(
-  observation: DiscoveryObservation,
-  searches: number,
-): { productiveReads: number; searches: number } {
-  return {
-    // Dig floors / idle use dig-loop provenance only — peeks do not count.
-    productiveReads: countDigLoopReads(observation.filesRead ?? []),
-    searches,
-  };
-}
-
-function evidenceGrew(
-  before: { productiveReads: number; searches: number },
-  after: { productiveReads: number; searches: number },
-): boolean {
-  return (
-    after.productiveReads > before.productiveReads ||
-    after.searches > before.searches
-  );
 }
 

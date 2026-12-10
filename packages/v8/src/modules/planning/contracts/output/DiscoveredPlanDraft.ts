@@ -25,6 +25,9 @@ export const discoveredPlanDraftSchema = z
     findings: z.array(z.string().min(1).max(500)).max(16).optional(),
     /** Target tree / naming rules from observed layout (not an invented package). */
     proposedStructure: z.string().min(1).max(4_000).optional(),
+    rules: z.array(z.string().min(1).max(500)).max(16).optional(),
+    outputShape: z.string().min(1).max(4_000).optional(),
+    outOfScope: z.array(z.string().min(1).max(300)).max(12).optional(),
     /**
      * Mermaid flowchart body without fences — e.g. discover→load→grade or
      * Phase1→Phase2→Phase3→Phase4. Never a useless Change→Verify only.

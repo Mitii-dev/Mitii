@@ -6,8 +6,19 @@ import type { ModelToolCall } from "../../../modules/model-gateway";
 import type { DiscoveryObservation } from "../../../modules/planning";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
+import { continueTruncatedDiscoveryRead } from "./continueTruncatedDiscoveryRead";
+import {
+  isPlanningDiscoveryHelper,
+  runPlanningDiscoveryHelper,
+} from "./planningDiscoveryHelperTools";
 
-export type DiscoveryToolKind = "read" | "search" | "list" | "check" | "other";
+export type DiscoveryToolKind =
+  | "read"
+  | "search"
+  | "list"
+  | "check"
+  | "helper"
+  | "other";
 
 export type DiscoveryToolExecution = {
   kind: DiscoveryToolKind;
@@ -22,7 +33,30 @@ export async function executeDiscoveryTool(params: {
   tools: RuntimeToolExecutorPort;
   grant: GrantSurface;
   invocationId: string;
+  observation?: DiscoveryObservation;
 }): Promise<DiscoveryToolExecution> {
+  if (isPlanningDiscoveryHelper(params.call.name) && params.observation) {
+    if (params.call.name === "continue_file_read") {
+      const continued = await continueObservedTruncatedReads({
+        observation: params.observation,
+        tools: params.tools,
+        grant: params.grant,
+        invocationId: params.invocationId,
+      });
+      return {
+        kind: "helper",
+        outputText: JSON.stringify({ continued }),
+      };
+    }
+    return {
+      kind: "helper",
+      outputText: runPlanningDiscoveryHelper(
+        params.call.name,
+        params.observation,
+      ),
+    };
+  }
+
   let args: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(params.call.arguments) as unknown;
@@ -152,6 +186,31 @@ function inferDiscoveryVerificationKind(
   if (/\b(lint|eslint|ruff|flake8|clippy)\b/.test(text)) return "lint";
   if (/\b(build|compile)\b/.test(text)) return "manual";
   return "unknown";
+}
+
+async function continueObservedTruncatedReads(params: {
+  observation: DiscoveryObservation;
+  tools: RuntimeToolExecutorPort;
+  grant: GrantSurface;
+  invocationId: string;
+}): Promise<string[]> {
+  const pending = (params.observation.filesRead ?? []).filter(
+    (file) => file.truncated && typeof file.nextStartLine === "number",
+  );
+  const continued: string[] = [];
+  for (const [index, file] of pending.slice(0, 4).entries()) {
+    const ok = await continueTruncatedDiscoveryRead({
+      observation: params.observation,
+      path: file.path,
+      nextStartLine: file.nextStartLine ?? 1,
+      tools: params.tools,
+      grant: params.grant,
+      invocationId: `${params.invocationId}_${index + 1}`,
+      reason: file.reason,
+    });
+    if (ok) continued.push(file.path);
+  }
+  return continued;
 }
 
 function stringifyOutput(value: unknown): string {

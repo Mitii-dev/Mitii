@@ -64,14 +64,30 @@ export function verificationConcernLabel(command: string): string {
   const cmd = command.trim().toLowerCase();
   if (/\binstall\b/.test(cmd)) return "Install";
   if (/\b(tsc|typecheck)\b/.test(cmd)) return "Typecheck";
+  if (/\bdry-?run\b/.test(cmd)) return "Dry run";
   if (/\b(vitest|jest|pytest|test)\b/.test(cmd)) return "Tests";
+  if (/\bvalidate\b/.test(cmd)) return "Validate";
   if (/\bcatalog\b/.test(cmd)) return "Catalog";
   if (/\bls-files\b/.test(cmd) || /\binventory\b/.test(cmd)) return "Inventory";
   if (/\bdoctor\b/.test(cmd)) return "Doctor";
   if (/\bmigrate\b/.test(cmd)) return "Migrate";
   if (/\b--help\b/.test(cmd)) return "CLI";
+  if (/\b--json\b/.test(cmd)) return "Structured output";
+  if (/\bjson\.parse\b/.test(cmd)) return "Structured output";
   if (/\bgit status\b/.test(cmd)) return "Working tree";
   if (/\blint\b/.test(cmd)) return "Lint";
   if (/\bbuild\b/.test(cmd)) return "Build";
-  return "Check";
+  if (/\bgrep\b/.test(cmd)) return "Docs";
+  const token = command.trim().replace(/[`]/g, "").split(/\s+/).slice(0, 2).join(" ");
+  return token.slice(0, 32) || "Check";
+}
+
+export function uniqueVerificationConcern(
+  label: string,
+  seen: Map<string, number>,
+): string {
+  const key = label.trim() || "Check";
+  const count = seen.get(key) ?? 0;
+  seen.set(key, count + 1);
+  return count === 0 ? key : `${key} ${count + 1}`;
 }

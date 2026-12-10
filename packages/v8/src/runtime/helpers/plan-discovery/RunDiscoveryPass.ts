@@ -32,6 +32,7 @@ import {
   DISCOVERY_FOCUS_PEEK_REASON,
 } from "./PlanDiscoveryQuality";
 import { runDiscoveryModelLoop } from "./RunDiscoveryModelLoop";
+import { recordDiscoveryRead } from "./recordDiscoveryRead";
 
 export interface RunDiscoveryPassInput {
   objective: string;
@@ -262,12 +263,15 @@ export async function runDiscoveryPass(
       fileReads += 1;
       if (result.ok) {
         // Focus peeks are warm-start only — dig floors use dig-loop provenance.
-        observation.filesRead = [
-          ...(observation.filesRead ?? []).filter(
-            (f) => !(f.path === path && f.reason === "situation_pack_focus"),
-          ),
-          { path, reason: DISCOVERY_FOCUS_PEEK_REASON },
-        ];
+        observation.filesRead = (observation.filesRead ?? []).filter(
+          (f) => !(f.path === path && f.reason === "situation_pack_focus"),
+        );
+        recordDiscoveryRead(
+          observation,
+          result.output,
+          path,
+          DISCOVERY_FOCUS_PEEK_REASON,
+        );
         reasonCodes.push("discovery_focus_peek_ok");
       } else {
         reasonCodes.push("discovery_focus_peek_denied_or_failed");
@@ -343,6 +347,7 @@ export async function runDiscoveryPass(
     observation.searchHits = looped.observation.searchHits;
     observation.notes = looped.observation.notes;
     observation.verificationHints = looped.observation.verificationHints;
+    observation.listings = looped.observation.listings;
     toolCalls = looped.toolCalls;
     fileReads = looped.fileReads;
     searches = looped.searches;

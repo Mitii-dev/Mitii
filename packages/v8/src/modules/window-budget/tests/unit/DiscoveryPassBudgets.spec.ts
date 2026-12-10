@@ -32,13 +32,13 @@ describe("discoveryPassBudgets (window-budget owner)", () => {
           Math.min(24, Math.ceil(agent.maxModelTurns * 2)),
         );
         expect(plan.maxFileReads).toBe(
-          Math.min(48, Math.ceil(agent.maxFileReads * 2)),
+          Math.min(72, Math.ceil(agent.maxFileReads * 2)),
         );
         expect(plan.maxSearches).toBe(
-          Math.min(48, Math.ceil(agent.maxSearches * 2)),
+          Math.min(72, Math.ceil(agent.maxSearches * 2)),
         );
         expect(plan.maxToolCalls).toBe(
-          Math.min(72, Math.ceil(agent.maxToolCalls * 2)),
+          Math.min(96, Math.ceil(agent.maxToolCalls * 2)),
         );
       }
     }

@@ -11,6 +11,8 @@ import {
   DISCOVERY_ROOT_PEEK_REASON,
   isProductiveDiscoveryReadPath,
 } from "./PlanDiscoveryQuality";
+import { recordDiscoveryListing } from "./recordDiscoveryListing";
+import { recordDiscoveryRead } from "./recordDiscoveryRead";
 
 /** Docs / content — preferred over manifests (manifests are non-productive). */
 const DOC_NAMES = new Set([
@@ -181,6 +183,13 @@ export async function peekDiscoveryFromWorkspaceRoot(params: {
   }
 
   reasonCodes.push("discovery_root_listed");
+  recordDiscoveryListing(
+    observation,
+    ".",
+    typeof listed.output === "string"
+      ? listed.output
+      : JSON.stringify(listed.output ?? {}),
+  );
   const names = entryNames(listed.output);
   const candidatePaths = [...names];
 
@@ -191,7 +200,7 @@ export async function peekDiscoveryFromWorkspaceRoot(params: {
       if (searches >= params.budget.maxSearches) break;
       const globbed = await params.tools.execute({
         toolId: "glob_files",
-        args: { pattern, maxResults: 8 },
+        args: { pattern, maxResults: 40 },
         grant: params.grant,
         invocationId: `discovery_glob_${toolCalls + 1}`,
       });
@@ -205,7 +214,7 @@ export async function peekDiscoveryFromWorkspaceRoot(params: {
       const matches = globMatches(globbed.output);
       observation.searchHits = [
         ...(observation.searchHits ?? []),
-        ...matches.slice(0, 8).map((path) => ({
+        ...matches.slice(0, 24).map((path) => ({
           path,
           reason: "discovery_root_glob",
         })),
@@ -235,10 +244,12 @@ export async function peekDiscoveryFromWorkspaceRoot(params: {
     toolCalls += 1;
     fileReads += 1;
     if (result.ok) {
-      observation.filesRead = [
-        ...(observation.filesRead ?? []),
-        { path, reason: DISCOVERY_ROOT_PEEK_REASON },
-      ];
+      recordDiscoveryRead(
+        observation,
+        result.output,
+        path,
+        DISCOVERY_ROOT_PEEK_REASON,
+      );
       reasonCodes.push("discovery_root_read_ok");
     } else {
       reasonCodes.push("discovery_root_read_failed");

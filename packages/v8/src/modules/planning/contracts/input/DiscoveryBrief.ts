@@ -32,6 +32,10 @@ export const DISCOVERY_OBSERVATION_LIMITS = {
   maxConstraints: 20,
   maxVerificationHints: 16,
   maxNotes: 16,
+  maxListings: 12,
+  maxListingEntries: 40,
+  maxObservedFacts: 24,
+  maxExcerptChars: 4_000,
 } as const;
 
 export const discoveryConfidenceSchema = z.enum(DISCOVERY_CONFIDENCE_LEVELS);
@@ -46,6 +50,18 @@ export const discoveryFileRefSchema = z
     path: z.string().min(1).max(1_000),
     reason: z.string().min(1).max(500),
     symbols: z.array(z.string().min(1).max(200)).max(16).optional(),
+    /** Bounded source text captured from the read, including later windows. */
+    excerpt: z.string().min(1).max(4_000).optional(),
+    truncated: z.boolean().optional(),
+    eof: z.boolean().optional(),
+    nextStartLine: z.number().int().positive().max(1_000_000).optional(),
+  })
+  .strict();
+
+export const discoveryListingSchema = z
+  .object({
+    path: z.string().min(1).max(1_000),
+    entries: z.array(z.string().min(1).max(200)).max(40),
   })
   .strict();
 
@@ -108,6 +124,14 @@ export const discoveryBriefSchema = z
     openQuestions: z.array(z.string().min(1).max(500)).max(12),
     confidence: discoveryConfidenceSchema,
     readiness: discoveryReadinessSchema.optional(),
+    listings: z
+      .array(discoveryListingSchema)
+      .max(DISCOVERY_OBSERVATION_LIMITS.maxListings)
+      .optional(),
+    observedFacts: z
+      .array(z.string().min(1).max(300))
+      .max(DISCOVERY_OBSERVATION_LIMITS.maxObservedFacts)
+      .optional(),
   })
   .strict();
 
@@ -150,6 +174,10 @@ export const discoveryObservationSchema = z
       .array(z.string().min(1).max(500))
       .max(DISCOVERY_OBSERVATION_LIMITS.maxNotes)
       .default([]),
+    listings: z
+      .array(discoveryListingSchema)
+      .max(DISCOVERY_OBSERVATION_LIMITS.maxListings)
+      .default([]),
   })
   .strict();
 
@@ -160,6 +188,7 @@ export type DiscoveryVerificationKind = z.infer<
   typeof discoveryVerificationKindSchema
 >;
 export type DiscoveryFileRef = z.infer<typeof discoveryFileRefSchema>;
+export type DiscoveryListing = z.infer<typeof discoveryListingSchema>;
 export type DiscoveryTarget = z.infer<typeof discoveryTargetSchema>;
 export type DiscoveryChangeSurface = z.infer<
   typeof discoveryChangeSurfaceSchema

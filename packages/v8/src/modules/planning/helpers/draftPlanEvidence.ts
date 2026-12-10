@@ -8,6 +8,10 @@ import type {
 } from "../contracts";
 import { clipPhrase, uniqueStrings } from "./draftPlanShared";
 import {
+  discoveryIsGrounded,
+  filterGenericOpenQuestions,
+} from "./filterGenericOpenQuestions";
+import {
   isPronounOnlyFollowUp,
   isRepairIntent,
   normalizePhraseKey,
@@ -142,7 +146,10 @@ export function buildOpenQuestions(
     discoveryBrief.confidence !== "low" &&
     discoveryBrief.proposedChangeSurfaces.length > 0
   ) {
-    return uniqueStrings(discoveryBrief.openQuestions).slice(0, 5);
+    return filterGenericOpenQuestions(
+      uniqueStrings(discoveryBrief.openQuestions),
+      discoveryIsGrounded(discoveryBrief),
+    ).slice(0, 5);
   }
   const questions: string[] = [...(discoveryBrief?.openQuestions ?? [])];
   const scope = scopeLabel(evidence.targets.map((t) => t.value));
@@ -181,7 +188,10 @@ export function buildOpenQuestions(
       "Is a reversible migration required, and what is the rollback window?",
     );
   }
-  return uniqueStrings(questions).slice(0, 5);
+  return filterGenericOpenQuestions(
+    uniqueStrings(questions),
+    !clarify && !softUnclear && discoveryIsGrounded(discoveryBrief),
+  ).slice(0, 5);
 }
 
 export function mergeContextReviewed(
