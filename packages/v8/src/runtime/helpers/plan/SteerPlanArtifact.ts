@@ -28,6 +28,8 @@ export interface SteerPlanPatch {
 export interface SteerPlanArtifactInput {
   plan: PlanArtifact;
   patch: SteerPlanPatch;
+  /** S5 — full twin replace supersedes patches. */
+  replacePlan?: PlanArtifact;
 }
 
 export interface SteerPlanArtifactResult {
@@ -35,6 +37,8 @@ export interface SteerPlanArtifactResult {
   needsRediscovery: boolean;
   hollowCheck: ReturnType<typeof rejectHollowPlan>;
   reasonCodes: string[];
+  /** True when replacePlan was applied (new fingerprint expected). */
+  fullReplace?: boolean;
 }
 
 function collectTargets(plan: PlanArtifact): Set<string> {
@@ -85,6 +89,29 @@ function patchSteps(
 export function steerPlanArtifact(
   input: SteerPlanArtifactInput,
 ): SteerPlanArtifactResult {
+  if (input.replacePlan) {
+    const hollowCheck = rejectHollowPlan({
+      title: input.replacePlan.objective,
+      phases: input.replacePlan.phases.map((phase) => ({
+        name: phase.name,
+        steps: phase.steps,
+      })),
+    });
+    return {
+      plan: input.replacePlan,
+      needsRediscovery: false,
+      hollowCheck,
+      reasonCodes: [
+        "plan_steer_applied",
+        "plan_steer_full_replace",
+        ...(hollowCheck.ok
+          ? []
+          : ["plan_steer_replace_hollow", hollowCheck.reasonCode]),
+      ],
+      fullReplace: true,
+    };
+  }
+
   const before = collectTargets(input.plan);
   const reasonCodes = ["plan_steer_applied"];
 

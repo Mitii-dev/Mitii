@@ -1,8 +1,12 @@
 import type { GateVerdict } from "../kinds";
 import type { GateContext } from "../types";
+import {
+  buildEvidenceGapClarificationPrompt,
+  shouldSuspendForEvidenceGap,
+} from "./ShouldSuspendForEvidenceGap";
 
 /**
- * after_plan: scope fork / hollow plan → clarify.
+ * after_plan: scope fork / hollow plan / evidence_gap → clarify.
  * Pure flags only — port of plan-discovery shouldSuspendForPlanScopeFork.
  */
 export function shouldSuspendForPlanScopeFork(params: {
@@ -76,12 +80,38 @@ export function requireClarificationAfterPlan(
     askNeedsScopeFork: ctx.askNeedsScopeFork,
   });
 
-  if (!fork) return undefined;
+  if (fork) {
+    return {
+      action: "suspend",
+      kind: "clarification_required",
+      payload: { clarifyOrigin: "scope_fork" },
+      reasonCodes: ["gate_clarify_scope_fork"],
+    };
+  }
 
-  return {
-    action: "suspend",
-    kind: "clarification_required",
-    payload: { clarifyOrigin: "scope_fork" },
-    reasonCodes: ["gate_clarify_scope_fork"],
-  };
+  // D17 — soft dig blocked: short clarify from user-facing readiness gaps.
+  // Concrete drafted plans keep dig leftovers on MD — never ask the user to
+  // "read cases/" after research already ran.
+  if (
+    shouldSuspendForEvidenceGap({
+      modePlan: ctx.mode === "plan" || ctx.route === "plan",
+      scopeFork: false,
+      readiness: ctx.discoveryReadiness,
+      hasReadyPlan: ctx.hasReadyPlan === true,
+    })
+  ) {
+    return {
+      action: "suspend",
+      kind: "clarification_required",
+      payload: {
+        clarifyOrigin: "evidence_gap",
+        clarificationPrompt: buildEvidenceGapClarificationPrompt(
+          ctx.discoveryReadiness,
+        ),
+      },
+      reasonCodes: ["gate_clarify_evidence_gap"],
+    };
+  }
+
+  return undefined;
 }

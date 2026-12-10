@@ -1,7 +1,9 @@
 import { runtimeStartInputSchema } from "../contracts/input/RuntimeStartInput";
 import type { RuntimeStartInput } from "../contracts/input/RuntimeStartInput";
 import type { RuntimeRunResult } from "../contracts/output/RuntimeRunResult";
+import { runtimeRunResultSchema } from "../contracts/output/RuntimeRunResult";
 import type { TaskDirectionAssessment } from "../contracts/assess/TaskDirectionAssessment";
+import { admitAutomationStart } from "../helpers/admission";
 import { saveRuntimeSessionCarry } from "../helpers/checkpoint/SaveRuntimeSessionCarry";
 import {
   deriveEndingPosture,
@@ -12,10 +14,13 @@ import {
 import { maybeSaveHeartbeatCheckpoint } from "../helpers/heartbeat/SaveHeartbeatCheckpoint";
 import { assembleRuntimeParityFields } from "../helpers/parity/AssembleRuntimeParityFields";
 import { assembleRuntimeStartResult } from "../helpers/parity/AssembleRuntimeStartResult";
+import { instrumentLlmPortForModelTurns } from "../adapters/model/InstrumentLlmPortForModelTurns";
 import { pushRuntimeProgressEvents } from "../helpers/events/PushRuntimeProgressEvents";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
+import { mergeRuntimeModelUsage } from "../helpers/events/PushRuntimeModelEvents";
 import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import { buildRuntimeUsageSketch } from "../helpers/usage/BuildRuntimeUsageSketch";
+import type { RuntimeModelUsage } from "../ports/RuntimeModelPort";
 import { runThroughTurnLoop } from "./RunThroughTurnLoop";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
 import type { ContextBundleSketch } from "./steps/9-EnrichContext";
@@ -43,6 +48,26 @@ export async function executeRuntimeStart(
   input: ExecuteRuntimeStartInput,
 ): Promise<RuntimeRunResult> {
   const parsed = runtimeStartInputSchema.parse(input.start);
+  const mode = input.mode ?? "agent";
+  const admission = admitAutomationStart({
+    mode,
+    origin: parsed.origin,
+  });
+  if (!admission.ok) {
+    const runId = input.runId ?? parsed.runId ?? `run_${Date.now()}`;
+    return runtimeRunResultSchema.parse({
+      schemaVersion: 1,
+      runId,
+      status: "failed",
+      reasonCodes: [...admission.reasonCodes, "runtime_start_admission_reject"],
+      usage: {
+        modelCalls: 0,
+        toolCalls: 0,
+        loopIterations: 0,
+      },
+      answer: admission.message,
+    });
+  }
   const continuity = await loadDialogueContinuity(
     input.deps,
     parsed.sessionId,
@@ -51,16 +76,43 @@ export async function executeRuntimeStart(
     ...parsed,
     history: mergeHistoryContinuity(parsed.history, continuity),
   });
-  const mode = input.mode ?? "agent";
   const sink = input.eventSink ?? input.deps?.eventSink;
-  const deps =
+  const progressAt = new Date().toISOString();
+  const provisionalRunId = input.runId ?? start.runId ?? `run_${Date.now()}`;
+  const runIdRef = { current: provisionalRunId };
+  const planningUsage = { totals: {} as RuntimeModelUsage, calls: 0 };
+  const modelTurnIndex = { current: 0 };
+
+  let deps: RuntimeDependencies | undefined =
     sink && input.deps
       ? { ...input.deps, eventSink: sink }
       : sink
         ? { ...input.deps, eventSink: sink }
         : input.deps;
-  const progressAt = new Date().toISOString();
-  const provisionalRunId = input.runId ?? start.runId ?? `run_${Date.now()}`;
+
+  // Plan discovery/draft LLM calls never enter TurnLoop — instrument so hosts
+  // still receive model_turn token events for the chat meter.
+  if (sink && deps?.planningLlm) {
+    deps = {
+      ...deps,
+      planningLlm: instrumentLlmPortForModelTurns(deps.planningLlm, {
+        sink,
+        getRunId: () => runIdRef.current,
+        nextTurnIndex: () => {
+          modelTurnIndex.current += 1;
+          return modelTurnIndex.current;
+        },
+        onUsage: (usage) => {
+          planningUsage.calls += 1;
+          planningUsage.totals = mergeRuntimeModelUsage(
+            planningUsage.totals,
+            usage,
+          );
+        },
+      }),
+    };
+  }
+
   pushRuntimeProgressEvents(sink, {
     runId: provisionalRunId,
     at: progressAt,
@@ -79,11 +131,15 @@ export async function executeRuntimeStart(
 
   const decision = through.decision as RuntimeDecisionSketch;
   const runId = through.store.getStore().runId;
+  runIdRef.current = runId;
   // decided / context_ready / prompt_ready are emitted inside runThroughTurnLoop
   // before the model turn loop so hosts see progress during provider waits.
   const usageSketch = buildRuntimeUsageSketch(
     through.turnLoop,
     through.planPipeline,
+    planningUsage.calls > 0
+      ? { modelCalls: planningUsage.calls, usage: planningUsage.totals }
+      : undefined,
   );
   const storeHydrated = through.hydratedFromSnapshot === true;
   const contextBundle = through.store.getSlice<ContextBundleSketch>(

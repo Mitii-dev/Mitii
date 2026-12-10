@@ -93,6 +93,13 @@ export type {
   ContinuityPreferredRoute,
 } from "./ApplyContinuityBias";
 export { mapPlanningHintToDepth } from "./MapPlanningHintToDepth";
+export {
+  resolvePlatePlanningDepth,
+  type ResolvePlatePlanningDepthInput,
+  type ResolvePlatePlanningDepthResult,
+  type PlateTaskBand,
+  type PlateScope,
+} from "./ResolvePlatePlanningDepth";
 export { compileGrantFromPlate } from "./CompileGrantFromPlate";
 export type {
   CompileGrantFromPlateInput,

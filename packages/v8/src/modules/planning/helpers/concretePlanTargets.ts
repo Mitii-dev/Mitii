@@ -62,8 +62,26 @@ export function isConcretePlanVerification(text: string | undefined): boolean {
   return words.length >= 4;
 }
 
+/**
+ * True for phases that carry write/change work. Includes short materialized
+ * dig labels ("Freeze inventory", "Fix writers") — anything that is not an
+ * explicit Discover/Verify bucket.
+ */
 export function changeLikePhaseName(name: string): boolean {
-  return /change|implement|fix|build|apply|edit|update|migrate|refactor/i.test(
-    name,
-  );
+  const n = name.trim();
+  if (n.length === 0) return false;
+  if (
+    /^(?:verify|discover|inspect|research|recon|investigate)\b/i.test(n)
+  ) {
+    return false;
+  }
+  if (
+    /change|implement|fix|build|apply|edit|update|migrate|refactor|phase\s*\d+/i.test(
+      n,
+    )
+  ) {
+    return true;
+  }
+  // Materialized Phase 1–N labels from dig drafts.
+  return !/\bverify\b/i.test(n);
 }

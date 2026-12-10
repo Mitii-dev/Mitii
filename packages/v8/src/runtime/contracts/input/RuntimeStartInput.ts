@@ -87,6 +87,10 @@ export const runtimeStartInputSchema = z
       .enum(["new", "continue", "steer", "follow_up", "recover"])
       .optional(),
     /**
+     * Request origin — automation/api cannot start Plan mode (W7 / D5).
+     */
+    origin: z.enum(["user", "automation", "api"]).optional(),
+    /**
      * Prior session transcript (host/SDK). Used for follow-up packing and
      * turnKind inference — not a substitute for `message`.
      */

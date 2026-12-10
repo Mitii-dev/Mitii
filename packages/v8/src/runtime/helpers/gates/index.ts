@@ -46,6 +46,7 @@ export type { BuildBudgetWallRationaleInput } from "./BuildBudgetWallRationale";
 export { buildBudgetWallResetMessage } from "./BuildBudgetWallResetMessage";
 export type { BuildBudgetWallResetMessageInput } from "./BuildBudgetWallResetMessage";
 export { shouldOfferBudgetWallContinue } from "./ShouldOfferBudgetWallContinue";
+export { shouldResetContinueOverrideCount } from "./ShouldResetContinueOverrideCount";
 export { predicatesForPhase } from "./catalog";
 
 export {
@@ -53,6 +54,13 @@ export {
   shouldForceCampaignPhaseLock,
   requireClarificationAfterPlan,
 } from "./predicates/RequireClarificationAfterPlan";
+export {
+  shouldSuspendForEvidenceGap,
+  buildEvidenceGapClarificationPrompt,
+  filterUserFacingEvidenceGaps,
+  isDigResearchTodoGap,
+} from "./predicates/ShouldSuspendForEvidenceGap";
+export type { EvidenceGapReadiness } from "./predicates/ShouldSuspendForEvidenceGap";
 
 export { resumeClarification } from "./resume/ResumeClarification";
 export { resumePlanDecision } from "./resume/ResumePlanDecision";

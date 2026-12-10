@@ -98,7 +98,8 @@ const SCHEMAS: Record<string, ModelToolDefinition> = {
   },
   run_readonly_command: {
     name: "run_readonly_command",
-    description: "Run a readonly shell command (no writes).",
+    description:
+      "Run a non-mutating verification command (test / typecheck / lint / build that only writes caches). Failing checks become verification hints — dig continues.",
     inputSchema: {
       type: "object",
       properties: { command: { type: "string", minLength: 1 } },

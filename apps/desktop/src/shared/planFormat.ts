@@ -6,6 +6,8 @@
  * Node builtins into the Vite renderer bundle). Shapes mirror the engine.
  */
 
+import { buildDesktopPlanPhaseMermaid } from './buildPlanPhaseMermaid.js';
+
 export const PLANNING_SCHEMA_VERSION = 1 as const;
 
 export interface PlanStep {
@@ -16,6 +18,8 @@ export interface PlanStep {
   expectedOutcome: string;
   verification?: string;
   riskLevel: string;
+  /** Safe to re-run without double-applying when true (D24). */
+  retrySafe?: boolean;
   mustRead?: string[];
   affected?: string[];
 }
@@ -26,12 +30,18 @@ export interface PlanPhase {
   purpose: string;
   dependencies: string[];
   successCriteria: string[];
+  /** Soft G10 marker — execute stays getPhase-serial by default. */
+  parallelizable?: boolean;
+  parallelGroup?: string;
   steps: PlanStep[];
 }
 
 export interface PlanArtifact {
   schemaVersion: typeof PLANNING_SCHEMA_VERSION;
   objective: string;
+  findings?: string[];
+  proposedStructure?: string;
+  flowMermaid?: string;
   assumptions: string[];
   openQuestions: string[];
   contextReviewed: unknown[];
@@ -58,6 +68,11 @@ export interface PlanArtifact {
   rollback?: string;
   approvalRequired: boolean;
   processHintsApplied: string[];
+  discoveryReadiness?: {
+    progressPct: number;
+    status: string;
+    gaps: string[];
+  };
 }
 
 export interface PlanStrategyDecision {
@@ -134,6 +149,9 @@ export function parsePlanArtifact(value: unknown): PlanArtifact | undefined {
           : {}),
         riskLevel:
           typeof stepRaw.riskLevel === 'string' ? stepRaw.riskLevel : 'low',
+        ...(typeof stepRaw.retrySafe === 'boolean'
+          ? { retrySafe: stepRaw.retrySafe }
+          : {}),
         ...(Array.isArray(stepRaw.mustRead)
           ? { mustRead: asStringArray(stepRaw.mustRead) }
           : {}),
@@ -148,14 +166,28 @@ export function parsePlanArtifact(value: unknown): PlanArtifact | undefined {
       purpose: phaseRaw.purpose,
       dependencies: asStringArray(phaseRaw.dependencies),
       successCriteria: asStringArray(phaseRaw.successCriteria),
+      ...(phaseRaw.parallelizable === true ? { parallelizable: true } : {}),
+      ...(typeof phaseRaw.parallelGroup === 'string' &&
+      phaseRaw.parallelGroup.trim()
+        ? { parallelGroup: phaseRaw.parallelGroup.trim() }
+        : {}),
       steps,
     });
   }
   if (phases.length === 0) return undefined;
 
+  const findings = asStringArray(value.findings);
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
     objective: value.objective,
+    ...(findings.length > 0 ? { findings } : {}),
+    ...(typeof value.proposedStructure === 'string' &&
+    value.proposedStructure.trim()
+      ? { proposedStructure: value.proposedStructure.trim() }
+      : {}),
+    ...(typeof value.flowMermaid === 'string' && value.flowMermaid.trim()
+      ? { flowMermaid: value.flowMermaid.trim() }
+      : {}),
     assumptions: asStringArray(value.assumptions),
     openQuestions: asStringArray(value.openQuestions),
     contextReviewed: Array.isArray(value.contextReviewed)
@@ -210,6 +242,24 @@ export function parsePlanArtifact(value: unknown): PlanArtifact | undefined {
     ...(typeof value.rollback === 'string' ? { rollback: value.rollback } : {}),
     approvalRequired: value.approvalRequired === true,
     processHintsApplied: asStringArray(value.processHintsApplied),
+    ...(() => {
+      const readiness = parseDiscoveryReadiness(value.discoveryReadiness);
+      return readiness ? { discoveryReadiness: readiness } : {};
+    })(),
+  };
+}
+
+function parseDiscoveryReadiness(
+  value: unknown,
+): PlanArtifact['discoveryReadiness'] | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.progressPct !== 'number' || typeof value.status !== 'string') {
+    return undefined;
+  }
+  return {
+    progressPct: Math.max(0, Math.min(100, Math.round(value.progressPct))),
+    status: value.status,
+    gaps: asStringArray(value.gaps).slice(0, 8),
   };
 }
 
@@ -458,6 +508,39 @@ export function formatPlanAsMarkdown(plan: PlanArtifact): string {
   }
   lines.push('');
 
+  if ((plan.findings?.length ?? 0) > 0) {
+    lines.push('## Current-state findings', '');
+    for (const item of plan.findings!) lines.push(`- ${item}`);
+    lines.push('');
+  }
+
+  if (plan.proposedStructure?.trim()) {
+    lines.push(
+      '## Proposed target structure',
+      '',
+      '```text',
+      plan.proposedStructure.trim(),
+      '```',
+      '',
+    );
+  }
+
+  if (plan.discoveryReadiness) {
+    lines.push('## Discovery readiness', '');
+    lines.push(`- Progress: ${plan.discoveryReadiness.progressPct}%`);
+    lines.push(`- Status: ${plan.discoveryReadiness.status}`);
+    if (plan.discoveryReadiness.gaps.length > 0) {
+      lines.push('- Assessor gaps:');
+      for (const gap of plan.discoveryReadiness.gaps) {
+        lines.push(`  - ${gap}`);
+      }
+    } else if (plan.discoveryReadiness.status !== 'ready') {
+      lines.push('- Assessor gaps:');
+      lines.push('  - Discovery stopped before full coverage.');
+    }
+    lines.push('');
+  }
+
   if (plan.assumptions.length > 0) {
     lines.push('## Assumptions', '');
     for (const item of plan.assumptions) lines.push(`- ${item}`);
@@ -472,6 +555,11 @@ export function formatPlanAsMarkdown(plan: PlanArtifact): string {
     lines.push('## Constraints', '');
     for (const item of plan.constraints) lines.push(`- ${item}`);
     lines.push('');
+  }
+
+  const mermaid = buildDesktopPlanPhaseMermaid(plan);
+  if (mermaid) {
+    lines.push('## Flow', '', mermaid, '');
   }
 
   lines.push('## Plan', '');
@@ -540,15 +628,22 @@ export function formatPlanAsMarkdown(plan: PlanArtifact): string {
     lines.push('');
   }
 
-  const verification = [
-    ...plan.verification.checks,
-    ...plan.verification.commands,
-    ...plan.verification.manualQa,
-  ].filter((part) => part.trim().length > 0);
-  if (verification.length > 0) {
-    lines.push('## Verification', '');
-    for (const item of verification) lines.push(`- ${item}`);
+  if (plan.verification.commands.length > 0) {
+    lines.push('## Verification matrix', '', '| Concern | Command |', '|---|---|');
+    for (const command of plan.verification.commands) {
+      lines.push(`| Verification | \`${command.replace(/\|/g, '\\|')}\` |`);
+    }
     lines.push('');
+  } else {
+    const verification = [
+      ...plan.verification.checks,
+      ...plan.verification.manualQa,
+    ].filter((part) => part.trim().length > 0);
+    if (verification.length > 0) {
+      lines.push('## Verification', '');
+      for (const item of verification) lines.push(`- ${item}`);
+      lines.push('');
+    }
   }
 
   if (plan.rollback) {

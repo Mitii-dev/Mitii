@@ -7,6 +7,7 @@ import {
   serializeTaskListForPrompt,
   serializeWorkingSetForLoop,
   type TaskList,
+  type TaskListSerializeOptions,
 } from "../../../modules/task-list";
 
 export interface FormatTaskListForBriefcaseResult {
@@ -19,15 +20,21 @@ export interface FormatTaskListForBriefcaseResult {
 
 export function formatTaskListForBriefcase(
   taskList: TaskList | undefined,
+  options?: TaskListSerializeOptions,
 ): FormatTaskListForBriefcaseResult {
   if (!taskList || taskList.items.length === 0) {
     return { reasonCodes: ["briefcase_task_list_empty"] };
   }
-  const promptBlock = serializeTaskListForPrompt(taskList);
+  const promptBlock = serializeTaskListForPrompt(taskList, options);
   const workingSet = serializeWorkingSetForLoop(taskList);
   return {
     promptBlock,
     ...(workingSet ? { workingSet } : {}),
-    reasonCodes: ["briefcase_task_list_attached"],
+    reasonCodes: [
+      "briefcase_task_list_attached",
+      ...(options?.allowTodoTool === false
+        ? ["briefcase_task_list_plan_no_update_todos"]
+        : []),
+    ],
   };
 }

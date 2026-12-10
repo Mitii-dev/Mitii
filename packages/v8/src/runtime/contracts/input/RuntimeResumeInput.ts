@@ -35,13 +35,25 @@ export const runtimeResumeInputSchema = z
     guidance: z.string().optional(),
     /** Host Build — fingerprint of the plan being approved (freshness check). */
     approvedPlanFingerprint: z.string().min(1).optional(),
-    /** S3A-STEER — patch plan without full rediscovery. */
+    /**
+     * W4 / D21 — Build (clear context): drop dig transcript; execute from plan
+     * / getPhase only.
+     */
+    clearContextOnBuild: z.boolean().optional(),
+    /**
+     * W9 / D19 — opt-in bounded living plan revise during Build/execute
+     * (at most one soft twin update; hard drift → Steer).
+     */
+    livingPlanReviseEnabled: z.boolean().optional(),
+    /** S3A-STEER — patch or full-replace plan without silent delta on replace. */
     planSteer: z
       .object({
         objective: z.string().min(1).optional(),
         assumptions: z.array(z.string().min(1)).max(20).optional(),
         openQuestions: z.array(z.string().min(1)).max(12).optional(),
         constraints: z.array(z.string().min(1)).max(20).optional(),
+        /** S5 — full twin replace (new fingerprint); prefer over patches. */
+        replacePlan: z.record(z.string(), z.unknown()).optional(),
         stepTargetPatches: z
           .array(
             z

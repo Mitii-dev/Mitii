@@ -75,6 +75,22 @@ export const discoveryVerificationHintSchema = z
   })
   .strict();
 
+/** Dig progress stamped onto the brief / plan (W3c). */
+export const discoveryReadinessSchema = z
+  .object({
+    progressPct: z.number().int().min(0).max(100),
+    status: z.enum([
+      "ready",
+      "capped_incomplete",
+      "stagnated",
+      "unknown",
+    ]),
+    gaps: z.array(z.string().min(1).max(200)).max(8),
+  })
+  .strict();
+
+export type DiscoveryReadinessStamp = z.infer<typeof discoveryReadinessSchema>;
+
 /**
  * Evidence collected before drafting a durable PlanArtifact.
  * Generic across domains — not an auth, bug, or feature-specific shape.
@@ -91,6 +107,7 @@ export const discoveryBriefSchema = z
     verificationHints: z.array(discoveryVerificationHintSchema).max(16),
     openQuestions: z.array(z.string().min(1).max(500)).max(12),
     confidence: discoveryConfidenceSchema,
+    readiness: discoveryReadinessSchema.optional(),
   })
   .strict();
 

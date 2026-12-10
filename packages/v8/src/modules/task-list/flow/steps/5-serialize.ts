@@ -42,17 +42,52 @@ export function serializeTaskListMarkdown(taskList: TaskList): string {
   return `${lines.join("\n")}\n`;
 }
 
+export type TaskListSerializeOptions = {
+  /**
+   * When false (plan mode / plan route), never instruct the model to call
+   * `update_todos` — desk is derived at Build (W3b / D7).
+   */
+  allowTodoTool?: boolean;
+  /** True when a carried / sealed PlanArtifact owns progress. */
+  hasPlanArtifact?: boolean;
+};
+
 /**
  * Compact prompt form used by Agent Engine system text.
  */
-export function serializeTaskListForPrompt(taskList: TaskList): string {
+export function serializeTaskListForPrompt(
+  taskList: TaskList,
+  options?: TaskListSerializeOptions,
+): string {
+  const allowTodoTool = options?.allowTodoTool !== false;
   if (taskList.items.length === 0) {
-    return serializeTaskListGuidance();
+    return serializeTaskListGuidance(undefined, options);
+  }
+  if (!allowTodoTool) {
+    const lines = [
+      "<task_list trust=\"instruction\">",
+      "Plan-mode checklist (read-only). Do not call update_todos — progress lives in the plan MD; Build derives the execute desk.",
+      "Keep exactly one item active for display only.",
+    ];
+    for (const item of taskList.items) {
+      lines.push(`- [${STATUS_MARK[item.status]}] ${item.id}: ${item.title}`);
+      if (item.status === "active") {
+        for (const line of activeWorkingSetLines(item)) {
+          lines.push(line);
+        }
+      }
+    }
+    lines.push("</task_list>");
+    return lines.join("\n");
   }
   const lines = [
     "<task_list trust=\"instruction\">",
-    "Live working list for this run. Use update_todos to keep it current as soon as the work is concrete.",
-    "If this is a multi-step run and the list is empty after the first read/diagnose tool turn, call update_todos type=replace with concrete titles naming a file, failure, or behavior.",
+    options?.hasPlanArtifact
+      ? "Live working list derived from the approved plan. Prefer patch by id to mark plan steps done; do not replace with a parallel invented checklist."
+      : "Live working list for this run. Use update_todos to keep it current as soon as the work is concrete.",
+    options?.hasPlanArtifact
+      ? "If the list is empty, follow Change/Verify steps on the approved plan — do not invent rows with update_todos."
+      : "If this is a multi-step run and the list is empty after the first read/diagnose tool turn, call update_todos type=replace with concrete titles naming a file, failure, or behavior.",
     "Keep exactly one item active. Before finishing a slice, patch the active item to done and the next pending item to active.",
     "When the user says Continue or asks to finish the remaining checklist, complete every open item this turn before stopping. Stop early only for a hard blocker. Phase Continue (next phase) is the intentional human gate — not each checklist row.",
     "Prefer short titles (~5–7 words) that still name a concrete file, failure, or behavior.",
@@ -139,10 +174,30 @@ function activeWorkingSetLines(item: TaskItem): string[] {
 
 /**
  * Prompt block when a list exists, or standing guidance so Agent creates one.
+ * Plan mode / carried-plan execute must not pressure `update_todos` (W3b).
  */
-export function serializeTaskListGuidance(taskList?: TaskList): string {
+export function serializeTaskListGuidance(
+  taskList?: TaskList,
+  options?: TaskListSerializeOptions,
+): string {
   if (taskList && taskList.items.length > 0) {
-    return serializeTaskListForPrompt(taskList);
+    return serializeTaskListForPrompt(taskList, options);
+  }
+  const allowTodoTool = options?.allowTodoTool !== false;
+  if (!allowTodoTool) {
+    return [
+      "<task_list trust=\"instruction\">",
+      "Plan mode: do not call update_todos. Research, draft the plan MD, then stop for host Build.",
+      "</task_list>",
+    ].join("\n");
+  }
+  if (options?.hasPlanArtifact) {
+    return [
+      "<task_list trust=\"instruction\">",
+      "No live desk yet. Follow the approved plan Change/Verify steps; the host derives the checklist at Build.",
+      "Do not call update_todos to invent a parallel checklist while a PlanArtifact is carried.",
+      "</task_list>",
+    ].join("\n");
   }
   return [
     "<task_list trust=\"instruction\">",

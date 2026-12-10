@@ -121,6 +121,7 @@ export {
   buildBudgetWallResetMessage,
   shouldOfferStallContinue,
   shouldOfferBudgetWallContinue,
+  shouldResetContinueOverrideCount,
   normalizeBudgetWallReason,
   mapLegacyContinueReason,
   BUDGET_WALL_REASONS,

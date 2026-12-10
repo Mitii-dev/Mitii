@@ -7,7 +7,10 @@ import type { DiscoveryObservation } from "../../../modules/planning";
 import type { DiscoveryPassBudget } from "../../../modules/window-budget";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
-import { isProductiveDiscoveryReadPath } from "./PlanDiscoveryQuality";
+import {
+  DISCOVERY_ROOT_PEEK_REASON,
+  isProductiveDiscoveryReadPath,
+} from "./PlanDiscoveryQuality";
 
 /** Docs / content — preferred over manifests (manifests are non-productive). */
 const DOC_NAMES = new Set([
@@ -115,6 +118,17 @@ export function pickRootPeekPaths(names: readonly string[], max: number): string
 export function discoveryQueryGlobHints(objective: string): string[] {
   const text = objective.toLowerCase();
   const hints: string[] = [];
+  if (
+    /\b(?:case|cases|folder|layout|directory|starters?|fixtures?|suites?|catalog|authoring|migrate|migration)\b/.test(
+      text,
+    )
+  ) {
+    hints.push(
+      "cases/**/task.yaml",
+      "starters/**/package.json",
+      "docs/AUTHORING.md",
+    );
+  }
   if (/\breact\b/.test(text) || /\bfrontend\b/.test(text)) {
     hints.push("**/react*.mjs", "cases/js/atomic/frontend/**/task.yaml");
   }
@@ -124,7 +138,7 @@ export function discoveryQueryGlobHints(objective: string): string[] {
   if (hints.length === 0) {
     hints.push("**/README.md", "docs/**/*.md");
   }
-  return hints.slice(0, 3);
+  return [...new Set(hints)].slice(0, 4);
 }
 
 /**
@@ -223,7 +237,7 @@ export async function peekDiscoveryFromWorkspaceRoot(params: {
     if (result.ok) {
       observation.filesRead = [
         ...(observation.filesRead ?? []),
-        { path, reason: "discovery_root_peek" },
+        { path, reason: DISCOVERY_ROOT_PEEK_REASON },
       ];
       reasonCodes.push("discovery_root_read_ok");
     } else {

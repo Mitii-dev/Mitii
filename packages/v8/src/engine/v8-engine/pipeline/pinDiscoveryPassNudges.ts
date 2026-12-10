@@ -19,7 +19,7 @@ export const DISCOVERY_SYMBOL_EVIDENCE_NUDGE =
   "Symbol evidence still missing: call document_symbol or goto_definition on an entrypoint already read (or a preferred path) before finishing discovery.";
 
 export const DISCOVERY_SEARCH_EVIDENCE_NUDGE =
-  "Search evidence still missing: call search_files or glob_files for related callers, tests, or imports before finishing discovery.";
+  "Search evidence still missing: call search_files, structural_search, or glob_files for related callers, tests, or imports before finishing discovery.";
 
 export function buildDiscoveryFailureWarning(params: {
   qualityFloor: boolean;

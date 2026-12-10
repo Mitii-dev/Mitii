@@ -42,5 +42,8 @@ describe("changeLikePhaseName", () => {
     expect(changeLikePhaseName("Change")).toBe(true);
     expect(changeLikePhaseName("Implement")).toBe(true);
     expect(changeLikePhaseName("Verify")).toBe(false);
+    expect(changeLikePhaseName("Freeze inventory")).toBe(true);
+    expect(changeLikePhaseName("Phase 2 — Fix writers")).toBe(true);
+    expect(changeLikePhaseName("Discover")).toBe(false);
   });
 });

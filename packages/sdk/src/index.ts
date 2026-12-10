@@ -206,6 +206,7 @@ export {
   MEMORY_SCHEMA_VERSION,
   memoryFactSchema,
   serializePlanText,
+  shortPlanTitle,
   WorkspaceIgnorePolicy,
   isSecurityConcern,
   CODE_NAVIGATION_OPERATIONS,

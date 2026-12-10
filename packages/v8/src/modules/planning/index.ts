@@ -32,7 +32,11 @@ export {
   inferPlanStrategyFromArtifact,
   serializePlanForPrompt,
   serializePlanText,
+  shortPlanTitle,
+  buildPlanPhaseMermaid,
+  sanitizeMermaidPhaseLabel,
 } from "./flow/PlanningPipeline";
+export type { PlanPhaseMermaidInput } from "./flow/PlanningPipeline";
 export {
   draftClarifyFromDiscovery,
   buildFallbackClarifyDraft,
@@ -104,6 +108,7 @@ export {
   planVerificationSchema,
   planDimensionsSchema,
   planContextRefSchema,
+  planCapabilitiesSchema,
   planStrategySchema,
   planStrategyDecisionSchema,
   discoveredPlanStepSchema,
@@ -139,6 +144,7 @@ export type {
   PlanDimensions,
   PlanContextRef,
   PlanContextKind,
+  PlanCapabilities,
   PlanStrategy,
   PlanStrategyDecision,
   DiscoveredPlanStep,

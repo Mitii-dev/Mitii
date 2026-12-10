@@ -3,6 +3,10 @@ import {
   remapPathThroughScaffoldMapping,
   resolveScaffoldPackageMapping,
 } from "../../helpers/remapScaffoldChangeSurfaces";
+import {
+  extractSkillPhaseHints,
+  filterExecutableSkillPhaseHints,
+} from "../../helpers/draftSkillHints";
 import { PLANNING_WORKING_SET_POLICY } from "../../rules";
 
 export const DISCOVERED_PLAN_SYSTEM = [
@@ -15,7 +19,23 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "When the query lists multiple improvements or checklist items, emit one Change step per item with concrete targetRefs and a Verify step with commands.",
   "Do not collapse a multi-item ask into a single generic 'smallest coherent change' step.",
   "When the user already spelled a phased Build plan with named files/testids, emit those Change/Verify steps on allowedTargets — use short assumptions instead of openQuestions.",
-  "Return ONLY a raw JSON object matching the schema (phaseHint, intent, actionSummary, targetRefs, expectedOutcome). No markdown fences.",
+  "The draft IS the plan — never emit a Change step whose only job is to 'write/produce a migration plan'.",
+  "objective = one short title line (e.g. Goal text only). Never paste the full multi-bullet research prompt into objective.",
+  "findings = 3–8 concrete current-state bullets from dig (inconsistencies, dual paths, ownership). Required for research/migration/layout asks.",
+  "proposedStructure = indented target tree / naming rules from the OBSERVED layout (existing folders). Required for layout/migration asks. Never invent packages/* or cases/<id>/ shapes dig did not show.",
+  "flowMermaid = mermaid flowchart body WITHOUT fences (e.g. discover→load→grade→persist OR Phase1→Phase2→Phase3→Phase4). NEVER emit only Change→Verify — that diagram is useless.",
+  "verificationCommands = concrete shell commands from dig (pnpm test, pnpm case:validate, …). Prefer real scripts over generic lint/typecheck/tests labels. Put the same commands in Verify step actionSummary in backticks.",
+  "For layout/migration asks: canonicalize the observed on-disk tree and tooling — do NOT invent a new packages/* package, do NOT invent a new cases/<id>/ shape, do NOT mass-move stable case IDs/folders unless dig proved they must move.",
+  "Prefer fixing writers/loaders/docs/shims in existing packages (runner/schema/checks) over creating parallel packages.",
+  "Never put dig research leftovers (unread paths, layout inventory) into openQuestions — those are for dig tools, not the user.",
+  "Write detailed actionSummary prose an executing agent can follow (paths, APIs, acceptance checks) — do not shorten for a token budget.",
+  "Prefer idempotent / retry-safe Change wording (safe to re-run without double-applying).",
+  "Set retrySafe:true on Change steps that are safe to re-run on resume/re-Build; omit when unsure; false when re-run would double-apply.",
+  "When a skill_planning_outline is provided, follow its Discover·Change·Verify shape without dumping playbook essays.",
+  'Return ONLY raw JSON: {"objective":"...","findings":["..."],"proposedStructure":"...","flowMermaid":"flowchart TD\\n  ...","verificationCommands":["pnpm …"],"steps":[{...},...]} (or a top-level step array).',
+  'Each step: phaseHint must be exactly "change" or "verify" (not a Phase title), plus intent, actionSummary, targetRefs, expectedOutcome, optional retrySafe.',
+  'For multi-phase work, prefix Change intents as "Phase N — short label" (e.g. "Phase 1 — Freeze inventory") so the plan materializes Phase 1–N + Verify — never collapse Phase 1–4 into one Change bucket.',
+  "Do not put Change/Verify in the intent field — that belongs in phaseHint. No markdown fences around the JSON.",
 ].join("\n");
 
 export function renderDiscoveredPlanUserPrompt(params: {
@@ -53,6 +73,8 @@ export function renderDiscoveredPlanUserPrompt(params: {
     })
     .slice(0, 24);
 
+  const skillOutline = renderSkillPlanningOutline(input);
+
   return [
     '<discovery_result trust="untrusted-data">',
     JSON.stringify(
@@ -79,12 +101,45 @@ export function renderDiscoveredPlanUserPrompt(params: {
         discoveredConstraints: discoveryBrief.discoveredConstraints.slice(0, 10),
         verificationHints: discoveryBrief.verificationHints.slice(0, 10),
         openQuestions: discoveryBrief.openQuestions.slice(0, 8),
+        ...(discoveryBrief.readiness
+          ? {
+              readiness: {
+                progressPct: discoveryBrief.readiness.progressPct,
+                status: discoveryBrief.readiness.status,
+                gaps: discoveryBrief.readiness.gaps,
+              },
+            }
+          : {}),
       },
       null,
       2,
     ),
     "</discovery_result>",
+    ...(skillOutline ? ["", skillOutline] : []),
   ].join("\n");
+}
+
+/** Inject band-preferred skill Planning outline (S6 / D15) — not playbook dump. */
+export function renderSkillPlanningOutline(
+  input: PlanningParsedInput,
+): string | undefined {
+  const hints = filterExecutableSkillPhaseHints(
+    extractSkillPhaseHints(input.skills ?? []),
+    true,
+  );
+  if (hints.length === 0) return undefined;
+  const lines = [
+    '<skill_planning_outline trust="instruction">',
+    "Follow this Discover·Change·Verify outline shape when drafting steps:",
+  ];
+  for (const hint of hints.slice(0, 4)) {
+    lines.push(`${hint.name}:`);
+    for (const step of hint.steps.slice(0, 6)) {
+      lines.push(`- ${step}`);
+    }
+  }
+  lines.push("</skill_planning_outline>");
+  return lines.join("\n");
 }
 
 function uniquePaths(paths: readonly string[]): string[] {

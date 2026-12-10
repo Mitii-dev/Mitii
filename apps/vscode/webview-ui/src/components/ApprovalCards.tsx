@@ -10,6 +10,8 @@ interface ApprovalCardsProps {
   onStop: () => void;
   onApprove: () => void;
   onDeny: () => void;
+  /** G3 / D23 — optional plan interrogation; stays in Plan. */
+  onChallenge?: () => void;
   onContinue?: (guidance?: string) => void;
   onShowInlineDiff: (approvalId: string) => void;
 }
@@ -119,6 +121,7 @@ export function ApprovalCards({
   onStop,
   onApprove,
   onDeny,
+  onChallenge: _onChallenge,
   onContinue,
   onShowInlineDiff,
 }: ApprovalCardsProps) {
@@ -151,7 +154,7 @@ export function ApprovalCards({
         ? shortClarifyText(suspension.rationale)
         : undefined) ??
       (isPlan
-        ? 'Review the plan, then build.'
+        ? 'Type changes in chat, or switch to Agent to build.'
         : isContinue
           ? 'We need a bit more research before we can start implementing. Mind if we keep looking?'
           : isGrantExpansion
@@ -384,11 +387,13 @@ export function ApprovalCards({
       ) : (
         <div className="card-actions">
           <button type="button" className="btn" onClick={onApprove}>
-            {isPlan ? 'Build' : 'Approve'}
+            {isPlan ? 'Switch to Agent' : 'Approve'}
           </button>
-          <button type="button" className="btn ghost" onClick={onDeny}>
-            {isPlan ? 'Discard' : 'Deny'}
-          </button>
+          {!isPlan ? (
+            <button type="button" className="btn ghost" onClick={onDeny}>
+              Deny
+            </button>
+          ) : null}
           {!isPlan && approval?.approvalId ? (
             <button
               type="button"

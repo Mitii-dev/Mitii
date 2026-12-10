@@ -11,7 +11,7 @@ import {
   synthesizePlanArtifactFromAnswer,
 } from '../../../shared/planFormat.js';
 import { postHistory, streamPrompt } from '../../api.js';
-import { deriveLiveTokenBudgetPreview } from '@mitii/ui-core';
+import { deriveLiveTokenBudgetPreview, shouldOfferAskPlanHint } from '@mitii/ui-core';
 import { resolveEffectiveContextWindow } from '../../../shared/contextWindow.js';
 import {
   buildConversationCarry,
@@ -51,7 +51,7 @@ export function useRunSubmit(deps: Pick<
     | 'setHistory' | 'pendingPlan' | 'pendingPlanPath' | 'pendingPlanStrategy' | 'pendingTaskList'
     | 'setPendingPlan' | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingTaskList'
     | 'completedPlanStepIds' | 'setCompletedPlanStepIds'
-    | 'setPendingNextActionPrompt' | 'setTokenUsage'
+    | 'setPendingNextActionPrompt' | 'setPendingAskPlanHint' | 'setTokenUsage'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -116,6 +116,7 @@ export function useRunSubmit(deps: Pick<
     completedPlanStepIds,
     setCompletedPlanStepIds,
     setPendingNextActionPrompt,
+    setPendingAskPlanHint,
     setTokenUsage,
     setView,
     workspaceInvalidateSeq,
@@ -547,6 +548,17 @@ export function useRunSubmit(deps: Pick<
         nextUsage,
         planPersist,
       );
+
+      // Ask-mode planning hint — complex ask → Switch to Plan (host-only).
+      if (
+        runMode === 'ask' &&
+        !nextSuspension &&
+        shouldOfferAskPlanHint({ mode: 'ask', prompt })
+      ) {
+        setPendingAskPlanHint(prompt);
+      } else {
+        setPendingAskPlanHint(null);
+      }
     } catch (err) {
       if (!shouldIgnoreRunError(err, signal)) {
         setError(runErrorMessage(err));
@@ -587,6 +599,7 @@ export function useRunSubmit(deps: Pick<
     resolveFileChanges,
     snapshotDirtyPaths,
     scrollToBottom,
+    setPendingAskPlanHint,
     settings.ui.contextToggles,
     snapshot,
     thoroughness,

@@ -24,6 +24,16 @@ export interface GateContext {
   hollowPlan?: boolean;
   /** Non-hollow planArtifact present — required before plan_approval_required. */
   hasReadyPlan?: boolean;
+  /**
+   * D17 — dig readiness for evidence_gap short clarify (plan mode only).
+   * Soft dig capped/stagnated with gaps; hard forks use askNeedsScopeFork.
+   */
+  discoveryReadiness?: {
+    status?: string;
+    progressPct?: number;
+    gaps?: readonly string[];
+    readyToDraft?: boolean;
+  };
   /** Tool / budget / verify */
   needsGrantExpansion?: boolean;
   needsMutationApproval?: boolean;

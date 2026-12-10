@@ -1,8 +1,6 @@
 /**
- * Whether findings + A/B/C scope-fork is warranted.
- * Concrete feature/fix/refactor asks must NOT get harness A/B/C chips —
- * even when deterministic clarity was downgraded to "unclear" solely because
- * no file path targets were pinned yet.
+ * D17 — hard scope-fork only (A/B/C chips).
+ * Soft unclear/ambiguous alone digs first with openQuestions — never harness.
  */
 
 export type PlanScopeForkEvidence = {
@@ -26,13 +24,12 @@ const CONCRETE_DELIVERABLE =
 const SUBSTANTIVE_ASK_CHARS = 48;
 
 /**
- * True when the ask truly forks across mutually exclusive scopes.
- * Harness A/B/C is opt-in from fork language — not from clarity alone.
+ * True only when the ask truly forks across mutually exclusive scopes.
+ * Soft unclear → dig + openQuestions (D17); harness A/B/C is opt-in from fork language.
  */
 export function askNeedsPlanScopeFork(
   evidence: PlanScopeForkEvidence,
 ): boolean {
-  const clarity = (evidence.clarity ?? "").toLowerCase();
   const blob = [
     evidence.query ?? "",
     ...(evidence.requestedOutcomes ?? []),
@@ -40,13 +37,9 @@ export function askNeedsPlanScopeFork(
     .join("\n")
     .trim();
 
+  // Empty ask: soft dig / short clarify — never A/B/C harness from clarity alone.
   if (!blob) {
-    return (
-      clarity === "unclear" ||
-      clarity === "partially_clear" ||
-      clarity === "ambiguous" ||
-      clarity !== "clear"
-    );
+    return false;
   }
 
   if (EXPLICIT_FORK.test(blob) || MULTI_OUTCOME.test(blob)) {
@@ -72,18 +65,10 @@ export function askNeedsPlanScopeFork(
       primary === "refactor" ||
       CONCRETE_DELIVERABLE.test(blob))
   ) {
-    // Named deliverable asks (e.g. BillBuddy Run Profiles) stay on
-    // discover_and_plan even if intent was mis-tagged docs / clarity unclear.
+    // Named deliverable asks stay on discover_and_plan.
     return false;
   }
 
-  if (
-    clarity === "unclear" ||
-    clarity === "partially_clear" ||
-    clarity === "ambiguous"
-  ) {
-    return true;
-  }
-
+  // D17 — soft unclear/ambiguous is dig-first, not scope_fork chips.
   return false;
 }

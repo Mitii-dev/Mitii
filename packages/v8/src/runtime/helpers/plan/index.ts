@@ -56,3 +56,31 @@ export type {
   AssemblePlanQualityGatesInput,
   AssemblePlanQualityGatesResult,
 } from "./AssemblePlanQualityGates";
+export { resolvePlanBand, PLAN_BANDS } from "./ResolvePlanBand";
+export type { PlanBand, ResolvePlanBandInput } from "./ResolvePlanBand";
+export {
+  buildPlanContentFingerprint,
+  buildPlanFingerprintWithContent,
+} from "./BuildPlanContentFingerprint";
+export {
+  classifyPlanLivingDrift,
+} from "./ClassifyPlanLivingDrift";
+export type {
+  PlanLivingDriftKind,
+  PlanLivingDriftSignal,
+  ClassifyPlanLivingDriftResult,
+} from "./ClassifyPlanLivingDrift";
+export { proposeLivingPlanTargetPatch } from "./ProposeLivingPlanTargetPatch";
+export {
+  boundedLivingPlanRevise,
+  LIVING_PLAN_REVISE_MAX,
+} from "./BoundedLivingPlanRevise";
+export type {
+  BoundedLivingPlanReviseAction,
+  BoundedLivingPlanReviseInput,
+  BoundedLivingPlanReviseResult,
+} from "./BoundedLivingPlanRevise";
+export { applyLivingPlanReviseOnPathDeny } from "./ApplyLivingPlanReviseOnStore";
+export type { LivingPlanStorePort } from "./ApplyLivingPlanReviseOnStore";
+export { buildConvergeReport } from "./BuildConvergeReport";
+export type { BuildConvergeReportInput } from "./BuildConvergeReport";

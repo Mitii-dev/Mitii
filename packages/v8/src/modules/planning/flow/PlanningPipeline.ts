@@ -303,4 +303,8 @@ export {
   inferPlanStrategyFromArtifact,
   serializePlanForPrompt,
   serializePlanText,
+  shortPlanTitle,
+  buildPlanPhaseMermaid,
+  sanitizeMermaidPhaseLabel,
 } from "../helpers";
+export type { PlanPhaseMermaidInput } from "../helpers";

@@ -3,11 +3,16 @@ import type {
   DiscoveryFileRef,
   DiscoveryTarget,
 } from "../contracts";
+import { isLayoutCanonicalizeAsk } from "./draftAntiInvent";
 
 const PACKAGE_PREFIX = /^(packages\/[^/]+)/i;
-/** Create / scaffold / clone / port / migrate a new package. */
+/**
+ * Create / scaffold / clone / port a new package.
+ * Intentionally excludes `migrate` — layout/canonicalize asks must not invent
+ * a parallel packages/* tree from a loose "migrate … cases" phrase.
+ */
 const CREATE_CHUNK =
-  /\b(?:create|scaffold|clone|copy|spin\s*up|generate|port|migrate)\b([^.\n]{0,160})/i;
+  /\b(?:create|scaffold|clone|copy|spin\s*up|generate|port)\b([^.\n]{0,160})/i;
 const LIKE_CHUNK =
   /\b(?:like|from|based\s+on|mirroring|modeled\s+on|similar\s+to|port\s+of|full\s+port\s+of)\b([^.\n]{0,160})/i;
 const STOP_NAMES = new Set([
@@ -29,6 +34,13 @@ const STOP_NAMES = new Set([
   "to",
   "into",
   "as",
+  "cases",
+  "case",
+  "layout",
+  "structure",
+  "older",
+  "current",
+  "canonical",
 ]);
 
 /**
@@ -37,6 +49,7 @@ const STOP_NAMES = new Set([
  * stay as evidence text so planning can still cite the template.
  *
  * Deterministic — no LLM. Safe no-op when source/target cannot be inferred.
+ * Layout / canonicalize / case-folder asks are always a no-op.
  */
 export function remapScaffoldChangeSurfaces(params: {
   objective: string;
@@ -103,6 +116,11 @@ export function resolveScaffoldPackageMapping(params: {
     return undefined;
   }
 
+  // Layout / case-folder / canonicalize asks never invent a new package tree.
+  if (isLayoutCanonicalizeAsk(objective)) {
+    return undefined;
+  }
+
   const createName = extractPackageNameFromChunk(
     objective.match(CREATE_CHUNK)?.[1] ?? "",
   );
@@ -154,11 +172,10 @@ export function resolveScaffoldPackageMapping(params: {
     return undefined;
   }
 
+  // Require an explicit create/scaffold/like cue — never remap from
+  // two packages mentioned casually without a scaffold verb.
   const looksLikeScaffoldAsk =
-    CREATE_CHUNK.test(objective) ||
-    LIKE_CHUNK.test(objective) ||
-    explicitFolders.length >= 1 ||
-    objectivePackages.length >= 2;
+    CREATE_CHUNK.test(objective) || LIKE_CHUNK.test(objective);
   if (!looksLikeScaffoldAsk) {
     return undefined;
   }

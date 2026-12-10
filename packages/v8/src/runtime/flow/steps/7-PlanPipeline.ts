@@ -20,6 +20,7 @@ import { buildPlanningInputFromRuntime } from "../../helpers/plan/BuildPlanningI
 import { syncCampaignStateOnStore } from "../../helpers/campaign";
 import {
   clipDiscoveryObjective,
+  resolvePlanDiscoveryTaskSize,
   runDiscoveryPass,
   shouldRunDiscoveryPass,
   type RunDiscoveryPassResult,
@@ -88,10 +89,7 @@ export async function planPipeline(
 
   const assessment = ctx.store.getSlice<TaskDirectionAssessment>("assessment");
   const pack = ctx.store.getSlice<SituationPack>("situationPack");
-  const taskSize =
-    assessment?.taskBand === "medium" || assessment?.taskBand === "large"
-      ? assessment.taskBand
-      : "small";
+  const taskSize = resolvePlanDiscoveryTaskSize(assessment);
 
   const discoveryBudget =
     ctx.mode === "plan" || decision.route === "plan"
@@ -152,6 +150,7 @@ export async function planPipeline(
       tools: ctx.deps?.tools,
       llm: ctx.deps?.planningLlm,
       preferLiveResearch: ctx.mode === "plan" || decision.route === "plan",
+      taskSize,
       requireQualityFloor:
         toolsAvailable &&
         (ctx.mode === "plan" ||
@@ -178,6 +177,8 @@ export async function planPipeline(
     decision,
     mode: ctx.mode ?? "agent",
     discoveryBrief,
+    // W6 — dig already ran above; do not re-enter Discover inside PlanningPipeline.
+    skipDiscover: Boolean(discoveryBrief),
   });
 
   const result = await planning.plan(input);

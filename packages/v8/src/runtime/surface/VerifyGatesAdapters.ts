@@ -148,6 +148,7 @@ export {
   buildBudgetWallRationale,
   buildBudgetWallResetMessage,
   shouldOfferBudgetWallContinue,
+  shouldResetContinueOverrideCount,
   GATE_PHASES,
   GATE_KINDS,
   CORE_GATE_KINDS,

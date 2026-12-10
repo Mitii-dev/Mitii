@@ -277,6 +277,16 @@ export const agentEngineResumeInputSchema = z
         decision: z.enum(["approved", "rejected", "edited"]),
         /** Required when decision is "edited"; optional override when approved. */
         plan: planArtifactSchema.optional(),
+        /**
+         * W4 / D21 — when approving, drop dig transcript so execute seeds from
+         * plan / getPhase only. Hosts should default true on Build.
+         */
+        clearContextOnBuild: z.boolean().optional(),
+        /**
+         * W9 / D19 — opt-in bounded living plan revise during execute
+         * (one soft twin update; hard drift → Steer).
+         */
+        livingPlanReviseEnabled: z.boolean().optional(),
       })
       .strict()
       .optional(),

@@ -36,6 +36,27 @@ describe('parseWebviewToHostMessage', () => {
     }
   });
 
+  it('accepts newChat with followUpAsk (multi-agent todo split)', () => {
+    const result = parseWebviewToHostMessage({
+      type: 'newChat',
+      followUpAsk: {
+        prompt: 'Implement only the selected plan steps',
+        mode: 'agent',
+        pinnedPaths: ['a.ts'],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value).toMatchObject({
+        type: 'newChat',
+        followUpAsk: {
+          prompt: 'Implement only the selected plan steps',
+          mode: 'agent',
+        },
+      });
+    }
+  });
+
   it('accepts resume decisions', () => {
     const result = parseWebviewToHostMessage({
       type: 'resume',
@@ -44,6 +65,26 @@ describe('parseWebviewToHostMessage', () => {
       continueDecision: { decision: 'continue', guidance: 'retry' },
     });
     expect(result.ok).toBe(true);
+  });
+
+  it('accepts planDecision Build flags (D21 / W9)', () => {
+    const result = parseWebviewToHostMessage({
+      type: 'resume',
+      runId: 'r1',
+      planDecision: {
+        decision: 'approved',
+        clearContextOnBuild: true,
+        livingPlanReviseEnabled: true,
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok && result.value.type === 'resume') {
+      expect(result.value.planDecision).toEqual({
+        decision: 'approved',
+        clearContextOnBuild: true,
+        livingPlanReviseEnabled: true,
+      });
+    }
   });
 
   it('accepts a partial settings.set patch', () => {
@@ -138,6 +179,33 @@ describe('parseHostToWebviewMessage', () => {
         durationMs: 40,
       },
       plan: { title: 'p', steps: [{ id: '1', title: 's', status: 'done' }] },
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('accepts run.result with verify_repair offer', () => {
+    const result = parseHostToWebviewMessage({
+      type: 'run.result',
+      status: 'completed',
+      answer: 'tests failed',
+      offer: {
+        kind: 'verify_repair',
+        label: 'Verification failed · api.test.ts',
+        prompt: 'Fix verification for api.test.ts',
+        detail: '2 failed',
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.offer?.kind).toBe('verify_repair');
+    }
+  });
+
+  it('accepts run.result with null offer (clear CTA)', () => {
+    const result = parseHostToWebviewMessage({
+      type: 'run.result',
+      status: 'completed',
+      offer: null,
     });
     expect(result.ok).toBe(true);
   });

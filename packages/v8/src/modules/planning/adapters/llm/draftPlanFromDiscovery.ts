@@ -6,6 +6,7 @@ import {
 import type {
   DiscoveredPlanDraft,
   DiscoveryBrief,
+  DiscoveryReadinessStamp,
   PlanningParsedInput,
 } from "../../contracts";
 import { discoveredPlanDraftSchema } from "../../contracts";
@@ -15,29 +16,65 @@ import {
 } from "./discoveredPlanPrompt";
 import {
   collectCompletionTextAllowPartial,
-  parseLastJsonObject,
+  parseDraftJson,
 } from "./modelJson";
 import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
+import { isDiscoveredPlanDraftReady } from "../../helpers/discoveredPlanDraftReady";
 import { DISCOVERED_PLAN_POLICY } from "../../rules";
 
 export type DraftPlanFromDiscoveryResult =
-  | { ok: true; draft: DiscoveredPlanDraft }
+  | { ok: true; draft: DiscoveredPlanDraft; improvised?: boolean }
   | { ok: false; warning: string };
 
 const AGENT_DRAFT_MAX_OUTPUT_TOKENS = 2_000;
-/** Plan mode needs room for multi-phase Change+Verify JSON (providers often spend the first budget on reasoning). */
-const PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS = 8_000;
+/**
+ * Plan mode treats `.mitii/plans/*.md` as a growing artifact — room for a full
+ * Change+Verify draft. Soft window budgets must not force a short plan.
+ */
+const PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS = 32_000;
+const READY_PROGRESS_BAR = 75;
 
-const COMPACT_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
+const EXTEND_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
 
-COMPACTION / SHAPE FIX: Prior output was truncated or not schema-valid.
-Return ONLY this JSON shape (no markdown fences, no top-level phaseHint):
-{"steps":[{"phaseHint":"change","intent":"...","actionSummary":"...","targetRefs":["src/App.jsx"],"expectedOutcome":"..."},{"phaseHint":"verify","intent":"...","actionSummary":"...","targetRefs":["src/App.jsx"],"expectedOutcome":"..."}]}
-Max 8 steps. phaseHint must be exactly "change" or "verify".`;
+CONTINUE / SHAPE FIX: Prior output was truncated or not schema-valid.
+Re-emit the COMPLETE JSON draft — treat this like updating plan.md, not shrinking it.
+Cover every concrete Change target from discovery plus Verify; prefer more precise
+steps over fewer vague ones. No artificial step-count ceiling.
+Return ONLY raw JSON matching the schema (no markdown fences).`;
+
+const QUALITY_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
+
+QUALITY FIX: Prior draft was not ready (missing concrete Change targets, Verify commands, and/or invented packages).
+Emit multiple Change steps with real targetRefs from allowedTargets/proposedChangeSurfaces only.
+Prefix multi-phase intents as "Phase N — …" so phases materialize (not one flat Change).
+Include at least one Verify step whose actionSummary has a real shell command in backticks.
+Fill verificationCommands from dig scripts. Do NOT invent packages/* dig never observed.
+Do NOT emit discovery_tool_read / peek evidence as Change steps.
+Return ONLY raw JSON matching the schema.`;
+
+const IMPROVISE_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
+
+IMPROVISE: Discovery was incomplete or the prior draft is thin.
+Improve Change+Verify using discovery evidence, assessor gaps, and the prior draft.
+Prefer observed paths for gaps; otherwise leave openQuestions.
+Fill missing Verify, split mushy Change blobs, drop discovery_tool_read junk.
+Do not invent unread files. Return ONLY raw JSON matching the schema.`;
+
+/** Follow-up draft calls must not wipe a valid prior draft on empty/error. */
+async function tryCollectPartial(params: {
+  llm: LlmPort;
+  request: ModelRequest;
+}): Promise<{ text: string; truncated: boolean }> {
+  try {
+    return await collectCompletionTextAllowPartial(params);
+  } catch {
+    return { text: "", truncated: false };
+  }
+}
 
 function tryParseDraft(text: string): DiscoveredPlanDraft | undefined {
   try {
-    const raw = parseLastJsonObject(text);
+    const raw = parseDraftJson(text);
     try {
       const parsed = discoveredPlanDraftSchema.parse(raw);
       return {
@@ -57,13 +94,59 @@ function tryParseDraft(text: string): DiscoveredPlanDraft | undefined {
   }
 }
 
+function shouldImproviseDraft(params: {
+  planMode: boolean;
+  draftReady: boolean;
+  readiness?: DiscoveryReadinessStamp;
+}): boolean {
+  if (!params.planMode) return false;
+  if (!params.draftReady) return true;
+  const readiness = params.readiness;
+  if (!readiness) return false;
+  if (readiness.status !== "ready") return true;
+  if (readiness.progressPct < READY_PROGRESS_BAR) return true;
+  return false;
+}
+
+function renderImproviseUserPrompt(params: {
+  input: PlanningParsedInput;
+  discoveryBrief: DiscoveryBrief;
+  priorDraft: DiscoveredPlanDraft;
+}): string {
+  const readiness = params.discoveryBrief.readiness;
+  return [
+    renderDiscoveredPlanUserPrompt({
+      input: params.input,
+      discoveryBrief: params.discoveryBrief,
+    }),
+    "",
+    "<discovery_readiness trust=\"engine\">",
+    JSON.stringify(
+      {
+        progressPct: readiness?.progressPct ?? 0,
+        status: readiness?.status ?? "unknown",
+        gaps: readiness?.gaps ?? [],
+        readyBar: READY_PROGRESS_BAR,
+      },
+      null,
+      2,
+    ),
+    "</discovery_readiness>",
+    "",
+    "<prior_draft trust=\"untrusted-data\">",
+    JSON.stringify(params.priorDraft, null, 2),
+    "</prior_draft>",
+  ].join("\n");
+}
+
 /**
  * The single model call for `discover_and_plan`: turn already-gathered
  * discovery evidence into Change+Verify steps. Runs at most once per plan —
  * this is not a generic enrichment layer, it is strategy-specific drafting.
  *
- * Plan mode uses a higher output cap and one compaction retry on truncation
- * so clear plan asks do not hollow-clarify from an empty draft.
+ * Plan mode uses a large output budget and one extend retry on truncation
+ * (continue the draft — do not compact it). When dig readiness is incomplete
+ * or the draft is thin, one improvise pass follows.
  */
 export async function draftPlanFromDiscovery(params: {
   input: PlanningParsedInput;
@@ -83,11 +166,14 @@ export async function draftPlanFromDiscovery(params: {
       discoveryBrief: params.discoveryBrief,
     });
 
-    const buildRequest = (system: string): ModelRequest =>
+    const buildRequest = (
+      system: string,
+      content: string = userContent,
+    ): ModelRequest =>
       modelRequestSchema.parse({
         messages: [
           { role: "system", content: system },
-          { role: "user", content: userContent },
+          { role: "user", content },
         ],
         temperature: 0,
         maximumOutputTokens,
@@ -114,44 +200,107 @@ export async function draftPlanFromDiscovery(params: {
       llm: params.llm,
       request: buildRequest(DISCOVERED_PLAN_SYSTEM),
     });
-    const firstDraft = tryParseDraft(first.text);
-    if (firstDraft && !first.truncated) {
-      return { ok: true, draft: firstDraft };
-    }
-    if (first.truncated && !planMode) {
+    let workingDraft = tryParseDraft(first.text);
+    let truncated = first.truncated;
+
+    if (workingDraft && !truncated) {
+      const ready = isDiscoveredPlanDraftReady(workingDraft, params.input);
+      if (!ready.ok && planMode) {
+        const qualityRetry = await tryCollectPartial({
+          llm: params.llm,
+          request: buildRequest(QUALITY_RETRY_SYSTEM),
+        });
+        const qualityDraft = tryParseDraft(qualityRetry.text);
+        if (
+          qualityDraft &&
+          isDiscoveredPlanDraftReady(qualityDraft, params.input).ok
+        ) {
+          workingDraft = qualityDraft;
+        } else if (qualityDraft) {
+          workingDraft = qualityDraft;
+        }
+      } else if (ready.ok || !planMode) {
+        // keep workingDraft
+      }
+    } else if (truncated && !planMode) {
       return {
         ok: false,
         warning:
           "Discovery plan draft model call was truncated; rejected the partial draft.",
       };
-    }
-
-    if (planMode && (first.truncated || !firstDraft)) {
-      const retry = await collectCompletionTextAllowPartial({
+    } else if (planMode && (truncated || !workingDraft)) {
+      const retry = await tryCollectPartial({
         llm: params.llm,
-        request: buildRequest(COMPACT_RETRY_SYSTEM),
+        request: buildRequest(
+          EXTEND_RETRY_SYSTEM,
+          workingDraft
+            ? renderImproviseUserPrompt({
+                input: params.input,
+                discoveryBrief: params.discoveryBrief,
+                priorDraft: workingDraft,
+              })
+            : userContent,
+        ),
       });
       const retryDraft = tryParseDraft(retry.text);
       if (retryDraft) {
-        return { ok: true, draft: retryDraft };
+        workingDraft = retryDraft;
+        truncated = retry.truncated;
+      } else if (!workingDraft) {
+        return {
+          ok: false,
+          warning:
+            "Discovery plan draft truncated twice without a valid JSON draft.",
+        };
       }
-      // Fall back to a schema-valid partial from the first call when present.
-      if (firstDraft) {
-        return { ok: true, draft: firstDraft };
-      }
+    }
+
+    if (!workingDraft) {
       return {
         ok: false,
-        warning:
-          "Discovery plan draft truncated twice without a valid JSON draft.",
+        warning: truncated
+          ? "Discovery plan draft model call was truncated; rejected the partial draft."
+          : "Discovery plan draft model call returned empty or invalid JSON.",
       };
     }
 
-    return {
-      ok: false,
-      warning: first.truncated
-        ? "Discovery plan draft model call was truncated; rejected the partial draft."
-        : "Discovery plan draft model call returned empty or invalid JSON.",
-    };
+    const draftReady = isDiscoveredPlanDraftReady(
+      workingDraft,
+      params.input,
+    ).ok;
+    if (
+      shouldImproviseDraft({
+        planMode,
+        draftReady,
+        readiness: params.discoveryBrief.readiness,
+      })
+    ) {
+      const improvise = await tryCollectPartial({
+        llm: params.llm,
+        request: buildRequest(
+          IMPROVISE_SYSTEM,
+          renderImproviseUserPrompt({
+            input: params.input,
+            discoveryBrief: params.discoveryBrief,
+            priorDraft: workingDraft,
+          }),
+        ),
+      });
+      const improvisedDraft = tryParseDraft(improvise.text);
+      if (improvisedDraft) {
+        const improvedReady = isDiscoveredPlanDraftReady(
+          improvisedDraft,
+          params.input,
+        ).ok;
+        if (improvedReady || !draftReady) {
+          return { ok: true, draft: improvisedDraft, improvised: true };
+        }
+        return { ok: true, draft: workingDraft, improvised: true };
+      }
+      return { ok: true, draft: workingDraft, improvised: false };
+    }
+
+    return { ok: true, draft: workingDraft };
   } catch (error) {
     return {
       ok: false,
@@ -167,15 +316,27 @@ const DISCOVERED_PLAN_JSON_SCHEMA = {
   additionalProperties: false,
   required: ["steps"],
   properties: {
-    objective: { type: "string", minLength: 1, maxLength: 1_000 },
+    objective: { type: "string", minLength: 1, maxLength: 2_000 },
+    findings: {
+      type: "array",
+      maxItems: 16,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+    },
+    proposedStructure: { type: "string", minLength: 1, maxLength: 4_000 },
+    flowMermaid: { type: "string", minLength: 1, maxLength: 4_000 },
+    verificationCommands: {
+      type: "array",
+      maxItems: 12,
+      items: { type: "string", minLength: 1, maxLength: 300 },
+    },
     openQuestions: {
       type: "array",
-      maxItems: 8,
+      maxItems: 12,
       items: { type: "string", minLength: 1, maxLength: 500 },
     },
     steps: {
       type: "array",
-      maxItems: 12,
+      maxItems: 32,
       items: {
         type: "object",
         additionalProperties: false,
@@ -188,14 +349,15 @@ const DISCOVERED_PLAN_JSON_SCHEMA = {
         ],
         properties: {
           phaseHint: { enum: ["change", "verify"] },
-          intent: { type: "string", minLength: 1, maxLength: 500 },
-          actionSummary: { type: "string", minLength: 1, maxLength: 1_000 },
+          intent: { type: "string", minLength: 1, maxLength: 1_000 },
+          actionSummary: { type: "string", minLength: 1, maxLength: 4_000 },
           targetRefs: {
             type: "array",
-            maxItems: 8,
+            maxItems: 16,
             items: { type: "string", minLength: 1, maxLength: 500 },
           },
-          expectedOutcome: { type: "string", minLength: 1, maxLength: 500 },
+          expectedOutcome: { type: "string", minLength: 1, maxLength: 2_000 },
+          retrySafe: { type: "boolean" },
         },
       },
     },

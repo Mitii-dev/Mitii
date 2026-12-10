@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { askNeedsPlanScopeFork } from "../../../helpers/askNeedsPlanScopeFork";
 
-describe("askNeedsPlanScopeFork", () => {
+describe("askNeedsPlanScopeFork (D17)", () => {
   it("skips clear single-outcome feature asks", () => {
     expect(
       askNeedsPlanScopeFork({
@@ -15,21 +15,27 @@ describe("askNeedsPlanScopeFork", () => {
     ).toBe(false);
   });
 
-  it("still forks short unclear asks without a concrete deliverable", () => {
+  it("does not harness-fork soft unclear (dig-first)", () => {
     expect(
       askNeedsPlanScopeFork({
         clarity: "unclear",
         primaryIntent: "refactor",
         query: "Improve the test cases",
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       askNeedsPlanScopeFork({
         clarity: "ambiguous",
         primaryIntent: "feature",
         query: "Do the profiles thing somehow",
       }),
-    ).toBe(true);
+    ).toBe(false);
+    expect(
+      askNeedsPlanScopeFork({
+        clarity: "unclear",
+        primaryIntent: "feature",
+      }),
+    ).toBe(false);
   });
 
   it("does not harness-fork a substantive feature ask marked unclear", () => {
@@ -65,6 +71,16 @@ describe("askNeedsPlanScopeFork", () => {
         primaryIntent: "refactor",
         query:
           "How I can improve the test cases? Can you plan or changing the architecture?",
+      }),
+    ).toBe(true);
+  });
+
+  it("requires a fork for explicit A/B/C language", () => {
+    expect(
+      askNeedsPlanScopeFork({
+        clarity: "clear",
+        primaryIntent: "feature",
+        query: "Pick one: focused vs full matrix for the harness",
       }),
     ).toBe(true);
   });

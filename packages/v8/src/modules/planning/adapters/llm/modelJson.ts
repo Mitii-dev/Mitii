@@ -67,6 +67,40 @@ export function parseLastJsonObject(text: string): unknown {
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+/**
+ * Draft-oriented parse: prefer a top-level JSON array of steps, else the last
+ * object. Prevents multi-step `[...]` drafts from collapsing to the final
+ * `{...}` element (which is often a lone Verify row).
+ */
+export function parseDraftJson(text: string): unknown {
+  const stripped = stripMarkdownFences(text);
+  try {
+    const direct = JSON.parse(stripped) as unknown;
+    if (Array.isArray(direct)) {
+      return { steps: direct };
+    }
+    if (direct && typeof direct === "object") {
+      return direct;
+    }
+  } catch {
+    // fall through to bracket extractors
+  }
+
+  const arrays = extractJsonArrays(stripped);
+  for (let index = arrays.length - 1; index >= 0; index -= 1) {
+    try {
+      const parsed = JSON.parse(arrays[index]!) as unknown;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return { steps: parsed };
+      }
+    } catch {
+      // try next
+    }
+  }
+
+  return parseLastJsonObject(stripped);
+}
+
 function stripMarkdownFences(response: string): string {
   const trimmed = response.trim();
   const fenced = trimmed.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```$/);
@@ -74,8 +108,24 @@ function stripMarkdownFences(response: string): string {
 }
 
 function extractJsonObjects(response: string): string[] {
+  const objects = extractJsonBrackets(response, "{", "}");
+  if (objects.length === 0) {
+    throw new Error("model_returned_no_json_object");
+  }
+  return objects;
+}
+
+function extractJsonArrays(response: string): string[] {
+  return extractJsonBrackets(response, "[", "]");
+}
+
+function extractJsonBrackets(
+  response: string,
+  open: "{" | "[",
+  close: "}" | "]",
+): string[] {
   const text = stripMarkdownFences(response);
-  const objects: string[] = [];
+  const chunks: string[] = [];
   let start = -1;
   let depth = 0;
   let inString = false;
@@ -98,19 +148,19 @@ function extractJsonObjects(response: string): string[] {
     if (inString) {
       continue;
     }
-    if (character === "{") {
+    if (character === open) {
       if (depth === 0) {
         start = index;
       }
       depth += 1;
       continue;
     }
-    if (character !== "}") {
+    if (character !== close) {
       continue;
     }
     depth -= 1;
     if (depth === 0 && start >= 0) {
-      objects.push(text.slice(start, index + 1));
+      chunks.push(text.slice(start, index + 1));
       start = -1;
     }
     if (depth < 0) {
@@ -118,8 +168,5 @@ function extractJsonObjects(response: string): string[] {
     }
   }
 
-  if (objects.length === 0) {
-    throw new Error("model_returned_no_json_object");
-  }
-  return objects;
+  return chunks;
 }

@@ -12,6 +12,13 @@ const NOISE_CONFIG =
 const MANIFEST_CONFIG =
   /(?:^|\/)(?:package\.json|tsconfig[\w.-]*\.json)$/i;
 
+/** Dig model-loop read_file provenance (floors / idle). */
+export const DISCOVERY_DIG_LOOP_READ_REASON = "discovery_tool_read";
+/** Pre-dig focus peek — warm-start only; does not satisfy dig floors. */
+export const DISCOVERY_FOCUS_PEEK_REASON = "discovery_focus_peek";
+/** Root recon peek — warm-start only; does not satisfy dig floors. */
+export const DISCOVERY_ROOT_PEEK_REASON = "discovery_root_peek";
+
 export type PlanDiscoverySufficiencyOptions = {
   thorough?: boolean;
   requireSymbolEvidence?: boolean;
@@ -80,6 +87,27 @@ export function countProductiveDiscoveryReads(
     if (!isProductiveDiscoveryReadPath(file.path)) {
       continue;
     }
+    seen.add(file.path.replace(/\\/g, "/").toLowerCase());
+  }
+  return seen.size;
+}
+
+/**
+ * Dig policy evidence: productive reads from the dig model loop only.
+ * Focus/root peeks and pack seeds are warm-start — they must not clear dig
+ * floors or end idle deferral (generic provenance, not path-kind rules).
+ */
+export function isDigLoopReadReason(reason: string | undefined): boolean {
+  return reason === DISCOVERY_DIG_LOOP_READ_REASON;
+}
+
+export function countDigLoopReads(
+  filesRead: readonly { path: string; reason?: string }[],
+): number {
+  const seen = new Set<string>();
+  for (const file of filesRead) {
+    if (!isDigLoopReadReason(file.reason)) continue;
+    if (!isProductiveDiscoveryReadPath(file.path)) continue;
     seen.add(file.path.replace(/\\/g, "/").toLowerCase());
   }
   return seen.size;

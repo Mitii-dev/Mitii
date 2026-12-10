@@ -54,6 +54,8 @@ export async function selectSkillsForEnrichment(params: {
   contextPaths: string[];
   injectSkillCatalogL1: boolean;
   pushSkillWarnings: boolean;
+  /** From getPhase pack — prefer these skill ids on execute (W8). */
+  packSkillIds?: readonly string[];
 }): Promise<{
   selectedSkills: PromptInstructions["skills"];
   skillCatalogL1: readonly PromptSkillCatalogL1Entry[] | undefined;
@@ -71,6 +73,7 @@ export async function selectSkillsForEnrichment(params: {
     contextPaths,
     injectSkillCatalogL1,
     pushSkillWarnings,
+    packSkillIds,
   } = params;
 
   let selectedSkills: PromptInstructions["skills"];
@@ -92,10 +95,17 @@ export async function selectSkillsForEnrichment(params: {
   const skillEvidencePaths = [...new Set(understandingSkillEvidence.paths)]
     .filter((path: string) => path.trim().length > 0)
     .slice(0, 50);
-  const preferredSkillIds = resolvePreferredSkillIdsForRun({
-    taskSize: understanding.taskAnalysis?.taskSize,
-    route: decision.route,
-  });
+  const preferredSkillIds = [
+    ...new Set([
+      ...resolvePreferredSkillIdsForRun({
+        taskSize: understanding.taskAnalysis?.taskSize,
+        route: decision.route,
+        scope: understanding.taskAnalysis?.scope,
+        complexity: understanding.taskAnalysis?.complexity,
+      }),
+      ...(packSkillIds ?? []),
+    ]),
+  ];
   const skillsResult = await ports.skills.select({
     schemaVersion: SKILLS_SCHEMA_VERSION,
     query: extractPrimaryUserMessage(envelope.message),
@@ -103,7 +113,12 @@ export async function selectSkillsForEnrichment(params: {
     route: decision.route,
     budgetTokens: windowPolicy.skills.budgetTokens,
     maxSkills: windowPolicy.skills.maxSkills,
-    requiredSkillIds: input.requiredSkillIds ?? [],
+    requiredSkillIds: [
+      ...new Set([
+        ...(input.requiredSkillIds ?? []),
+        ...(packSkillIds ?? []),
+      ]),
+    ],
     preferredSkillIds,
     excludedSkillIds: input.excludedSkillIds ?? [],
     forbidLargeSkills:

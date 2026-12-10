@@ -39,6 +39,9 @@ export async function applyUiSettings(
   if (ui.reasoningPreviewMaxChars !== undefined) {
     await update('ui.reasoningPreviewMaxChars', ui.reasoningPreviewMaxChars);
   }
+  if (ui.defaultMode !== undefined) {
+    await update('ui.defaultMode', ui.defaultMode);
+  }
   if (ui.depth !== undefined) {
     await update('ui.depth', ui.depth);
   }

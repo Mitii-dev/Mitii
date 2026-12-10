@@ -1,11 +1,19 @@
 import type { TurnLoopSketch } from "../../flow/steps/10-TurnLoop";
 import type { PlanPipelineSketch } from "../../flow/steps/7-PlanPipeline";
 import type { ToolInvocationRecord } from "../../helpers/tool-journal";
+import type { RuntimeModelUsage } from "../../ports/RuntimeModelPort";
+
+/** Optional planning/discovery LLM usage (outside the turn loop). */
+export type PlanningUsageSketch = {
+  modelCalls: number;
+  usage?: RuntimeModelUsage;
+};
 
 /** Derive usage + tool sketches from the turn-loop slice for RuntimeRunResult. */
 export function buildRuntimeUsageSketch(
   turnLoop: TurnLoopSketch | undefined,
   planPipeline?: PlanPipelineSketch,
+  planningUsage?: PlanningUsageSketch,
 ): {
   usage: {
     modelCalls: number;
@@ -60,7 +68,11 @@ export function buildRuntimeUsageSketch(
         : 0;
   const discoveryModelTurns = planPipeline?.discovery?.modelTurns ?? 0;
   const discoveryToolCalls = planPipeline?.discovery?.toolCalls ?? 0;
-  const modelCalls = turnModelCalls + discoveryModelTurns;
+  const planningCalls = planningUsage?.modelCalls ?? 0;
+  // Prefer instrumented planning call count when present; else discovery turns.
+  const modelCalls =
+    turnModelCalls +
+    (planningCalls > 0 ? planningCalls : discoveryModelTurns);
 
   const loopIterations =
     typeof turnLoop?.loopIterations === "number"
@@ -69,7 +81,10 @@ export function buildRuntimeUsageSketch(
         ? 1
         : 0;
 
-  const totals = turnLoop?.usageTotals;
+  const totals = mergeUsageTotals(
+    turnLoop?.usageTotals,
+    planningUsage?.usage,
+  );
 
   return {
     usage: {
@@ -92,6 +107,27 @@ export function buildRuntimeUsageSketch(
     },
     toolInvocations,
   };
+}
+
+function mergeUsageTotals(
+  turn?: RuntimeModelUsage,
+  planning?: RuntimeModelUsage,
+): RuntimeModelUsage | undefined {
+  if (!turn && !planning) return undefined;
+  return {
+    inputTokens: sumOpt(turn?.inputTokens, planning?.inputTokens),
+    outputTokens: sumOpt(turn?.outputTokens, planning?.outputTokens),
+    cacheHitTokens: sumOpt(turn?.cacheHitTokens, planning?.cacheHitTokens),
+    cacheMissTokens: sumOpt(turn?.cacheMissTokens, planning?.cacheMissTokens),
+  };
+}
+
+function sumOpt(
+  left: number | undefined,
+  right: number | undefined,
+): number | undefined {
+  if (left == null && right == null) return undefined;
+  return (left ?? 0) + (right ?? 0);
 }
 
 function mapToolStatus(

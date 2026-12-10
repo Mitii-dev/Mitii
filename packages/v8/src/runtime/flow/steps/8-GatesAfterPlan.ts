@@ -159,6 +159,17 @@ export async function gatesAfterPlan(
     return undefined;
   }
 
+  const discoveryReadiness = planArtifact?.discoveryReadiness
+    ? {
+        status: planArtifact.discoveryReadiness.status,
+        progressPct: planArtifact.discoveryReadiness.progressPct,
+        gaps: planArtifact.discoveryReadiness.gaps,
+        readyToDraft:
+          planArtifact.discoveryReadiness.status === "ready" ||
+          planArtifact.discoveryReadiness.progressPct >= 75,
+      }
+    : undefined;
+
   const verdict = evaluateGates("after_plan", {
     runId: ctx.store.getStore().runId,
     mode: ctx.mode,
@@ -167,6 +178,7 @@ export async function gatesAfterPlan(
     planGate,
     planningDepth,
     hasReadyPlan,
+    ...(discoveryReadiness ? { discoveryReadiness } : {}),
   });
 
   if (!verdict) return undefined;
@@ -182,9 +194,27 @@ export async function gatesAfterPlan(
       storeSnapshot: ctx.store.snapshot(),
     },
   );
+  const nextOnApprove =
+    planExit.nextOnApprove ??
+    (typeof result.payload?.nextOnApprove === "string"
+      ? result.payload.nextOnApprove
+      : undefined);
   ctx.store.setSlice("lastGate", {
     ...result,
     reasonCodes: [...result.reasonCodes, ...planExit.reasonCodes],
+    payload: {
+      ...result.payload,
+      ...(nextOnApprove ? { nextOnApprove } : {}),
+      ...(planExit.kind ? { planExitKind: planExit.kind } : {}),
+    },
   });
-  return result;
+  return {
+    ...result,
+    reasonCodes: [...result.reasonCodes, ...planExit.reasonCodes],
+    payload: {
+      ...result.payload,
+      ...(nextOnApprove ? { nextOnApprove } : {}),
+      ...(planExit.kind ? { planExitKind: planExit.kind } : {}),
+    },
+  };
 }

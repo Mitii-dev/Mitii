@@ -3,7 +3,7 @@
 Query → profile registry for early discovery (globs, searches, path ranking).
 
 ## Owns
-- Profile registry + `resolveShapedDiscoveryProfile`
+- Profile registry + `resolveShapedDiscoveryProfile` (incl. `layout_corpus` for case/folder migrations)
 - Path scoring / seed selection / tool-output path extract
 - Force-exploration fallback queries
 

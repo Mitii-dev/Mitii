@@ -1,8 +1,12 @@
 import { applyAntiNagAsk } from "../helpers/ApplyAntiNagAsk";
 import { applyContinuityBias } from "../helpers/ApplyContinuityBias";
 import type { EndingPosture } from "../../request-understanding";
-import { mapPlanningHintToDepth } from "../helpers/MapPlanningHintToDepth";
 import { extractExplicitFilePaths } from "../helpers/ResolveFastPath";
+import {
+  resolvePlatePlanningDepth,
+  type PlateScope,
+  type PlateTaskBand,
+} from "../helpers/ResolvePlatePlanningDepth";
 import {
   looksLikeAgentExecuteContinue,
   looksLikeAgentMutationRequest,
@@ -27,6 +31,9 @@ export interface SelectDecisionPlateInput {
   askUser: boolean;
   risk?: "low" | "medium" | "high" | "critical";
   difficulty?: "trivial" | "simple" | "moderate" | "complex" | "very_complex";
+  /** Officer / RU task band — D8 seal uses large as visible-class. */
+  taskBand?: PlateTaskBand;
+  scope?: PlateScope;
   userQuestions?: readonly string[];
   clarificationQuestions?: readonly { blocking?: boolean }[];
   turnKind?: "new" | "continue" | "steer" | "follow_up" | "recover";
@@ -235,8 +242,18 @@ export function selectDecisionPlate(
     ]);
   }
 
-  const depthFromHint = mapPlanningHintToDepth(input.planningHint);
-  const depthReason = `planning_hint_to_${depthFromHint}`;
+  // D8 — visible-class (large/arch/long) seals; medium internal; small none.
+  const depthResolved = resolvePlatePlanningDepth({
+    planningHint: input.planningHint,
+    taskBand: input.taskBand,
+    difficulty: input.difficulty,
+    scope: input.scope,
+    primaryTaskIntent: input.primaryTaskIntent,
+    message: input.message,
+    risk: input.risk,
+  });
+  const depth = depthResolved.planningDepth;
+  const depthCodes = depthResolved.reasonCodes;
 
   // Clear single-file create/edit asks should not force an empty visible plan
   // gate — execute directly (matches ResolvePlanningDepth fast_path spirit).
@@ -254,7 +271,7 @@ export function selectDecisionPlate(
   if (
     shouldSealAgentPlanFirst({
       mode: input.mode,
-      planningDepth: depthFromHint,
+      planningDepth: depth,
       localizedCreate,
     })
   ) {
@@ -262,30 +279,30 @@ export function selectDecisionPlate(
     return withNag(planVisiblePlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,
-      depthReason,
+      ...depthCodes,
       "plate_agent_visible_seals_plan_first",
     ]);
   }
-  if (depthFromHint === "visible" && !localizedCreate) {
+  if (depth === "visible" && !localizedCreate) {
     return withNag(executeVisiblePlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,
-      depthReason,
+      ...depthCodes,
     ]);
   }
-  if (localizedCreate && depthFromHint === "visible") {
+  if (localizedCreate && depth === "visible") {
     return withNag(executeFastPathPlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,
-      depthReason,
+      ...depthCodes,
       "plate_localized_skip_visible_plan",
     ]);
   }
-  if (depthFromHint === "internal") {
+  if (depth === "internal") {
     return withNag(executeMutatePlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,
-      depthReason,
+      ...depthCodes,
     ]);
   }
   if (
@@ -299,7 +316,7 @@ export function selectDecisionPlate(
     return withNag(executeFastPathPlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,
-      depthReason,
+      ...depthCodes,
     ]);
   }
 
@@ -313,7 +330,7 @@ export function selectDecisionPlate(
     return withNag(executeFastPathPlate, [
       ...nag.reasonCodes,
       ...continuity.reasonCodes,
-      depthReason,
+      ...depthCodes,
       "plate_agent_mutation_despite_question",
     ]);
   }
@@ -321,6 +338,7 @@ export function selectDecisionPlate(
   return withNag(answerResearchPlate, [
     ...nag.reasonCodes,
     ...continuity.reasonCodes,
+    ...depthCodes,
   ]);
 }
 

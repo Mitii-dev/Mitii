@@ -155,6 +155,7 @@ export async function runDiscoveryPass(
       rankedPreferred,
       preReadByPath,
       perFileChars,
+      workspaceSketch,
     } = await runDiscoverySeedAndShapedPreflight({
       runtime,
       runId,
@@ -196,6 +197,7 @@ export async function runDiscoveryPass(
       preferSymbolEvidence,
       collector,
       qualityFloorNudge,
+      ...(workspaceSketch ? { workspaceSketch } : {}),
     });
 
     stopReason = await runDiscoveryPassModelLoop({

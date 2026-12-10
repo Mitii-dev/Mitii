@@ -59,7 +59,18 @@ export function selectHeartbeatPolicy(
     };
   }
 
-  if (agentPlan || planMode) {
+  // Plan mode: no automatic heartbeat checkpoints (W7 / Codex Automatic≠Plan).
+  // Agent seal-to-plan may still checkpoint during research when host enables it.
+  if (planMode) {
+    return {
+      enabled: false,
+      everyTurns,
+      onMutationBatch: false,
+      reasonCodes: ["heartbeat_policy_plan_mode_off"],
+    };
+  }
+
+  if (agentPlan) {
     return {
       enabled: true,
       everyTurns,

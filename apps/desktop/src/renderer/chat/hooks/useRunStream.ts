@@ -8,7 +8,11 @@ import {
   appendActivity,
 } from '../../../shared/activity.js';
 import { type DesktopSuspension, extractSuspension } from '../../../shared/suspension.js';
-import { type TokenUsageState, addTurnTokens } from '@mitii/ui-react';
+import {
+  type TokenUsageState,
+  addTurnTokens,
+  extractConvergeOffer,
+} from '@mitii/ui-react';
 import {
   type PlanArtifact,
   type PlanStrategyDecision,
@@ -40,6 +44,7 @@ export function useRunStream(deps: Pick<
     'tokenUsageRef' | 'setTokenUsage' | 'setMessages' | 'setPendingTaskList'
     | 'setCompletedPlanStepIds' | 'setSuspension' | 'setPendingPlan'
     | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingNextActionPrompt'
+    | 'setPendingConverge'
   > &
   Pick<
     ReturnType<typeof useComposerState>,
@@ -64,6 +69,7 @@ export function useRunStream(deps: Pick<
     setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingNextActionPrompt,
+    setPendingConverge,
     pilotAutoContinueStreakRef,
     approvalModeRef,
     setPendingAutoContinue,
@@ -278,6 +284,11 @@ export function useRunStream(deps: Pick<
             resultPendingCount === 0
           ) {
             setPendingNextActionPrompt(null);
+          }
+          // W10 — surface non-skipped converge after Agent finish (host-only).
+          const convergeOffer = extractConvergeOffer(line.result);
+          if (convergeOffer) {
+            setPendingConverge(convergeOffer);
           }
           if (options?.formatPlanAnswer) {
             assistant = resolvePlanDisplayText({

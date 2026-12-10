@@ -7,6 +7,7 @@ import type { WindowPolicy } from "../../../modules/window-budget";
 import type { RepositoryStateReference } from "../../../modules/repository-state";
 
 import type { EstablishedFact } from "../actions";
+import { shouldResetContinueOverrideCount } from "../actions/buildStallContinueRationale";
 import type { AgentReasonCode, RunEvidence } from "../contracts";
 import type { EventBus } from "../internal/EventBus";
 import type { RunBudgetTracker } from "../internal/RunBudget";
@@ -139,6 +140,17 @@ export async function settleModelLoopToolTurn(params: {
     return { kind: "return", outcome: settled.outcome };
   }
   session.decision = settled.decision;
+
+  if (
+    shouldResetContinueOverrideCount({
+      continueOverrideCount: session.continueOverrideCount,
+      batchHadSuccessfulMutation: settled.stats.succeededMutating,
+      batchHadSuccessfulGitWrite: settled.stats.succeededGitWrite,
+    })
+  ) {
+    session.continueOverrideCount = 0;
+    reasonCodes.push("continue_override_counter_reset_on_progress");
+  }
 
   const advanced = advanceAfterToolSettle({
     runtime,

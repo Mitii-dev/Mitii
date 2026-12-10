@@ -1,6 +1,10 @@
 /**
- * S3A-EXIT — 3A.4 exit policy (§6.4).
- * COMPLETE (plan mode) · SUSPEND approval · continue internal · never readonly after approve.
+ * S3A-EXIT — 3A.4 exit policy (§6.4 / PLAN_REWRITE D1).
+ *
+ * `complete_plan_ready` means “ready for host Build.” The after_plan gate
+ * implements that via suspend `plan_approval_required` + `nextOnApprove: host_build`
+ * — not a silent COMPLETE without a CTA. Agent visible+planGate uses the same
+ * suspend kind with `nextOnApprove: replate_execute`.
  */
 
 export type PlanExitKind =
@@ -48,11 +52,15 @@ export function resolvePlanExit(
     };
   }
 
+  // mode=plan or route=plan: ready for host Build (gate → plan_approval_required).
   if (input.mode === "plan" || input.route === "plan") {
     return {
       kind: "complete_plan_ready",
       nextOnApprove: "host_build",
-      reasonCodes: ["plan_exit_complete_plan_mode"],
+      reasonCodes: [
+        "plan_exit_complete_plan_mode",
+        "plan_exit_host_build_via_suspend",
+      ],
     };
   }
 

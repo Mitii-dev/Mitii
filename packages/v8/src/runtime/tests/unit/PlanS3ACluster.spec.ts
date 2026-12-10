@@ -86,6 +86,42 @@ describe("S3A STEER / WINDOW / EXIT / TASKLIST", () => {
     expect(result.reasonCodes).toContain("plan_steer_applied");
   });
 
+  it("steerPlanArtifact full-replaces twin when replacePlan is set (S5)", () => {
+    const prior = samplePlan();
+    const replacement = {
+      ...prior,
+      objective: "Entirely new migration plan",
+      phases: [
+        {
+          id: "phase-new",
+          name: "Change",
+          purpose: "Rewrite",
+          steps: [
+            {
+              id: "n1",
+              intent: "Rewrite cases",
+              targetRefs: ["packages/cases/src/index.ts"],
+              actionSummary: "Replace package",
+              expectedOutcome: "Done",
+              riskLevel: "high" as const,
+            },
+          ],
+          dependencies: [],
+          successCriteria: [],
+        },
+      ],
+    };
+    const result = steerPlanArtifact({
+      plan: prior,
+      patch: { objective: "ignored patch" },
+      replacePlan: replacement,
+    });
+    expect(result.fullReplace).toBe(true);
+    expect(result.plan.objective).toBe("Entirely new migration plan");
+    expect(result.plan.phases[0]?.id).toBe("phase-new");
+    expect(result.reasonCodes).toContain("plan_steer_full_replace");
+  });
+
   it("steerPlanArtifact flags rediscovery when most targets dropped", () => {
     const result = steerPlanArtifact({
       plan: samplePlan(),
@@ -101,23 +137,26 @@ describe("S3A STEER / WINDOW / EXIT / TASKLIST", () => {
   });
 
   it("resolvePlanExit covers §6.4 cases", () => {
-    expect(
-      resolvePlanExit({
-        mode: "plan",
-        route: "plan",
-        planRan: true,
-      }).kind,
-    ).toBe("complete_plan_ready");
+    const planReady = resolvePlanExit({
+      mode: "plan",
+      route: "plan",
+      planRan: true,
+    });
+    expect(planReady.kind).toBe("complete_plan_ready");
+    expect(planReady.nextOnApprove).toBe("host_build");
+    expect(planReady.reasonCodes).toContain(
+      "plan_exit_host_build_via_suspend",
+    );
 
-    expect(
-      resolvePlanExit({
-        mode: "agent",
-        route: "execute",
-        planGate: "required_before_execute",
-        planningDepth: "visible",
-        planRan: true,
-      }).kind,
-    ).toBe("suspend_plan_approval");
+    const agentGate = resolvePlanExit({
+      mode: "agent",
+      route: "execute",
+      planGate: "required_before_execute",
+      planningDepth: "visible",
+      planRan: true,
+    });
+    expect(agentGate.kind).toBe("suspend_plan_approval");
+    expect(agentGate.nextOnApprove).toBe("replate_execute");
 
     expect(
       resolvePlanExit({

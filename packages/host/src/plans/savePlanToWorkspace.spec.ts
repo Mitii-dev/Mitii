@@ -17,6 +17,7 @@ function samplePlan(objective: string) {
   return {
     schemaVersion: 1 as const,
     objective,
+    findings: [],
     assumptions: [],
     openQuestions: [],
     contextReviewed: [],
@@ -70,6 +71,8 @@ describe("savePlanToWorkspace", () => {
     const md = readFileSync(saved.markdownPath, "utf8");
     expect(md).toContain("# Add notes");
     expect(md).toContain("Write the feature");
+    expect(md).toContain("## Flow");
+    expect(md).toContain("```mermaid");
   });
 
   it("overwrites the same paths when refining via existingMarkdownRelativePath", () => {

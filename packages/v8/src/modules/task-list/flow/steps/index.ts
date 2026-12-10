@@ -23,6 +23,7 @@ export {
   serializeWorkingSetChecklistLines,
   WORKING_SET_MARKER,
 } from "./5-serialize";
+export type { TaskListSerializeOptions } from "./5-serialize";
 export {
   collectCompletedTaskPaths,
   extractDiagnosticCodeHint,

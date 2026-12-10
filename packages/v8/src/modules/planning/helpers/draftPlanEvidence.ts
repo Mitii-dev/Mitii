@@ -34,7 +34,7 @@ export function buildObjective(
 
   const preferred = pickPreferredPhrase(candidates);
   if (preferred) {
-    return preferred.slice(0, 1_000);
+    return shortPlanObjective(preferred);
   }
 
   const targetSummary = evidence.targets
@@ -44,13 +44,30 @@ export function buildObjective(
     .join(", ");
 
   if (targetSummary) {
-    return `Resolve ${evidence.primaryIntent} for ${targetSummary}`.slice(
-      0,
-      1_000,
+    return shortPlanObjective(
+      `Resolve ${evidence.primaryIntent} for ${targetSummary}`,
     );
   }
 
   return `Complete ${evidence.primaryIntent} safely within the stated scope.`;
+}
+
+/**
+ * Plan MD title / objective — first Goal line or first sentence, not the full
+ * multi-paragraph research prompt dumped into `# …`.
+ */
+export function shortPlanObjective(raw: string, maxChars = 160): string {
+  const text = raw.trim().replace(/\r\n/g, "\n");
+  if (!text) return "Plan";
+  const goalLine = text
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => /^goal\s*:/i.test(line));
+  const seed = goalLine
+    ? goalLine.replace(/^goal\s*:\s*/i, "").trim()
+    : text.split(/\n\n|\n(?=- )/)[0]?.trim() || text;
+  const sentence = seed.split(/(?<=[.!?])\s+/)[0]?.trim() || seed;
+  return clipPhrase(sentence, maxChars);
 }
 
 export function buildAssumptions(evidence: PlanningTaskEvidence): string[] {
@@ -111,10 +128,16 @@ export function buildOpenQuestions(
   discoveryBrief?: DiscoveryBrief,
   clarify = false,
 ): string[] {
-  // File-backed discovery already grounded the ask — keep only discovery's
-  // own open questions, not generic clarity/scope templates from understanding.
+  const softUnclear =
+    evidence.clarity === "unclear" ||
+    evidence.clarity === "partially_clear" ||
+    evidence.clarity === "ambiguous";
+  // File-backed discovery already grounded the ask — keep discovery's own
+  // open questions. D17 soft unclear still keeps clarity templates so dig
+  // success does not under-ask before Build.
   if (
     !clarify &&
+    !softUnclear &&
     discoveryBrief &&
     discoveryBrief.confidence !== "low" &&
     discoveryBrief.proposedChangeSurfaces.length > 0
@@ -123,11 +146,7 @@ export function buildOpenQuestions(
   }
   const questions: string[] = [...(discoveryBrief?.openQuestions ?? [])];
   const scope = scopeLabel(evidence.targets.map((t) => t.value));
-  if (
-    clarify ||
-    evidence.clarity === "unclear" ||
-    evidence.clarity === "partially_clear"
-  ) {
+  if (clarify || softUnclear) {
     questions.push(
       scope
         ? `For work${scope}: which outcome is in scope this turn, and what must stay unchanged?`

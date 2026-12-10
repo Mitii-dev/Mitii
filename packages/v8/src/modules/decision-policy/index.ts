@@ -64,6 +64,7 @@ export {
   applyAntiNagAsk,
   applyContinuityBias,
   mapPlanningHintToDepth,
+  resolvePlatePlanningDepth,
   compileGrantFromPlate,
   attachUnifiedScopes,
   deriveUnifiedScopes,

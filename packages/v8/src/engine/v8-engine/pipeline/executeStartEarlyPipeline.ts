@@ -3,6 +3,8 @@
  * Phase bodies live in sibling files; this file only orders them.
  */
 import { handleMetaCommand } from "../modules/session-control";
+import { admitAutomationStart } from "../../../runtime/helpers/admission";
+import type { AgentReasonCode } from "../contracts";
 import type { AgentEngineRuntime } from "./runtime";
 import {
   buildSessionControlResult,
@@ -58,6 +60,28 @@ export async function runStartEarlyPipeline(
   const envelope = intakeResult.envelope;
   shared.requestId = envelope.requestId;
   reasonCodes.push("intake_complete");
+  const admission = admitAutomationStart({
+    mode: envelope.mode,
+    origin: envelope.origin,
+  });
+  if (!admission.ok) {
+    reasonCodes.push(
+      ...(admission.reasonCodes as AgentReasonCode[]),
+      "engine_start_admission_reject",
+    );
+    return {
+      kind: "terminal",
+      result: finish({
+        status: "failed",
+        answer: admission.message,
+        reasonCodes,
+        error: {
+          code: "misconfigured",
+          message: admission.message,
+        },
+      }),
+    };
+  }
   if (intakeResult.warnings.length > 0) {
     warnings.push(...intakeResult.warnings);
   }

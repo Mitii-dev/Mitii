@@ -336,6 +336,61 @@ describe("selectDecisionPlate", () => {
     );
   });
 
+  it("D8: medium hint alone does not seal plan MD", () => {
+    const plate = selectDecisionPlate({
+      mode: "agent",
+      primaryTaskIntent: "feature",
+      clarityConfidence: "high",
+      planningHint: "medium",
+      taskBand: "medium",
+      difficulty: "moderate",
+      scope: "multi_file",
+      askUser: false,
+      message: "Add a helper to format dates in utils.ts",
+    });
+    expect(plate.route).toBe("execute");
+    expect(plate.reasonCodes).not.toContain(
+      "plate_agent_visible_seals_plan_first",
+    );
+  });
+
+  it("D8: large taskBand seals even when hint is medium", () => {
+    const plate = selectDecisionPlate({
+      mode: "agent",
+      primaryTaskIntent: "feature",
+      clarityConfidence: "high",
+      planningHint: "medium",
+      taskBand: "large",
+      difficulty: "complex",
+      scope: "package",
+      askUser: false,
+      message: "Implement the entire payments package end to end",
+    });
+    expect(plate.route).toBe("plan");
+    expect(plate.reasonCodes).toContain(
+      "plate_agent_visible_seals_plan_first",
+    );
+  });
+
+  it("D8: small known-path stays execute with none depth", () => {
+    const plate = selectDecisionPlate({
+      mode: "agent",
+      primaryTaskIntent: "config",
+      clarityConfidence: "high",
+      planningHint: "none",
+      taskBand: "small",
+      difficulty: "simple",
+      scope: "single_location",
+      askUser: false,
+      message: "bump the version in package.json",
+    });
+    expect(plate.route).toBe("execute");
+    expect(plate.planningDepth).toBe("none");
+    expect(plate.reasonCodes).not.toContain(
+      "plate_agent_visible_seals_plan_first",
+    );
+  });
+
   it("open execution checklist continue executes next slice without re-plan", () => {
     const plate = selectDecisionPlate({
       mode: "agent",

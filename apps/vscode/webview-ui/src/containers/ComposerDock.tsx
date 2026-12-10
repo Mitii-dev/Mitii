@@ -10,7 +10,12 @@ import { ComposerFooter } from '../containers/ComposerFooter';
 import { ComposerSuggestPopover } from '../containers/ComposerSuggestPopover';
 import { modeColor } from '../modeColors';
 import { ComposerReviewStrip } from '../review/ComposerReviewStrip';
-import { PendingPlanBanner } from '@mitii/ui-react';
+import {
+  AskPlanHintBanner,
+  ConvergeReportBanner,
+  PendingPlanBanner,
+  VerifyRepairOffer,
+} from '@mitii/ui-react';
 
 export function ComposerDock({ api }: { api: AppApi }) {
   const {
@@ -21,6 +26,17 @@ export function ComposerDock({ api }: { api: AppApi }) {
     dismissReviewFindings,
     dismissedAutoPinsRef,
     executePendingPlan,
+    continueFromConvergeGaps,
+    adversarialReviewFromConverge,
+    sendSelectedTodosToNewAgent,
+    acceptAskPlanHint,
+    dismissAskPlanHint,
+    pendingAskPlanHint,
+    fixVerifyRepair,
+    dismissVerifyRepair,
+    pendingRunOffer,
+    dismissConverge,
+    pendingConverge,
     filteredMcpSuggestions,
     filteredSkillSuggestions,
     fixReviewFindings,
@@ -78,13 +94,42 @@ export function ComposerDock({ api }: { api: AppApi }) {
           (mode === 'plan' || mode === 'agent') &&
           !showPlanContinue
         }
+        description="Type changes in chat, or switch to Agent to build."
+        primaryLabel="Switch to Agent"
         onExecuteInAgent={executePendingPlan}
-        onDismiss={() => {
-          setPendingPlan(null);
-          setPlan(null);
-          postToHost({ type: 'clearPendingPlan' });
-        }}
       />
+      {pendingConverge && !running && !showPlanContinue ? (
+        <ConvergeReportBanner
+          offer={pendingConverge}
+          busy={running}
+          onContinueFromGaps={
+            pendingConverge.status === 'gaps'
+              ? continueFromConvergeGaps
+              : undefined
+          }
+          onAdversarialReview={adversarialReviewFromConverge}
+          onDismiss={dismissConverge}
+        />
+      ) : null}
+      {pendingAskPlanHint && mode === 'ask' && !running && !showPlanContinue ? (
+        <AskPlanHintBanner
+          visible
+          busy={running}
+          onSwitchToPlan={acceptAskPlanHint}
+          onDismiss={dismissAskPlanHint}
+        />
+      ) : null}
+      {pendingRunOffer?.kind === 'verify_repair' &&
+      !running &&
+      !showPlanContinue ? (
+        <VerifyRepairOffer
+          title={pendingRunOffer.label}
+          detail={pendingRunOffer.detail}
+          busy={running}
+          onFix={fixVerifyRepair}
+          onDismiss={dismissVerifyRepair}
+        />
+      ) : null}
       <DatabaseModeBanner visible={mode === 'database'} />
       {followingPlan ? (
         <PlanFollowStrip
@@ -93,6 +138,9 @@ export function ComposerDock({ api }: { api: AppApi }) {
           onOpenPlanFile={openFile}
           onContinueNext={
             showPlanContinue ? continueNextPlanStep : undefined
+          }
+          onSendSelectedToNewAgent={
+            running ? undefined : sendSelectedTodosToNewAgent
           }
         />
       ) : null}
