@@ -67,6 +67,10 @@ export { retainDiscoveryExcerpt } from "./helpers/retainDiscoveryExcerpt";
 export { collectObservedFacts } from "./helpers/collectObservedFacts";
 export { inspectPackageScripts } from "./helpers/inspectPackageScripts";
 export { listObservedTests } from "./helpers/listObservedTests";
+export { extractImportPaths } from "./helpers/extractImportPaths";
+export { buildPlanMemoryFacts } from "./helpers/buildPlanMemoryFacts";
+export type { PlanMemoryFact } from "./helpers/buildPlanMemoryFacts";
+export { impactReportsFromImports } from "./helpers/impactReportsFromImports";
 export {
   hasResolvedPlanScopeChoice,
   resolvePlanScopeId,

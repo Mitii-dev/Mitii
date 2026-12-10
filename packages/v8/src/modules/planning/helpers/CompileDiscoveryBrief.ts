@@ -18,6 +18,10 @@ import {
 import { collectObservedFacts } from "./collectObservedFacts";
 import { filterDiscoveryChangeSurfaces } from "./filterDiscoveryChangeSurfaces";
 import { retainDiscoveryExcerpt } from "./retainDiscoveryExcerpt";
+import { declaredVerificationHints } from "./declaredVerificationHints";
+import { extractDeclaredSymbols } from "./extractDeclaredSymbols";
+import { edgeVerificationHints } from "./edgeVerificationHints";
+import { boundDiscoveryObservation } from "./boundDiscoveryObservation";
 
 const FILE_LIKE = /\.\w{1,16}$/;
 const TEST_LIKE = /(?:\.test|\.spec|\/tests?\/|\/__tests__\/)/i;
@@ -40,7 +44,7 @@ export function compileDiscoveryBrief(
 ): DiscoveryBrief {
   // Hosts may pass the raw user prompt as objective; clamp before parse.
   const parsed = discoveryObservationSchema.parse({
-    ...input,
+    ...boundDiscoveryObservation(input),
     objective: (input.objective ?? "").trim().slice(0, 1_000) || "Discover",
   });
   const filesRead = uniqueFiles(parsed.filesRead);
@@ -88,6 +92,8 @@ export function compileDiscoveryBrief(
   const verificationHints = uniqueHints([
     ...parsed.verificationHints,
     ...inferVerificationHints(filesRead),
+    ...declaredVerificationHints(filesRead),
+    ...edgeVerificationHints(filesRead),
   ]);
   const openQuestions = inferOpenQuestions({
     filesRead,
@@ -100,7 +106,11 @@ export function compileDiscoveryBrief(
     targets,
   });
   const listings = (parsed.listings ?? []).slice(0, 12);
-  const observedFacts = collectObservedFacts({ filesRead, listings });
+  const observedFacts = collectObservedFacts({
+    filesRead,
+    listings,
+    searchHits: parsed.searchHits,
+  });
 
   return discoveryBriefSchema.parse({
     schemaVersion: PLANNING_SCHEMA_VERSION,
@@ -304,6 +314,17 @@ function inferTargetKind(path: string): DiscoveryTarget["kind"] {
   return "unknown";
 }
 
+function symbolField(
+  symbols: readonly string[] | undefined,
+  excerpt: string,
+): { symbols?: string[] } {
+  const declared = uniqueStrings([
+    ...(symbols ?? []),
+    ...(excerpt ? extractDeclaredSymbols(excerpt) : []),
+  ]).slice(0, 16);
+  return declared.length > 0 ? { symbols: declared } : {};
+}
+
 function uniqueFiles(files: readonly DiscoveryFileRef[]): DiscoveryFileRef[] {
   const seen = new Set<string>();
   const result: DiscoveryFileRef[] = [];
@@ -317,9 +338,7 @@ function uniqueFiles(files: readonly DiscoveryFileRef[]): DiscoveryFileRef[] {
     result.push({
       path,
       reason: file.reason,
-      ...(file.symbols && file.symbols.length > 0
-        ? { symbols: uniqueStrings(file.symbols).slice(0, 16) }
-        : {}),
+      ...symbolField(file.symbols, excerpt),
       ...(excerpt ? { excerpt } : {}),
       ...(typeof file.truncated === "boolean" ? { truncated: file.truncated } : {}),
       ...(typeof file.eof === "boolean" ? { eof: file.eof } : {}),

@@ -17,6 +17,9 @@ import {
   type PlanPhaseTelemetry,
 } from "../../helpers/plan";
 import { buildPlanningInputFromRuntime } from "../../helpers/plan/BuildPlanningInputFromRuntime";
+import { recallPlanMemoryFacts } from "../../helpers/plan/recallPlanMemoryFacts";
+import { recallPlanContextNotes } from "../../helpers/plan/recallPlanContextNotes";
+import { commitPlanMemoryFacts } from "../../helpers/plan/commitPlanMemoryFacts";
 import { syncCampaignStateOnStore } from "../../helpers/campaign";
 import {
   clipDiscoveryObjective,
@@ -171,12 +174,24 @@ export async function planPipeline(
   const planning = new PlanningPipeline({
     llm: ctx.deps?.planningLlm,
   });
+  const focusPaths = [
+    ...(pack?.scope.focusPaths ?? []),
+    ...(discoveryBrief?.filesRead.map((file) => file.path) ?? []),
+  ].slice(0, 12);
+  const recalledFacts = await recallPlanMemoryFacts(
+    ctx.deps,
+    pack?.request?.text ?? "",
+    focusPaths,
+  );
+  const contextNotes = await recallPlanContextNotes(ctx.deps, focusPaths);
   const input = buildPlanningInputFromRuntime({
     pack,
     assessment,
     decision,
     mode: ctx.mode ?? "agent",
     discoveryBrief,
+    recalledFacts,
+    contextNotes,
     // W6 — dig already ran above; do not re-enter Discover inside PlanningPipeline.
     skipDiscover: Boolean(discoveryBrief),
   });
@@ -185,6 +200,12 @@ export async function planPipeline(
   const artifact = result.plan;
   if (artifact) {
     ctx.store.setSlice("planArtifact", artifact);
+    await commitPlanMemoryFacts({
+      deps: ctx.deps,
+      plan: artifact,
+      brief: discoveryBrief,
+      runId: ctx.store.getStore().runId,
+    });
   }
 
   const gates = assemblePlanQualityGates({

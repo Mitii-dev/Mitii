@@ -18,6 +18,10 @@ See also `runtime/helpers/gates/README.md` glossary.
 `complete_plan_ready` is an **exit-policy label**, not `status: completed`
 without a CTA.
 
+## Memory and handoff
+
+Plan mode recalls `plan_evidence` facts and repository-context notes before drafting. After the plan is stored, grounded facts are written through the memory commit port. Execute packs carry findings, rules, mustRead, and symbols for the active phase.
+
 ## Non-responsibilities
 
 - Drafting `PlanArtifact` (owned by `modules/planning`)

@@ -101,6 +101,8 @@ function discoverySystemPrompt(allowDryRun: boolean): string {
     "When a read is truncated, call continue_file_read or read_file again with startLine set to nextStartLine.",
     "After several reads, call summarize_observed_facts, inspect_package_scripts, and list_observed_tests so commands, fields, scripts, and tests are explicit.",
     "Prefer read_file and search_files / glob_files. Use list_directory or directory_tree at most once per new folder, then read files.",
+    "Use document_symbol, workspace_symbol, goto_definition, find_references, hover_symbol, find_implementation, find_type_definition, and call_hierarchy to pin real symbols and callers.",
+    "Use read_package_scripts, analyze_change_impact, plan_check_change_impact, read_diagnostics, read_git_status, read_git_log, read_git_show, read_git_branches, describe_tool, memory_graph_search, and memory_graph_open when they make commands, impact, or prior facts exact.",
     "Do NOT write a plan, Change/Verify steps, or markdown checklists.",
     "Keep calling tools until ownership, change surfaces, and verification approach are clear.",
     "A separate progress scorer decides when discovery is complete — prefer tools over stopping early.",

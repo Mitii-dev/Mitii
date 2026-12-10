@@ -12,8 +12,10 @@ function desktopVerificationConcern(command: string): string {
   if (/\b(tsc|typecheck)\b/.test(cmd)) return 'Typecheck';
   if (/\bdry-?run\b/.test(cmd)) return 'Dry run';
   if (/\b(vitest|jest|pytest|test)\b/.test(cmd)) return 'Tests';
-  if (/\bvalidate\b/.test(cmd)) return 'Validate';
-  if (/\bcatalog\b/.test(cmd)) return 'Catalog';
+  if (/\bvalidate\b/.test(cmd)) return 'Schema validation';
+  if (/\bcatalog\b/.test(cmd)) return 'Catalog records';
+  if (/\binventory\b/.test(cmd) || /--json\b/.test(cmd)) return 'JSON inventory';
+  if (/\blist\b/.test(cmd)) return 'Case listing';
   if (/\bgrep\b/.test(cmd)) return 'Docs';
   if (/\blint\b/.test(cmd)) return 'Lint';
   if (/\bbuild\b/.test(cmd)) return 'Build';

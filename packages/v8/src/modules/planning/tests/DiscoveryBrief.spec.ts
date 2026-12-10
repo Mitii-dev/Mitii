@@ -96,6 +96,30 @@ describe("DiscoveryBrief contract", () => {
     expect(empty.openQuestions.length).toBeGreaterThan(0);
   });
 
+  it("keeps sampled records when file reads exceed the observation cap", () => {
+    const filesRead = [
+      ...Array.from({ length: 42 }, (_, index) => ({
+        path: `src/generated/file-${index + 1}.ts`,
+        reason: "discovery_tool_read",
+        excerpt: `export const value${index + 1} = ${index + 1};`,
+      })),
+      {
+        path: "cases/js/tasks/frontend/react/forms/todo-form/task.yaml",
+        reason: "discovery_sample_read",
+        excerpt: "id: frontend-todo-form-react\ntitle: Todo form with validation",
+      },
+    ];
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: "Canonicalize case layout",
+      filesRead,
+    });
+    expect(compiled.filesRead.length).toBeLessThanOrEqual(40);
+    expect(
+      compiled.filesRead.some((file) => file.path.endsWith("todo-form/task.yaml")),
+    ).toBe(true);
+  });
+
   it("clamps oversized objectives instead of throwing too_big", () => {
     const compiled = compileDiscoveryBrief({
       schemaVersion: 1,

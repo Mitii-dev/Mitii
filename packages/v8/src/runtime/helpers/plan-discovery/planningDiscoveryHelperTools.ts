@@ -45,6 +45,7 @@ export function runPlanningDiscoveryHelper(
       tests: listObservedTests({
         filesRead,
         listings: observation.listings,
+        searchHits: observation.searchHits,
       }),
     });
   }

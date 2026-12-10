@@ -45,6 +45,8 @@ export type PromptBudgetSketch = {
   totalOmittedTokens: number;
   totalTruncatedTokens: number;
   withinLimits: boolean;
+  /** Tokens used by MCP tool schemas, shown separately from other tools. */
+  mcpTokens?: number;
   sections: Array<{
     section: PromptSection;
     allocatedTokens: number;

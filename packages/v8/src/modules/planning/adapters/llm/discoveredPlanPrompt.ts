@@ -10,6 +10,9 @@ import {
 import { PLANNING_WORKING_SET_POLICY } from "../../rules";
 import { inspectPackageScripts } from "../../helpers/inspectPackageScripts";
 import { listObservedTests } from "../../helpers/listObservedTests";
+import { bindIdentityValues } from "../../helpers/bindIdentityValues";
+import { sampleRecordValues } from "../../helpers/sampleRecordValues";
+import { inventoryObservedCorpus } from "../../helpers/inventoryObservedCorpus";
 import { selectDraftExcerpts } from "../../helpers/selectDraftExcerpts";
 
 export const DISCOVERED_PLAN_SYSTEM = [
@@ -17,6 +20,10 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "Emit only Change and Verify steps from what you found — no Discover phase, discovery already ran.",
   "Ground every step in the discovery evidence (files read, excerpts, observed facts, proposed change surfaces).",
   "Decide contracts from excerpts. Do not defer field names, command names, or current behavior that excerpts already show.",
+  "Use sampled record values and identity values from discovery. Do not invent example ids, titles, starters, or paths.",
+  "Use only flags the excerpts declare. Verification commands must be executable and must not include result prose.",
+  "Cite paths exactly as listings and files show them. Include corpus counts when listings show a collection.",
+  "Verification expectations must match current command behavior shown in excerpts.",
   "Name the command exactly as the repository invokes it, including the subcommand and declared script.",
   "When the change adds machine-readable output, name a test file beside observed tests and assert the observed fields.",
   "Do not invent files or targets that discovery did not surface.",
@@ -100,11 +107,22 @@ export function renderDiscoveredPlanUserPrompt(params: {
           ...(file.truncated ? { truncated: true } : {}),
         })),
         excerpts: selectDraftExcerpts(discoveryBrief.filesRead),
-        observedFacts: (discoveryBrief.observedFacts ?? []).slice(0, 24),
+        observedFacts: (discoveryBrief.observedFacts ?? []).slice(0, 40),
+        sampledRecords: sampleRecordValues(discoveryBrief.filesRead).slice(0, 8),
+        identityValues: bindIdentityValues(discoveryBrief.filesRead).slice(0, 16),
+        corpus: inventoryObservedCorpus({
+          filesRead: discoveryBrief.filesRead,
+          listings: discoveryBrief.listings,
+        }),
+        recalledFacts: (input.recalledFacts ?? []).slice(0, 12),
+        contextNotes: (input.contextNotes ?? []).slice(0, 8),
         declaredScripts: inspectPackageScripts(discoveryBrief.filesRead),
         observedTests: listObservedTests({
           filesRead: discoveryBrief.filesRead,
           listings: discoveryBrief.listings,
+          searchHits: discoveryBrief.targets.map((target) => ({
+            path: target.value,
+          })),
         }),
         listings: (discoveryBrief.listings ?? []).slice(0, 12),
         ...(mapping

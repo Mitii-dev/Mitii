@@ -98,6 +98,9 @@ export async function executeRuntimeStart(
       planningLlm: instrumentLlmPortForModelTurns(deps.planningLlm, {
         sink,
         getRunId: () => runIdRef.current,
+        ...(typeof start.contextWindowTokens === "number"
+          ? { contextWindowTokens: start.contextWindowTokens }
+          : {}),
         nextTurnIndex: () => {
           modelTurnIndex.current += 1;
           return modelTurnIndex.current;

@@ -1,10 +1,6 @@
 import type { CSSProperties } from 'react';
 
-import {
-  contextSliceColor,
-  formatCompact,
-  topLevelSegments,
-} from './format.js';
+import { contextSliceColor, formatCompact } from './format.js';
 import type { TokenMeterBreakdown } from './types.js';
 
 export interface ContextBudgetPanelProps {
@@ -13,47 +9,44 @@ export interface ContextBudgetPanelProps {
   live?: boolean;
 }
 
-type Segment = { id: string; label: string; tokens: number };
+const DISPLAY_SECTIONS: Array<{ id: string; label: string }> = [
+  { id: 'system', label: 'System' },
+  { id: 'rules', label: 'Rules' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'memory', label: 'Memory' },
+  { id: 'mcp', label: 'MCP' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'repository', label: 'Repository' },
+  { id: 'conversation', label: 'Conversation' },
+  { id: 'plan', label: 'Plan' },
+];
 
-function segmentsFor(breakdown: TokenMeterBreakdown): Segment[] {
-  const flat = (breakdown.slices ?? []).filter(
-    (slice) => slice.active && slice.tokens > 0,
+function sectionRows(breakdown: TokenMeterBreakdown | undefined) {
+  const byId = new Map(
+    (breakdown?.slices ?? []).map((slice) => [slice.id, slice]),
   );
-  if (flat.length > 0) {
-    return flat.map((slice) => ({
-      id: slice.id,
-      label: slice.label,
-      tokens: slice.tokens,
-    }));
-  }
-  if (breakdown.tree?.length) {
-    return topLevelSegments(breakdown.tree).map((row) => ({
-      id: row.id,
-      label: row.label,
-      tokens: row.tokens,
-    }));
-  }
-  return [];
+  return DISPLAY_SECTIONS.map((section) => {
+    const slice = byId.get(section.id);
+    return {
+      id: section.id,
+      label: slice?.label ?? section.label,
+      tokens: slice?.tokens ?? 0,
+    };
+  });
 }
 
-/** Enterprise context-window fill: segmented bar + compact legend. */
+/** Compact context fill plus one bar per prompt section. */
 export function ContextBudgetPanel({
   breakdown,
   windowTokens,
   live,
 }: ContextBudgetPanelProps) {
-  if (!breakdown) {
-    return (
-      <div className="token-popover__summary token-popover__summary--start">
-        <span>Context usage appears after the prompt is packed.</span>
-      </div>
-    );
-  }
-
-  const segments = segmentsFor(breakdown);
-  const fillRatio = breakdown.fillRatio ?? 0;
-  const window = Math.max(1, breakdown.contextWindow || windowTokens);
+  const rows = sectionRows(breakdown);
+  const window = Math.max(1, breakdown?.contextWindow || windowTokens || 1);
+  const used = breakdown?.totalTokens ?? rows.reduce((sum, row) => sum + row.tokens, 0);
+  const fillRatio = breakdown?.fillRatio ?? Math.min(1, used / window);
   const pct = Math.round(fillRatio * 100);
+  const peak = Math.max(1, ...rows.map((row) => row.tokens));
 
   return (
     <section className="token-source-panel" aria-label="Context usage">
@@ -65,9 +58,9 @@ export function ContextBudgetPanel({
           ) : null}
         </div>
         <div className="token-context-usage__headline">
-          <span className="token-context-usage__fill">{pct}% full</span>
+          <span className="token-context-usage__fill">{pct}%</span>
           <span className="token-context-usage__meta">
-            {formatCompact(breakdown.totalTokens)} / {formatCompact(window)}
+            {formatCompact(used)} / {formatCompact(window)}
           </span>
         </div>
       </div>
@@ -80,7 +73,7 @@ export function ContextBudgetPanel({
         aria-valuenow={pct}
         aria-label="Context window fill"
       >
-        {segments.map((slice) => {
+        {rows.map((slice) => {
           const share = slice.tokens / window;
           if (share <= 0) return null;
           return (
@@ -99,31 +92,27 @@ export function ContextBudgetPanel({
         })}
       </div>
 
-      {segments.length > 0 ? (
-        <ul className="token-context-legend">
-          {segments.map((slice) => (
-            <li key={slice.id} className="token-context-legend__row">
-              <span
-                className="token-context-legend__swatch"
+      <ul className="token-context-slices">
+        {rows.map((slice) => (
+          <li key={slice.id} className="token-context-slice">
+            <div className="token-context-slice__label">
+              <span>{slice.label}</span>
+              <span>{formatCompact(slice.tokens)}</span>
+            </div>
+            <div className="token-context-slice__track">
+              <div
+                className="token-context-slice__bar"
                 style={
                   {
                     '--token-slice-color': contextSliceColor(slice.id),
+                    width: `${Math.max(slice.tokens > 0 ? 2 : 0, (slice.tokens / peak) * 100)}%`,
                   } as CSSProperties
                 }
-                aria-hidden
               />
-              <span className="token-context-legend__label">{slice.label}</span>
-              <span className="token-context-legend__value">
-                {formatCompact(slice.tokens)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="token-popover__summary token-popover__summary--start">
-          <span>No section breakdown for this turn.</span>
-        </div>
-      )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

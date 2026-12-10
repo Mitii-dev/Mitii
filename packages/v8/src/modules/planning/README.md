@@ -12,8 +12,11 @@ The planner: it turns evidence into a clear, step-by-step `PlanArtifact` when a 
 - Plan mode keeps the durable `.mitii/plans` MD full-fidelity — soft window budgets do not truncate step prose.
 - Saved MD uses a short title, Overview / Findings / **Rules** / **Proposed target structure** / **Output shape** / **Phases** / **Out of scope**, a Mermaid **Flow** only when the diagram branches, and a **Verification matrix** whose concern labels name what each command proves. Discovery progress stays off the finished plan.
 - Research/migration drafts prefer observed on-disk layout + existing packages; `findings[]` / `proposedStructure` / `verificationCommands` come from dig evidence — no invented `packages/*` or `cases/<id>/` trees.
-- Discovery briefs keep bounded file excerpts, directory listings, and observed facts (scripts, commands, flags, emitted fields, nearby tests). Drafts cite those excerpts. Grounding rejects deferred decisions and contracts that omit observed identity fields when excerpts exist.
-- Planning helpers exposed for discovery: `retainDiscoveryExcerpt`, `collectObservedFacts`, `inspectPackageScripts`, `listObservedTests`.
+- Discovery briefs keep bounded file excerpts, directory listings, and observed facts (scripts, commands, flags, emitted fields, nearby tests). Drafts cite those excerpts. Grounding rejects deferred decisions and contracts that omit observed identity fields when excerpts exist. Compile keeps at most 40 file reads and prefers sampled records when discovery exceeds that cap.
+- Planning helpers exposed for discovery: `retainDiscoveryExcerpt`, `collectObservedFacts`, `inspectPackageScripts`, `listObservedTests`, `extractImportPaths`.
+- Drafts sample record values, bind identity fields to observed values, inventory listings, and keep data-file excerpts. Grounding rejects invented flags, prose verification commands, unobserved cited paths, and identity examples that omit sampled ids.
+- A finished plan writes `plan_evidence` facts through the runtime memory commit port, including objective, observed facts, findings, rules, write targets, reads, and commands. Later plans recall those facts, plus bounded repository-context notes.
+- Discovery reads unread data samples and tests, records current command behavior, and selects verification check kinds from declared project commands. Import edges become impact reports when a repository graph is not available.
 - Draft readiness requires concrete Change + Verify with real commands; layout/canonicalize asks never scaffold-remap into a new `packages/*` tree. Phase-prefixed Change intents (or mermaid Phase N labels) materialize as Phase 1–N + Verify instead of one flat Change bucket.
 
 ## Contract

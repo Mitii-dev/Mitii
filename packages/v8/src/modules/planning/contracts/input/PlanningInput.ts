@@ -184,6 +184,10 @@ export const planningInputSchema = z
      * working-set annotation. Planning never walks the graph itself.
      */
     impactReports: z.array(planningImpactReportSchema).max(40).optional(),
+    /** Prior plan facts recalled from memory. Current excerpts win on conflict. */
+    recalledFacts: z.array(z.string().min(1).max(500)).max(16).optional(),
+    /** Bounded repository-context text for paths already under review. */
+    contextNotes: z.array(z.string().min(1).max(500)).max(12).optional(),
   })
   .strict();
 

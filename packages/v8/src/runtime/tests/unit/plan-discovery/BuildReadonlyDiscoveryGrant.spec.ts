@@ -6,16 +6,24 @@ import {
   DIG_DRY_RUN_COMMAND_PREFIXES,
   DISCOVERY_CORE_TOOLS,
   DISCOVERY_DRY_RUN_TOOL,
+  DISCOVERY_NAVIGATION_TOOLS,
+  DISCOVERY_PRECISION_TOOLS,
   DISCOVERY_TOOLS,
 } from "../../../helpers/plan-discovery/BuildReadonlyDiscoveryGrant";
 
 describe("buildReadonlyDiscoveryGrant (W8b / D20)", () => {
-  it("keeps small dig on core readonly tools only", () => {
+  it("keeps small dig on readonly tools including navigation and precision", () => {
     const grant = buildReadonlyDiscoveryGrant({
       readPaths: ["."],
       taskSize: "small",
     });
-    expect(grant.allowedTools).toEqual([...DISCOVERY_CORE_TOOLS]);
+    expect(grant.allowedTools).toEqual([
+      ...DISCOVERY_CORE_TOOLS,
+      ...DISCOVERY_PRECISION_TOOLS,
+    ]);
+    expect(grant.allowedTools).toEqual(
+      expect.arrayContaining([...DISCOVERY_NAVIGATION_TOOLS]),
+    );
     expect(grant.allowedTools).not.toContain(DISCOVERY_DRY_RUN_TOOL);
     expect(grant.allowedEffects).toEqual(["workspace_read"]);
     expect(grant.commandRules).toBeUndefined();

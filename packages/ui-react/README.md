@@ -16,7 +16,7 @@ Own UI that must look and behave the same in every shell:
 | `ComposerControls` | Mode, approval (or DB access), and thoroughness pickers. Lives in `composer-controls/` with default option catalogs; see its README. |
 | `ReviewFindingChip` / `summarizeReviewFindings` | Review-finding DTO and open/fixed/complete split for the composer review strip. See `working-tree-review/`. |
 | `TokenBudgetAllocation` | Context-window allocation bar and legend. |
-| `TokenMeter` | Token chip + popover: cost, cache, latest call, window budget tree. Split under `token-meter/`. |
+| `TokenMeter` | Token chip + compact popover: totals, cost, and context section bars. Split under `token-meter/`. |
 | `TokenBudgetEditor` | Allocation chart, Simple sliders, optional Advanced policy fields; includes `NumberField` and `SliderField`. |
 
 Helpers: `emptyTokenUsage`, `addTurnTokens`, `cacheHitRatio`, `formatCompact`, `formatPct`, `formatDuration`, `buildChallengePlanPrompt` (G3/D23 staff-review prompt for Plan mode), `extractConvergeOffer` / `buildContinueFromConvergeGapsPrompt` (W10 host converge surface).

@@ -135,7 +135,11 @@ export function applyPlanWorkingSets(params: {
 }
 
 function isChangeLikePhase(name: string): boolean {
-  return /change|implement|fix|build|apply/.test(name.toLowerCase());
+  const normalized = name.toLowerCase();
+  if (/discover|inspect|research|recon|investigate|verify|test|check/.test(normalized)) {
+    return false;
+  }
+  return true;
 }
 
 function pushExcluded(

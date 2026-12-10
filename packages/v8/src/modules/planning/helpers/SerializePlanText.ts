@@ -156,6 +156,9 @@ export function serializePlanText(plan: PlanArtifact): string {
       if (step.mustRead && step.mustRead.length > 0) {
         lines.push(`- **Read:** ${step.mustRead.join(", ")}`);
       }
+      if (step.symbols && step.symbols.length > 0) {
+        lines.push(`- **Symbols:** ${step.symbols.join(", ")}`);
+      }
       if (step.likelyModify && step.likelyModify.length > 0) {
         lines.push(`- **Also edit:** ${step.likelyModify.join(", ")}`);
       }
