@@ -80,6 +80,43 @@ describe('breakdownFromPromptReady', () => {
     expect(childIds).toContain('repository');
     expect(childIds).toContain('conversation');
     expect(childIds).toContain('skills');
+    expect(breakdown!.slices.map((slice) => slice.id)).toContain('mcp');
+    expect(breakdown!.slices.map((slice) => slice.id)).toContain('memory');
+    expect(breakdown!.slices.find((slice) => slice.id === 'skills')?.tokens).toBe(500);
+  });
+
+  it('splits MCP tokens out of the tools slice', () => {
+    const breakdown = breakdownFromPromptReady({
+      type: 'prompt_ready',
+      budget: {
+        contextWindowTokens: 100_000,
+        outputReservedTokens: 20_000,
+        inputBudgetTokens: 75_000,
+        totalUsedTokens: 2_000,
+        withinLimits: true,
+        sections: [
+          {
+            section: 'tools',
+            allocatedTokens: 5_000,
+            usedTokens: 1_200,
+            omittedTokens: 0,
+            truncatedTokens: 0,
+          },
+        ],
+      },
+      window: {
+        toolSchemaTokens: 5_000,
+        usableInputTokens: 75_000,
+        repositoryTokens: 0,
+        conversationTokens: 0,
+        planTokens: 0,
+        skillsTokens: 0,
+        systemTokens: 0,
+        mcpTokens: 400,
+      },
+    });
+    expect(breakdown!.slices.find((slice) => slice.id === 'mcp')?.tokens).toBe(400);
+    expect(breakdown!.slices.find((slice) => slice.id === 'tools')?.tokens).toBe(800);
   });
 
   it('returns null for non-prompt_ready events', () => {

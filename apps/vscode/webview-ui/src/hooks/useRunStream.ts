@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EMPTY_TOKEN_USAGE } from '../app/turnHelpers';
 import { type ChatTurn } from '../components/MessageList';
-import { type PlanView, type TokenUsageSnapshot } from '../protocol';
+import type { ConvergeOfferView } from '@mitii/ui-core';
+import {
+  type PlanView,
+  type RunOfferView,
+  type TokenUsageSnapshot,
+} from '../protocol';
 import type { SettingsStateApi } from './useSettingsState';
 
 export function useRunStream(deps: SettingsStateApi) {
@@ -24,6 +29,17 @@ export function useRunStream(deps: SettingsStateApi) {
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [pendingPlan, setPendingPlan] = useState<PlanView | null>(null);
   const pendingPlanRef = useRef<PlanView | null>(null);
+  const [pendingConverge, setPendingConverge] =
+    useState<ConvergeOfferView | null>(null);
+  /** Ask-mode planning hint — original ask text for Switch to Plan. */
+  const [pendingAskPlanHint, setPendingAskPlanHint] = useState<string | null>(
+    null,
+  );
+  /** Verification repair Continue offer after Agent settle. */
+  const [pendingRunOffer, setPendingRunOffer] = useState<RunOfferView | null>(
+    null,
+  );
+  const lastAskPromptRef = useRef<string | null>(null);
 
   const messagesRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -125,6 +141,13 @@ export function useRunStream(deps: SettingsStateApi) {
     pendingPlan,
     setPendingPlan,
     pendingPlanRef,
+    pendingConverge,
+    setPendingConverge,
+    pendingAskPlanHint,
+    setPendingAskPlanHint,
+    pendingRunOffer,
+    setPendingRunOffer,
+    lastAskPromptRef,
     messagesRef,
     bottomRef,
     stickToBottomRef,

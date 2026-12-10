@@ -10,6 +10,8 @@ interface ApprovalCardsProps {
   onStop: () => void;
   onApprove: () => void;
   onDeny: () => void;
+  /** G3 / D23 — optional plan interrogation; stays in Plan. */
+  onChallenge?: () => void;
   onContinue?: (guidance?: string) => void;
   onShowInlineDiff: (approvalId: string) => void;
 }
@@ -104,6 +106,13 @@ function approvalArgumentsText(
   }
 }
 
+function isHollowPlanNeed(suspension: SuspensionPayload): boolean {
+  if (suspension.clarifyOrigin === 'hollow_plan') return true;
+  if (suspension.kind !== 'clarification_required') return false;
+  const text = `${suspension.clarificationPrompt ?? ''} ${suspension.rationale ?? ''}`.toLowerCase();
+  return text.includes('plan needed') || text.includes('plan is needed');
+}
+
 export function ApprovalCards({
   suspension,
   clarifyText,
@@ -112,11 +121,13 @@ export function ApprovalCards({
   onStop,
   onApprove,
   onDeny,
+  onChallenge: _onChallenge,
   onContinue,
   onShowInlineDiff,
 }: ApprovalCardsProps) {
   const [planExpanded, setPlanExpanded] = useState(true);
   const isClarify = suspension.kind === 'clarification_required';
+  const isHollowPlan = isClarify && isHollowPlanNeed(suspension);
   const isPlan = suspension.kind === 'plan_approval_required';
   const isContinue = suspension.kind === 'continue_required';
   const isGrantExpansion = suspension.kind === 'grant_expansion_required';
@@ -132,32 +143,35 @@ export function ApprovalCards({
   const fallbackPlanSteps = extractListSection(planText, 'Plan', 8);
   const grantPaths = suspension.grantExpansion?.extraPaths ?? [];
 
-  const prompt =
-    shortClarifyText(
-      isContinue
-        ? suspension.continuePrompt ?? suspension.rationale
-        : suspension.clarificationPrompt,
-    ) ??
-    (suspension.rationale && !/^mode=/.test(suspension.rationale)
-      ? shortClarifyText(suspension.rationale)
-      : undefined) ??
-    (isPlan
-      ? 'Review the plan, then approve to continue or reject to stop.'
-      : isContinue
-        ? 'We need a bit more research before we can start implementing. Mind if we keep looking?'
-        : isGrantExpansion
-          ? 'Expand workspace access for additional paths, or keep the current grant.'
-          : 'I need a bit more detail before continuing.');
+  const prompt = isHollowPlan
+    ? 'Review, then build.'
+    : shortClarifyText(
+        isContinue
+          ? suspension.continuePrompt ?? suspension.rationale
+          : suspension.clarificationPrompt,
+      ) ??
+      (suspension.rationale && !/^mode=/.test(suspension.rationale)
+        ? shortClarifyText(suspension.rationale)
+        : undefined) ??
+      (isPlan
+        ? 'Type changes in chat, or switch to Agent to build.'
+        : isContinue
+          ? 'We need a bit more research before we can start implementing. Mind if we keep looking?'
+          : isGrantExpansion
+            ? 'Expand workspace access for additional paths, or keep the current grant.'
+            : 'I need a bit more detail before continuing.');
 
-  const title = isClarify
-    ? 'Clarification needed'
-    : isPlan
-      ? 'Plan approval required'
-      : isContinue
-        ? 'A bit more research needed'
-        : isGrantExpansion
-          ? 'Workspace access expansion'
-          : 'Approval required';
+  const title = isHollowPlan
+    ? 'Plan'
+    : isClarify
+      ? 'Clarification needed'
+      : isPlan
+        ? 'Plan'
+        : isContinue
+          ? 'A bit more research needed'
+          : isGrantExpansion
+            ? 'Workspace access expansion'
+            : 'Approval required';
 
   return (
     <div className="card approval-card">
@@ -282,7 +296,20 @@ export function ApprovalCards({
           {compactText(approval.proposedText, 1200)}
         </pre>
       ) : null}
-      {isClarify ? (
+      {isHollowPlan ? (
+        <div className="card-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onSubmitClarify('go ahead')}
+          >
+            Build
+          </button>
+          <button type="button" className="btn ghost" onClick={onStop}>
+            Stop
+          </button>
+        </div>
+      ) : isClarify ? (
         <>
           {options.length > 0 ? (
             <div className="clarify-options" role="group" aria-label="Choices">
@@ -360,11 +387,13 @@ export function ApprovalCards({
       ) : (
         <div className="card-actions">
           <button type="button" className="btn" onClick={onApprove}>
-            {isPlan ? 'Approve plan' : 'Approve'}
+            {isPlan ? 'Switch to Agent' : 'Approve'}
           </button>
-          <button type="button" className="btn ghost" onClick={onDeny}>
-            {isPlan ? 'Reject plan' : 'Deny'}
-          </button>
+          {!isPlan ? (
+            <button type="button" className="btn ghost" onClick={onDeny}>
+              Deny
+            </button>
+          ) : null}
           {!isPlan && approval?.approvalId ? (
             <button
               type="button"

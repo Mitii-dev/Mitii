@@ -148,14 +148,52 @@ export function mergeDesktopSettings(
   base: DesktopSettings = structuredClone(DEFAULT_DESKTOP_SETTINGS),
 ): DesktopSettings {
   if (!isPlainObject(partial)) {
-    return lockAutocomplete(migrateLegacyEngineImplementation(structuredClone(base)));
+    return lockAutocomplete(
+      alignSemanticIndexEnabled(
+        migrateLegacyEngineImplementation(structuredClone(base)),
+      ),
+    );
   }
   return lockAutocomplete(
-    migrateLegacyEngineImplementation(
-      deepMerge(base as Record<string, unknown>, partial) as DesktopSettings,
-      partial,
+    alignSemanticIndexEnabled(
+      migrateLegacyEngineImplementation(
+        deepMerge(base as Record<string, unknown>, partial) as DesktopSettings,
+        partial,
+      ),
     ),
   );
+}
+
+/**
+ * Keep `semanticIndex.enabled` aligned with `source`. The Index UI turns the
+ * feature off by setting source=`disabled`; older defaults left enabled=false
+ * with source=bundled, which skipped vectors.
+ */
+export function alignSemanticIndexEnabled(
+  settings: DesktopSettings,
+): DesktopSettings {
+  const source = settings.semanticIndex.source;
+  const shouldEnable = source !== 'disabled';
+  if (settings.semanticIndex.enabled === shouldEnable) return settings;
+  return {
+    ...settings,
+    semanticIndex: {
+      ...settings.semanticIndex,
+      enabled: shouldEnable,
+      ...(shouldEnable &&
+      (settings.semanticIndex.backend === 'disabled' ||
+        settings.semanticIndex.backend === 'auto')
+        ? {
+            backend:
+              source === 'bundled' ||
+              source === 'ollama' ||
+              source === 'openai-compatible'
+                ? source
+                : ('bundled' as const),
+          }
+        : {}),
+    },
+  };
 }
 
 /**
@@ -247,7 +285,10 @@ export function settingsToMitiiConfigFile(
   const payload: Record<string, unknown> = {
     provider: settings.provider.type,
     providerPreset: settings.provider.preset,
-    defaultMode: 'ask',
+    defaultMode:
+      settings.ui.defaultMode === 'plan' || settings.ui.defaultMode === 'agent'
+        ? settings.ui.defaultMode
+        : 'ask',
   };
   const model = normalizeDesktopProviderModel(
     settings.provider.model,
@@ -260,7 +301,11 @@ export function settingsToMitiiConfigFile(
   if (settings.search.searxngBaseUrl.trim()) {
     payload.searxngBaseUrl = settings.search.searxngBaseUrl.trim();
   }
-  payload.embeddingSource = settings.semanticIndex.source;
+  payload.embeddingSource = settings.semanticIndex.enabled
+    ? settings.semanticIndex.source === 'disabled'
+      ? 'bundled'
+      : settings.semanticIndex.source
+    : 'disabled';
   if (settings.semanticIndex.model.trim()) {
     payload.embeddingModel = settings.semanticIndex.model.trim();
   }
@@ -298,6 +343,15 @@ export function mitiiConfigFileToSettings(
     raw.embeddingSource === 'disabled'
   ) {
     next.semanticIndex.source = raw.embeddingSource;
+    next.semanticIndex.enabled = raw.embeddingSource !== 'disabled';
+    if (raw.embeddingSource === 'disabled') {
+      next.semanticIndex.backend = 'disabled';
+    } else if (
+      next.semanticIndex.backend === 'disabled' ||
+      next.semanticIndex.backend === 'auto'
+    ) {
+      next.semanticIndex.backend = raw.embeddingSource;
+    }
   }
   if (typeof raw.embeddingModel === 'string') {
     next.semanticIndex.model = raw.embeddingModel;
@@ -373,12 +427,11 @@ export function settingsToEngineEnv(
     env.MITII_APPLY_PATCH_FUZZY = '1';
   }
 
+  // Host process sandbox (seatbelt/bwrap/docker). Default ON when unset so
+  // selective node/pnpm verify runs fail-closed outside the workspace.
+  // Explicit `enabled: false` still disables.
   const sandboxExplicit = settings.safety.sandbox.enabled;
-  const sandboxOn =
-    sandboxExplicit === true ||
-    (sandboxExplicit === null &&
-      (settings.safety.approvalMode === 'safe' ||
-        settings.safety.approvalMode === 'guided'));
+  const sandboxOn = sandboxExplicit !== false;
   if (sandboxOn) {
     env.MITII_SANDBOX = '1';
     env.MITII_SANDBOX_NETWORK = String(
@@ -386,6 +439,10 @@ export function settingsToEngineEnv(
         (settings.safety.approvalMode === 'pilot' ? 'allow' : 'deny'),
     );
     env.MITII_SANDBOX_BACKEND = String(settings.safety.sandbox.backend);
+    const lifecycle = settings.safety.sandbox.lifecycle;
+    if (lifecycle === 'session' || lifecycle === 'ephemeral') {
+      env.MITII_SANDBOX_LIFECYCLE = lifecycle;
+    }
   } else {
     env.MITII_SANDBOX = '0';
   }

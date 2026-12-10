@@ -1,14 +1,18 @@
 /** Composer dock: plan banner, review strip, input and controls. */
 
 import {
+  AskPlanHintBanner,
   ComposerControls,
+  ConvergeReportBanner,
   ModelQuickSelect,
   PendingPlanBanner,
+  VerifyRepairOffer,
   TokenMeter,
 } from '@mitii/ui-react';
 import { DatabaseModeBanner, isDatabaseMcpServer } from './DatabaseModeBanner.js';
-import { PlanFollowStrip } from './PlanFollowStrip.js';
 import { ComposerReviewStrip } from './ComposerReviewStrip.js';
+import { ContinueSliceBar } from './ContinueSliceBar.js';
+import { PlanFollowStrip } from './PlanFollowStrip.js';
 import { fetchCheckpoints, restoreCheckpoint, shortPath } from '../api.js';
 import { type CSSProperties } from 'react';
 import type { AppModel } from '../app/useAppModel.js';
@@ -16,19 +20,21 @@ import { SuggestMenu } from './SuggestMenu.js';
 
 export function ChatComposer({ m }: { m: AppModel }) {
   const {
-    pendingPlan,
     mode,
     suspension,
     busy,
     executePendingPlan,
-    dismissPendingPlan,
+    continueNextSlice,
+    sendSelectedTodosToNewAgent,
+    planFollowView,
+    showPendingPlanBuild,
+    followNeedsContinue,
     mcpStatusReady,
     mcpMasterEnabled,
     mcpServers,
     dbAccess,
     setLayout,
     setWorkspaceSide,
-    planFollowView,
     setOpenPathRequest,
     showComposerReview,
     activeReviewFindings,
@@ -85,15 +91,33 @@ export function ChatComposer({ m }: { m: AppModel }) {
     <div className="composer-dock">
       <PendingPlanBanner
         visible={
-          Boolean(pendingPlan) &&
-          mode === 'plan' &&
-          suspension?.kind !== 'plan_approval_required'
+          showPendingPlanBuild &&
+          suspension?.kind !== 'plan_approval_required' &&
+          suspension?.kind !== 'clarification_required' &&
+          suspension?.kind !== 'continue_required'
         }
         busy={busy}
-        description="Execute in Agent to implement it."
+        description="Type changes in chat, or switch to Agent to build."
+        primaryLabel="Switch to Agent"
         onExecuteInAgent={executePendingPlan}
-        onDismiss={dismissPendingPlan}
       />
+      {planFollowView ? (
+        <PlanFollowStrip
+          plan={planFollowView}
+          running={busy}
+          onOpenPlanFile={(path) => {
+            setLayout('code');
+            setWorkspaceSide('explorer');
+            setOpenPathRequest({ path, view: 'file' });
+          }}
+          onContinueNext={
+            followNeedsContinue ? continueNextSlice : undefined
+          }
+          onSendSelectedToNewAgent={
+            busy ? undefined : sendSelectedTodosToNewAgent
+          }
+        />
+      ) : null}
       <DatabaseModeBanner
         visible={mode === 'database'}
         status={
@@ -116,23 +140,15 @@ export function ChatComposer({ m }: { m: AppModel }) {
           setWorkspaceSide('mcp');
         }}
       />
-      <PlanFollowStrip
-        plan={
-          pendingPlan && (mode === 'plan' || mode === 'agent')
-            ? planFollowView
-            : null
-        }
-        running={busy && (mode === 'plan' || mode === 'agent')}
-        onOpenPlanFile={(path) => {
-          setLayout('code');
-          setWorkspaceSide('explorer');
-          setOpenPathRequest({ path, view: 'file' });
-        }}
-      />
       {showComposerReview ? (
         <ComposerReviewStrip
           findings={activeReviewFindings}
-          fileChangeCount={latestFileChanges?.files.length ?? 0}
+          fileChangeCount={
+            m.latestFileChangeCount ??
+            latestFileChanges?.totalCount ??
+            latestFileChanges?.files.length ??
+            0
+          }
           files={latestFileChanges?.files ?? []}
           runId={latestReviewRunId}
           totalAdditions={latestFileChanges?.totalAdditions ?? 0}
@@ -222,13 +238,50 @@ export function ChatComposer({ m }: { m: AppModel }) {
             setReviewFindings([]);
             setReviewDismissed(true);
             setMessages((prev) =>
-              prev.map((m) =>
-                m.id === latestAssistantWithChanges?.id
-                  ? { ...m, fileChanges: undefined }
-                  : m,
+              prev.map((row) =>
+                row.id === latestAssistantWithChanges?.id
+                  ? { ...row, fileChanges: undefined }
+                  : row,
               ),
             );
           }}
+        />
+      ) : null}
+      {m.showVerifyRepairOffer ? (
+        <VerifyRepairOffer
+          title={m.runOffer?.label || 'Verification failed'}
+          detail={m.runOffer?.detail ?? m.pendingNextActionPrompt ?? undefined}
+          busy={busy}
+          onFix={m.continueVerifyRepair}
+          onDismiss={m.dismissVerifyRepair}
+        />
+      ) : null}
+      {m.showConvergeOffer ? (
+        <ConvergeReportBanner
+          offer={m.pendingConverge}
+          busy={busy}
+          onContinueFromGaps={
+            m.pendingConverge?.status === 'gaps'
+              ? m.continueFromConvergeGaps
+              : undefined
+          }
+          onAdversarialReview={m.adversarialReviewFromConverge}
+          onDismiss={m.dismissConverge}
+        />
+      ) : null}
+      {m.showAskPlanHint ? (
+        <AskPlanHintBanner
+          visible
+          busy={busy}
+          onSwitchToPlan={m.acceptAskPlanHint}
+          onDismiss={m.dismissAskPlanHint}
+        />
+      ) : null}
+      {m.showContinueSliceBar ? (
+        <ContinueSliceBar
+          title={m.runOffer?.label || m.pendingNextActionPrompt || undefined}
+          busy={busy}
+          onContinue={m.continueNextSlice}
         />
       ) : null}
       <form

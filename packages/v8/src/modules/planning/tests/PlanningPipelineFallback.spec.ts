@@ -159,6 +159,10 @@ describe("PlanningPipeline fallback and hollow drafts", () => {
     });
     const result = await llmPipeline.plan(
       baseInput({
+        // Agent-internal drafting still rejects truncated partials.
+        mode: "agent",
+        route: "execute",
+        planningDepth: "internal",
         evidence: {
           primaryIntent: "feature",
           secondaryIntents: [],

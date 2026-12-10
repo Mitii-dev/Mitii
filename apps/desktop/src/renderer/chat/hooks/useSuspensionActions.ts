@@ -1,13 +1,22 @@
 /** Approve, deny, clarify, continue and stop suspended runs. */
 
 import { useEffect } from 'react';
+import { buildChallengePlanPrompt } from '@mitii/ui-react';
 import type { useChatThreadState } from './useChatThreadState.js';
 import type { useRunResume } from './useRunResume.js';
 import type { useComposerState } from './useComposerState.js';
+import type { useRunSubmit } from './useRunSubmit.js';
+import { resolvePlanApprovalAction } from '../resolvePlanApprovalAction.js';
 
 export function useSuspensionActions(deps: Pick<
     ReturnType<typeof useChatThreadState>,
-    'suspension' | 'busy' | 'setSuspension'
+    | 'suspension'
+    | 'busy'
+    | 'setSuspension'
+    | 'setPendingPlan'
+    | 'setPendingPlanStrategy'
+    | 'setPendingTaskList'
+    | 'setCompletedPlanStepIds'
   > &
   Pick<
     ReturnType<typeof useRunResume>,
@@ -15,24 +24,56 @@ export function useSuspensionActions(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useComposerState>,
-    'approvalMode' | 'pendingAutoContinue' | 'setPendingAutoContinue'
+    | 'approvalMode'
+    | 'pendingAutoContinue'
+    | 'setPendingAutoContinue'
+    | 'mode'
+    | 'setMode'
+  > &
+  Pick<
+    ReturnType<typeof useRunSubmit>,
+    'onSubmit'
   >) {
   const {
     suspension,
     busy,
     setSuspension,
+    setPendingPlan,
+    setPendingPlanStrategy,
+    setPendingTaskList,
+    setCompletedPlanStepIds,
     runResume,
     approvalMode,
     pendingAutoContinue,
     setPendingAutoContinue,
+    mode,
+    setMode,
+    onSubmit,
   } = deps;
 
   const onApproveSuspension = () => {
     if (!suspension) return;
     if (suspension.kind === 'plan_approval_required') {
+      // Build → agent + approve. keep_plan_only is unused for the primary CTA;
+      // PendingPlanBanner still covers history-restored plans.
+      if (resolvePlanApprovalAction(mode) === 'keep_plan_only') {
+        setSuspension(null);
+        void runResume({
+          runId: suspension.runId,
+          planDecision: { decision: 'rejected' },
+        });
+        return;
+      }
+      setMode('agent');
       void runResume({
         runId: suspension.runId,
-        planDecision: { decision: 'approved' },
+        // D21 — Build from plan/`getPhase` only; dig chat stays out of execute.
+        // W9 — opt-in one bounded living revise if implement discovers new targets.
+        planDecision: {
+          decision: 'approved',
+          clearContextOnBuild: true,
+          livingPlanReviseEnabled: true,
+        },
       });
       return;
     }
@@ -57,6 +98,8 @@ export function useSuspensionActions(deps: Pick<
   const onDenySuspension = () => {
     if (!suspension) return;
     if (suspension.kind === 'plan_approval_required') {
+      // Keep the pending plan so the user can replan in chat or use Switch to Agent later.
+      setSuspension(null);
       void runResume({
         runId: suspension.runId,
         planDecision: { decision: 'rejected' },
@@ -138,9 +181,29 @@ export function useSuspensionActions(deps: Pick<
     });
   };
 
+  /** G3 / D23 — reject Build suspend, then run a plan-mode challenge turn. */
+  const onChallengeSuspension = () => {
+    if (!suspension || suspension.kind !== 'plan_approval_required' || busy) {
+      return;
+    }
+    const objective = suspension.plan?.objective;
+    const runId = suspension.runId;
+    setSuspension(null);
+    setMode('plan');
+    void runResume({
+      runId,
+      planDecision: { decision: 'rejected' },
+    });
+    void onSubmit({
+      prompt: buildChallengePlanPrompt(objective),
+      mode: 'plan',
+    });
+  };
+
   return {
     onApproveSuspension,
     onDenySuspension,
+    onChallengeSuspension,
     onClarifySuspension,
     onContinueSuspension,
     onStopSuspension,

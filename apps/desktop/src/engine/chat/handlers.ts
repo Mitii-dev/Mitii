@@ -53,6 +53,10 @@ export async function handlePrompt(
   // Log / NDJSON mode must match V8 start (Database+readwrite → agent), not
   // mapUiModeToAgentMode which always maps UI "database" → ask.
   const streamMode = startInput.mode ?? mapUiModeToAgentMode(parsed.mode ?? 'ask');
+  const existingPlanMarkdownPath =
+    typeof record.existingPlanMarkdownPath === 'string'
+      ? record.existingPlanMarkdownPath.trim()
+      : '';
   await streamRun(id, streamMode, () => client.start(startInput), res, {
     model: startInput.model,
     baseUrl: process.env.MITII_BASE_URL,
@@ -60,6 +64,9 @@ export async function handlePrompt(
     prompt: parsed.prompt,
     sessionId: parsed.sessionId ?? id,
     conversationCount: startInput.conversation?.length ?? 0,
+    ...(existingPlanMarkdownPath
+      ? { existingPlanMarkdownPath }
+      : {}),
   }, req);
 }
 
@@ -88,7 +95,17 @@ export async function handleResume(
   if (record.clarificationAnswer) {
     resume.clarificationAnswer = record.clarificationAnswer;
   }
-  if (record.planDecision) resume.planDecision = record.planDecision;
+  if (record.planDecision) {
+    resume.planDecision = {
+      decision: record.planDecision.decision,
+      ...(record.planDecision.clearContextOnBuild === true
+        ? { clearContextOnBuild: true }
+        : {}),
+      ...(record.planDecision.livingPlanReviseEnabled === true
+        ? { livingPlanReviseEnabled: true }
+        : {}),
+    };
+  }
   if (record.grantExpansion) resume.grantExpansion = record.grantExpansion;
   if (record.continueDecision) {
     resume.continueDecision = {

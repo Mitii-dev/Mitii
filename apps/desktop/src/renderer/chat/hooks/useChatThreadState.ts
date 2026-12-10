@@ -1,7 +1,11 @@
 /** Chat thread, run, token, plan and review state. */
 
 import { useState, useRef } from 'react';
-import { type TokenUsageState, emptyTokenUsage } from '@mitii/ui-react';
+import {
+  type TokenUsageState,
+  emptyTokenUsage,
+  type ConvergeOfferView,
+} from '@mitii/ui-react';
 import { type DesktopSuspension } from '../../../shared/suspension.js';
 import {
   type PlanArtifact,
@@ -35,6 +39,8 @@ export function useChatThreadState() {
 
   const [pendingPlan, setPendingPlan] = useState<PlanArtifact | null>(null);
 
+  const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
+
   const [pendingPlanStrategy, setPendingPlanStrategy] =
     useState<PlanStrategyDecision | null>(null);
 
@@ -43,6 +49,19 @@ export function useChatThreadState() {
   const [completedPlanStepIds, setCompletedPlanStepIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
+
+  const [pendingNextActionPrompt, setPendingNextActionPrompt] = useState<
+    string | null
+  >(null);
+
+  /** W10 host surface — last non-skipped converge offer (dismissable). */
+  const [pendingConverge, setPendingConverge] =
+    useState<ConvergeOfferView | null>(null);
+
+  /** Ask-mode planning hint — complex ask → Switch to Plan. */
+  const [pendingAskPlanHint, setPendingAskPlanHint] = useState<string | null>(
+    null,
+  );
 
   const [reviewFindings, setReviewFindings] = useState<ReviewFinding[]>([]);
 
@@ -75,9 +94,13 @@ export function useChatThreadState() {
     setThreadId,
     setMessages,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
+    setPendingNextActionPrompt,
+    setPendingConverge,
+    setPendingAskPlanHint,
     setTokenUsage,
     setSuspension,
     threadId,
@@ -91,9 +114,13 @@ export function useChatThreadState() {
     setReviewDismissed,
     editorContext,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
     completedPlanStepIds,
+    pendingNextActionPrompt,
+    pendingConverge,
+    pendingAskPlanHint,
     reviewDismissed,
     reviewFindings,
     feedRef,

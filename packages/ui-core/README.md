@@ -15,6 +15,7 @@ Own UI-facing logic that must behave identically in every shell:
 - **Mentions** — `detectMentionSuggest` / `stripTrailingMention` for composer `@` tokens.
 - **File links** — `looksLikeWorkspaceFileRef`, `parseFileRef`, `inlineCodeAsFileRef`.
 - **Excalidraw** — `parseExcalidrawDocument` and `elementsToSvg`.
+- **Converge offer** — `extractConvergeOffer` / `buildContinueFromConvergeGapsPrompt` for the W10 host banner.
 
 ## Input / output
 

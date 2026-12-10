@@ -96,6 +96,38 @@ describe("DiscoveryBrief contract", () => {
     expect(empty.openQuestions.length).toBeGreaterThan(0);
   });
 
+  it("keeps sampled records when file reads exceed the observation cap", () => {
+    const filesRead = [
+      ...Array.from({ length: 42 }, (_, index) => ({
+        path: `src/generated/file-${index + 1}.ts`,
+        reason: "discovery_tool_read",
+        excerpt: `export const value${index + 1} = ${index + 1};`,
+      })),
+      {
+        path: "cases/js/tasks/frontend/react/forms/todo-form/task.yaml",
+        reason: "discovery_sample_read",
+        excerpt: "id: frontend-todo-form-react\ntitle: Todo form with validation",
+      },
+    ];
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: "Canonicalize case layout",
+      filesRead,
+    });
+    expect(compiled.filesRead.length).toBeLessThanOrEqual(40);
+    expect(
+      compiled.filesRead.some((file) => file.path.endsWith("todo-form/task.yaml")),
+    ).toBe(true);
+  });
+
+  it("clamps oversized objectives instead of throwing too_big", () => {
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: `Plan a large change. ${"detail ".repeat(400)}`,
+    });
+    expect(compiled.objective.length).toBeLessThanOrEqual(1_000);
+  });
+
   it("does not treat config-only reads as high-confidence change surfaces", () => {
     const compiled = compileDiscoveryBrief({
       schemaVersion: 1,
@@ -130,6 +162,33 @@ describe("DiscoveryBrief contract", () => {
       "wdio.desktop.conf.ts",
     ]);
     expect(compiled.confidence).toBe("high");
+  });
+
+  it("does not promote discovery_root_peek files into change surfaces", () => {
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: "Notes UI in src/App.jsx with Vitest",
+      filesRead: [
+        { path: "src/App.jsx", reason: "discovery_tool_read" },
+        { path: "CONTRIBUTING.md", reason: "discovery_root_peek" },
+        { path: "README.md", reason: "discovery_root_peek" },
+        {
+          path: "scripts/data/react-core-cases.mjs",
+          reason: "discovery_root_glob",
+        },
+      ],
+      explicitTargets: [
+        {
+          kind: "file",
+          value: "src/App.jsx",
+          reason: "Named in ask",
+          explicit: true,
+        },
+      ],
+    });
+    expect(compiled.proposedChangeSurfaces.map((item) => item.path)).toEqual([
+      "src/App.jsx",
+    ]);
   });
 
   it("remaps scaffold template surfaces onto the target package", () => {

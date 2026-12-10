@@ -16,6 +16,8 @@ export interface PlanStep {
   expectedOutcome: string;
   verification?: string;
   riskLevel: string;
+  /** Safe to re-run without double-applying when true (D24). */
+  retrySafe?: boolean;
   mustRead?: string[];
   affected?: string[];
 }
@@ -26,12 +28,21 @@ export interface PlanPhase {
   purpose: string;
   dependencies: string[];
   successCriteria: string[];
+  /** Soft G10 marker — execute stays getPhase-serial by default. */
+  parallelizable?: boolean;
+  parallelGroup?: string;
   steps: PlanStep[];
 }
 
 export interface PlanArtifact {
   schemaVersion: typeof PLANNING_SCHEMA_VERSION;
   objective: string;
+  findings?: string[];
+  proposedStructure?: string;
+  rules?: string[];
+  outputShape?: string;
+  outOfScope?: string[];
+  flowMermaid?: string;
   assumptions: string[];
   openQuestions: string[];
   contextReviewed: unknown[];
@@ -58,6 +69,11 @@ export interface PlanArtifact {
   rollback?: string;
   approvalRequired: boolean;
   processHintsApplied: string[];
+  discoveryReadiness?: {
+    progressPct: number;
+    status: string;
+    gaps: string[];
+  };
 }
 
 export interface PlanStrategyDecision {
@@ -134,6 +150,9 @@ export function parsePlanArtifact(value: unknown): PlanArtifact | undefined {
           : {}),
         riskLevel:
           typeof stepRaw.riskLevel === 'string' ? stepRaw.riskLevel : 'low',
+        ...(typeof stepRaw.retrySafe === 'boolean'
+          ? { retrySafe: stepRaw.retrySafe }
+          : {}),
         ...(Array.isArray(stepRaw.mustRead)
           ? { mustRead: asStringArray(stepRaw.mustRead) }
           : {}),
@@ -148,14 +167,37 @@ export function parsePlanArtifact(value: unknown): PlanArtifact | undefined {
       purpose: phaseRaw.purpose,
       dependencies: asStringArray(phaseRaw.dependencies),
       successCriteria: asStringArray(phaseRaw.successCriteria),
+      ...(phaseRaw.parallelizable === true ? { parallelizable: true } : {}),
+      ...(typeof phaseRaw.parallelGroup === 'string' &&
+      phaseRaw.parallelGroup.trim()
+        ? { parallelGroup: phaseRaw.parallelGroup.trim() }
+        : {}),
       steps,
     });
   }
   if (phases.length === 0) return undefined;
 
+  const findings = asStringArray(value.findings);
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
     objective: value.objective,
+    ...(findings.length > 0 ? { findings } : {}),
+    ...(typeof value.proposedStructure === 'string' &&
+    value.proposedStructure.trim()
+      ? { proposedStructure: value.proposedStructure.trim() }
+      : {}),
+    ...(Array.isArray(value.rules)
+      ? { rules: asStringArray(value.rules) }
+      : {}),
+    ...(typeof value.outputShape === 'string' && value.outputShape.trim()
+      ? { outputShape: value.outputShape.trim() }
+      : {}),
+    ...(Array.isArray(value.outOfScope)
+      ? { outOfScope: asStringArray(value.outOfScope) }
+      : {}),
+    ...(typeof value.flowMermaid === 'string' && value.flowMermaid.trim()
+      ? { flowMermaid: value.flowMermaid.trim() }
+      : {}),
     assumptions: asStringArray(value.assumptions),
     openQuestions: asStringArray(value.openQuestions),
     contextReviewed: Array.isArray(value.contextReviewed)
@@ -210,6 +252,24 @@ export function parsePlanArtifact(value: unknown): PlanArtifact | undefined {
     ...(typeof value.rollback === 'string' ? { rollback: value.rollback } : {}),
     approvalRequired: value.approvalRequired === true,
     processHintsApplied: asStringArray(value.processHintsApplied),
+    ...(() => {
+      const readiness = parseDiscoveryReadiness(value.discoveryReadiness);
+      return readiness ? { discoveryReadiness: readiness } : {};
+    })(),
+  };
+}
+
+function parseDiscoveryReadiness(
+  value: unknown,
+): PlanArtifact['discoveryReadiness'] | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.progressPct !== 'number' || typeof value.status !== 'string') {
+    return undefined;
+  }
+  return {
+    progressPct: Math.max(0, Math.min(100, Math.round(value.progressPct))),
+    status: value.status,
+    gaps: asStringArray(value.gaps).slice(0, 8),
   };
 }
 
@@ -265,11 +325,29 @@ export function parseTaskList(value: unknown): TaskList | undefined {
   };
 }
 
+export interface RunNextAction {
+  kind: 'continue_checklist' | 'next_campaign_scope' | string;
+  prompt: string;
+}
+
+export interface RunProgressSketch {
+  planCompletedCount: number;
+  planTotalCount: number;
+  doneCount: number;
+  pendingCount: number;
+  nextTitle?: string;
+  nextDetail?: string;
+  openTitles?: string[];
+}
+
 /** Pull plan fields from an AgentRunResult-shaped object. */
 export function extractPlanFromRunResult(result: unknown): {
   plan?: PlanArtifact;
   planStrategy?: PlanStrategyDecision;
   taskList?: TaskList;
+  completedPlanStepIds?: string[];
+  nextAction?: RunNextAction;
+  progress?: RunProgressSketch;
 } {
   if (!isRecord(result)) return {};
   const fromTop = parsePlanArtifact(result.plan);
@@ -280,17 +358,63 @@ export function extractPlanFromRunResult(result: unknown): {
   const plan = fromTop ?? fromSuspension;
   const planStrategy = parsePlanStrategy(result.planStrategy);
   const taskList = parseTaskList(result.taskList);
+  const completedPlanStepIds = Array.isArray(result.completedPlanStepIds)
+    ? result.completedPlanStepIds.filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0,
+      )
+    : undefined;
+  const nextActionRaw = isRecord(result.nextAction) ? result.nextAction : null;
+  const nextAction =
+    nextActionRaw &&
+    typeof nextActionRaw.kind === 'string' &&
+    typeof nextActionRaw.prompt === 'string' &&
+    nextActionRaw.prompt.trim()
+      ? {
+          kind: nextActionRaw.kind,
+          prompt: nextActionRaw.prompt.trim(),
+        }
+      : undefined;
+  const progressRaw = isRecord(result.progress) ? result.progress : null;
+  const progress =
+    progressRaw &&
+    typeof progressRaw.planCompletedCount === 'number' &&
+    typeof progressRaw.planTotalCount === 'number' &&
+    typeof progressRaw.doneCount === 'number' &&
+    typeof progressRaw.pendingCount === 'number'
+      ? {
+          planCompletedCount: progressRaw.planCompletedCount,
+          planTotalCount: progressRaw.planTotalCount,
+          doneCount: progressRaw.doneCount,
+          pendingCount: progressRaw.pendingCount,
+          ...(typeof progressRaw.nextTitle === 'string'
+            ? { nextTitle: progressRaw.nextTitle }
+            : {}),
+          ...(typeof progressRaw.nextDetail === 'string'
+            ? { nextDetail: progressRaw.nextDetail }
+            : {}),
+          ...(Array.isArray(progressRaw.openTitles)
+            ? {
+                openTitles: progressRaw.openTitles.filter(
+                  (t): t is string => typeof t === 'string',
+                ),
+              }
+            : {}),
+        }
+      : undefined;
   return {
     ...(plan ? { plan } : {}),
     ...(planStrategy ? { planStrategy } : {}),
     ...(taskList ? { taskList } : {}),
+    ...(completedPlanStepIds?.length ? { completedPlanStepIds } : {}),
+    ...(nextAction ? { nextAction } : {}),
+    ...(progress ? { progress } : {}),
   };
 }
 
 /**
  * When the model returns plan markdown but no structured PlanArtifact,
  * build a minimal artifact so the desktop can show the follow strip and
- * offer “Execute in Agent” (VS Code planFromAnswer parity).
+ * offer Build (VS Code planFromAnswer parity).
  */
 export function synthesizePlanArtifactFromAnswer(
   answer: string,
@@ -378,212 +502,19 @@ export function synthesizePlanArtifactFromAnswer(
   };
 }
 
-/**
- * Render a PlanArtifact as markdown suitable for MarkdownBody.
- */
-export function formatPlanAsMarkdown(plan: PlanArtifact): string {
-  const lines: string[] = [`# ${plan.objective}`, ''];
-
-  lines.push(
-    `**Scope:** ${plan.dimensions.scope} · **Risk:** ${plan.dimensions.risk} · **Clarity:** ${plan.dimensions.clarity} · **Complexity:** ${plan.dimensions.complexity}`,
-  );
-  if (plan.dimensions.changeImpact.length > 0) {
-    lines.push(
-      `**Change impact:** ${plan.dimensions.changeImpact.join(', ')}`,
-    );
-  }
-  lines.push('');
-
-  if (plan.assumptions.length > 0) {
-    lines.push('## Assumptions', '');
-    for (const item of plan.assumptions) lines.push(`- ${item}`);
-    lines.push('');
-  }
-  if (plan.openQuestions.length > 0) {
-    lines.push('## Open questions', '');
-    for (const item of plan.openQuestions) lines.push(`- ${item}`);
-    lines.push('');
-  }
-  if (plan.constraints.length > 0) {
-    lines.push('## Constraints', '');
-    for (const item of plan.constraints) lines.push(`- ${item}`);
-    lines.push('');
-  }
-
-  lines.push('## Plan', '');
-  for (const [phaseIndex, phase] of plan.phases.entries()) {
-    lines.push(`### ${phaseIndex + 1}. ${phase.name}`, '');
-    lines.push(phase.purpose, '');
-    if (phase.successCriteria.length > 0) {
-      lines.push('**Acceptance**', '');
-      for (const criterion of phase.successCriteria.slice(0, 4)) {
-        lines.push(`- ${criterion}`);
-      }
-      lines.push('');
-    }
-    for (const [stepIndex, step] of phase.steps.entries()) {
-      lines.push(
-        `#### ${phaseIndex + 1}.${stepIndex + 1}. ${step.intent}`,
-        '',
-      );
-      lines.push(step.actionSummary, '');
-      if (step.targetRefs.length > 0) {
-        lines.push(
-          `- **Write:** ${step.targetRefs
-            .slice(0, 8)
-            .map((ref: string) => `\`${ref}\``)
-            .join(', ')}`,
-        );
-      }
-      if (step.mustRead && step.mustRead.length > 0) {
-        lines.push(
-          `- **Need:** ${step.mustRead
-            .map((ref: string) => `\`${ref}\``)
-            .join(', ')}`,
-        );
-      }
-      if (step.affected && step.affected.length > 0) {
-        lines.push(
-          `- **Affected:** ${step.affected
-            .map((ref: string) => `\`${ref}\``)
-            .join(', ')}`,
-        );
-      }
-      if (step.expectedOutcome) {
-        lines.push(`- **Done when:** ${step.expectedOutcome}`);
-      }
-      lines.push('');
-    }
-  }
-
-  if (plan.alternatives.length > 0) {
-    lines.push('## Alternatives / tradeoffs', '');
-    for (const alternative of plan.alternatives) {
-      lines.push(`- ${alternative.summary}`);
-      if (alternative.tradeoff) {
-        lines.push(`  - *But:* ${alternative.tradeoff}`);
-      }
-    }
-    lines.push('');
-  }
-
-  if (plan.risks.length > 0) {
-    lines.push('## Risks', '');
-    for (const risk of plan.risks) {
-      const mitigation = risk.mitigation ? ` — *If so:* ${risk.mitigation}` : '';
-      lines.push(`- **[${risk.severity}]** ${risk.summary}${mitigation}`);
-    }
-    lines.push('');
-  }
-
-  const verification = [
-    ...plan.verification.checks,
-    ...plan.verification.commands,
-    ...plan.verification.manualQa,
-  ].filter((part) => part.trim().length > 0);
-  if (verification.length > 0) {
-    lines.push('## Verification', '');
-    for (const item of verification) lines.push(`- ${item}`);
-    lines.push('');
-  }
-
-  if (plan.rollback) {
-    lines.push('## Rollback', '', plan.rollback, '');
-  }
-  if (plan.approvalRequired) {
-    lines.push('> Approval required before mutation.', '');
-  }
-
-  return lines.join('\n').trimEnd() + '\n';
-}
-
-/**
- * Prefer structured plan markdown; otherwise lightly promote plain plan text
- * (Objective:/Plan: labels) so MarkdownBody renders headings.
- */
-export function resolvePlanDisplayText(options: {
-  answer: string;
-  plan?: PlanArtifact;
-}): string {
-  if (options.plan) return formatPlanAsMarkdown(options.plan);
-  return promotePlainPlanText(options.answer);
-}
-
-/** Heuristic: turn serializePlanText labels into markdown headings. */
-export function promotePlainPlanText(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return text;
-  if (/^#\s/m.test(trimmed)) return text;
-
-  const lines = trimmed.split('\n');
-  const out: string[] = [];
-  let sawPlan = false;
-
-  for (const line of lines) {
-    if (/^Objective:\s*/i.test(line)) {
-      out.push(`# ${line.replace(/^Objective:\s*/i, '').trim()}`, '');
-      continue;
-    }
-    if (/^Scope:\s*/i.test(line)) {
-      out.push(`**${line.trim()}**`, '');
-      continue;
-    }
-    if (/^Change impact:\s*/i.test(line)) {
-      out.push(`**${line.trim()}**`, '');
-      continue;
-    }
-    if (/^Assumptions:\s*$/i.test(line)) {
-      out.push('## Assumptions', '');
-      continue;
-    }
-    if (/^Open questions:\s*$/i.test(line)) {
-      out.push('## Open questions', '');
-      continue;
-    }
-    if (/^Constraints:\s*$/i.test(line)) {
-      out.push('## Constraints', '');
-      continue;
-    }
-    if (/^Plan:\s*$/i.test(line)) {
-      out.push('## Plan', '');
-      sawPlan = true;
-      continue;
-    }
-    if (/^Alternatives \/ tradeoffs:\s*$/i.test(line)) {
-      out.push('## Alternatives / tradeoffs', '');
-      continue;
-    }
-    if (/^Risks \/ ifs:\s*$/i.test(line)) {
-      out.push('## Risks', '');
-      continue;
-    }
-    if (/^Verification:\s*/i.test(line)) {
-      out.push('## Verification', '', line.replace(/^Verification:\s*/i, ''));
-      continue;
-    }
-    if (/^Rollback:\s*/i.test(line)) {
-      out.push('## Rollback', '', line.replace(/^Rollback:\s*/i, ''));
-      continue;
-    }
-    if (sawPlan && /^\d+\.\s+\S/.test(line)) {
-      out.push(`### ${line.trim()}`, '');
-      continue;
-    }
-    if (sawPlan && /^\s+\d+\.\d+\.\s+/.test(line)) {
-      out.push(`#### ${line.trim()}`, '');
-      continue;
-    }
-    out.push(line);
-  }
-
-  return out.join('\n').trimEnd() + '\n';
-}
+export {
+  formatPlanAsMarkdown,
+  promotePlainPlanText,
+  resolvePlanDisplayText,
+} from './formatPlanMarkdown.js';
 
 export function resolvePlanHandoff(options: {
   mode: 'ask' | 'plan' | 'agent';
   pendingPlan: unknown;
 }): PlanArtifact | undefined {
-  if (options.mode !== 'agent') return undefined;
+  // Agent Build: carry as approved execute plan.
+  // Plan mode: carry as priorPlan so refine merges instead of replacing.
+  if (options.mode !== 'agent' && options.mode !== 'plan') return undefined;
   return parsePlanArtifact(options.pendingPlan);
 }
 
@@ -591,6 +522,6 @@ export function resolvePlanStrategyHandoff(options: {
   mode: 'ask' | 'plan' | 'agent';
   pendingPlanStrategy: unknown;
 }): PlanStrategyDecision | undefined {
-  if (options.mode !== 'agent') return undefined;
+  if (options.mode !== 'agent' && options.mode !== 'plan') return undefined;
   return parsePlanStrategy(options.pendingPlanStrategy);
 }

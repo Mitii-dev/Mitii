@@ -5,11 +5,14 @@ import type { useShellUiState } from '../shell/hooks/useShellUiState.js';
 import type { useComposerState } from '../chat/hooks/useComposerState.js';
 import type { useEngineSnapshot } from '../shell/hooks/useEngineSnapshot.js';
 import { planArtifactToFollowView } from '../chat/planFollowView.js';
+import { planFollowNeedsContinue } from '../chat/PlanFollowStrip.js';
+import { resolveCampaignSurface } from '../../shared/hostOffer.js';
 
 export function deriveViewState(deps: Pick<
     ReturnType<typeof useChatThreadState>,
-    'history' | 'pendingPlan' | 'busy' | 'pendingTaskList' | 'completedPlanStepIds'
-    | 'messages' | 'reviewDismissed' | 'reviewFindings'
+    'history' | 'pendingPlan' | 'pendingPlanPath' | 'busy' | 'pendingTaskList' | 'completedPlanStepIds'
+    | 'messages' | 'reviewDismissed' | 'reviewFindings' | 'pendingNextActionPrompt'
+    | 'pendingConverge' | 'pendingAskPlanHint' | 'suspension'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -17,7 +20,7 @@ export function deriveViewState(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useComposerState>,
-    'mode'
+    'mode' | 'dbAccess'
   > &
   Pick<
     ReturnType<typeof useEngineSnapshot>,
@@ -26,16 +29,22 @@ export function deriveViewState(deps: Pick<
   const {
     history,
     pendingPlan,
+    pendingPlanPath,
     busy,
     pendingTaskList,
     completedPlanStepIds,
     messages,
     reviewDismissed,
     reviewFindings,
+    pendingNextActionPrompt,
+    pendingConverge,
+    pendingAskPlanHint,
+    suspension,
     view,
     chatLayout,
     workspaceSide,
     mode,
+    dbAccess,
     settings,
   } = deps;
 
@@ -60,28 +69,110 @@ export function deriveViewState(deps: Pick<
 
   const settingsOpen = view === 'settings';
 
-  const planFollowView = planArtifactToFollowView(
-    pendingPlan,
-    busy && (mode === 'plan' || mode === 'agent'),
-    pendingTaskList,
-    completedPlanStepIds,
+  const engineMode =
+    mode === 'plan' || mode === 'agent' ? mode : 'ask';
+  const uiMode =
+    mode === 'database' ? ('database' as const) : undefined;
+
+  // Rough executionStarted before surface (surface uses it for Build).
+  const roughExecutionStarted = Boolean(
+    pendingTaskList?.items.some(
+      (item) => item.status === 'active' || item.status === 'done',
+    ) ||
+      (completedPlanStepIds && completedPlanStepIds.size > 0),
   );
 
-  const latestAssistantWithChanges = [...messages]
-    .reverse()
-    .find(
-      (m) =>
-        m.role === 'assistant' &&
-        m.fileChanges &&
-        m.fileChanges.files.length > 0,
-    );
+  const surface = resolveCampaignSurface({
+    mode: engineMode,
+    ...(uiMode ? { uiMode } : {}),
+    databaseReadwrite: dbAccess === 'readwrite',
+    taskList: pendingTaskList,
+    ...(pendingNextActionPrompt
+      ? {
+          nextAction: {
+            kind: pendingNextActionPrompt.startsWith('Fix verification')
+              ? 'verify_repair'
+              : 'continue_checklist',
+            prompt: pendingNextActionPrompt,
+          },
+        }
+      : {}),
+    hasPendingPlan: Boolean(pendingPlan),
+    executionStarted: roughExecutionStarted,
+    busy,
+    suspensionKind: suspension?.kind ?? null,
+  });
 
-  const latestFileChanges = reviewDismissed
-    ? undefined
-    : latestAssistantWithChanges?.fileChanges;
+  const runOffer = surface.offer;
+  const verifyRepairDesk = surface.showVerifyRepair;
+
+  const rawPlanFollowView = planArtifactToFollowView(
+    pendingPlan,
+    busy && (surface.effectiveMode === 'plan' || surface.effectiveMode === 'agent'),
+    // Ask / plan execution Continue must not paint sticky desks.
+    surface.effectiveMode === 'agent' || surface.showPlanFollowReadonly
+      ? pendingTaskList
+      : null,
+    completedPlanStepIds,
+    pendingPlanPath,
+  );
+
+  // Plan mode: readonly follow only while executing. Agent: strip when busy /
+  // Continue needed. Repair owns Fix — hide strip that would disagree.
+  let planFollowView =
+    verifyRepairDesk || !rawPlanFollowView
+      ? null
+      : surface.showPlanFollowReadonly
+        ? rawPlanFollowView
+        : busy || planFollowNeedsContinue(rawPlanFollowView, false)
+          ? rawPlanFollowView
+          : null;
+
+  // Ask never shows campaign strip even if a dormant desk remains in state.
+  if (surface.effectiveMode === 'ask') {
+    planFollowView = null;
+  }
+
+  // Cursor-like single panel: ApprovalCard owns plan-ready / clarify / continue.
+  // Never stack a second "Plan ready" follow strip underneath it.
+  if (
+    suspension?.kind === 'plan_approval_required' ||
+    suspension?.kind === 'clarification_required' ||
+    suspension?.kind === 'continue_required'
+  ) {
+    planFollowView = null;
+  }
+
+  // Idle Build bar also owns the pending-plan CTA — hide the follow strip so
+  // Plan-ready + Build don't paint as two stacked cards.
+  if (surface.showBuild && !busy) {
+    planFollowView = null;
+  }
+
+  // Cursor-like: file changes track the latest assistant turn only.
+  const latestAssistant = [...messages]
+    .reverse()
+    .find((m) => m.role === 'assistant');
+
+  const latestFileChanges =
+    !latestAssistant ||
+    reviewDismissed ||
+    !(
+      (latestAssistant.fileChanges?.totalCount ??
+        latestAssistant.fileChanges?.files?.length ??
+        0) > 0
+    )
+      ? undefined
+      : latestAssistant.fileChanges;
 
   const latestReviewRunId =
-    latestFileChanges?.runId ?? latestAssistantWithChanges?.id;
+    latestFileChanges?.runId ?? latestAssistant?.id;
+
+  const latestAssistantWithChanges =
+    latestFileChanges && latestAssistant ? latestAssistant : undefined;
+
+  const latestFileChangeCount =
+    latestFileChanges?.totalCount ?? latestFileChanges?.files.length ?? 0;
 
   const codeReviewEnabled = Boolean(
     settings.ui?.features?.codeReviewButton,
@@ -90,21 +181,55 @@ export function deriveViewState(deps: Pick<
   const activeReviewFindings =
     codeReviewEnabled && !reviewDismissed ? reviewFindings : [];
 
-  // Chat layout: files live on the message card. Code layout: files live on
-  // the composer strip. Never both.
   const showComposerReview =
-    (chatLayout === 'code' && (latestFileChanges?.files.length ?? 0) > 0) ||
-    activeReviewFindings.length > 0;
+    latestFileChangeCount > 0 || activeReviewFindings.length > 0;
 
   const showOnboarding = settings.onboarding?.completed === false;
 
+  const followNeedsContinue =
+    surface.showPlanStripContinue &&
+    planFollowNeedsContinue(planFollowView, busy);
+
+  const showPendingPlanBuild = surface.showBuild;
+  const showVerifyRepairOffer = surface.showVerifyRepair;
+  // W10 — show after finish when desk/campaign closed (engine already skipped mid-run).
+  const showConvergeOffer =
+    Boolean(pendingConverge) &&
+    !busy &&
+    !showPendingPlanBuild &&
+    suspension?.kind !== 'plan_approval_required' &&
+    suspension?.kind !== 'continue_required';
+  const showAskPlanHint =
+    mode === 'ask' &&
+    Boolean(pendingAskPlanHint) &&
+    !busy &&
+    !showPendingPlanBuild &&
+    !showConvergeOffer &&
+    !suspension;
+  // Mutual exclusion: strip Continue owns mid-campaign; bar is fallback only.
+  const showContinueSliceBar =
+    surface.showContinueBar &&
+    !followNeedsContinue &&
+    !showVerifyRepairOffer &&
+    !showConvergeOffer &&
+    !showAskPlanHint;
+
   return {
     planFollowView,
+    showPendingPlanBuild,
+    followNeedsContinue,
     showComposerReview,
     activeReviewFindings,
     latestFileChanges,
+    latestFileChangeCount,
     latestReviewRunId,
     latestAssistantWithChanges,
+    showContinueSliceBar,
+    showVerifyRepairOffer,
+    showConvergeOffer,
+    showAskPlanHint,
+    runOffer,
+    campaignSurface: surface,
     inCodeMode,
     recentHistory,
     hasMoreHistory,

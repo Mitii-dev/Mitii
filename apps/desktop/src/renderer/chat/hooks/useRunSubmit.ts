@@ -11,7 +11,7 @@ import {
   synthesizePlanArtifactFromAnswer,
 } from '../../../shared/planFormat.js';
 import { postHistory, streamPrompt } from '../../api.js';
-import { deriveLiveTokenBudgetPreview } from '@mitii/ui-core';
+import { deriveLiveTokenBudgetPreview, shouldOfferAskPlanHint } from '@mitii/ui-core';
 import { resolveEffectiveContextWindow } from '../../../shared/contextWindow.js';
 import {
   buildConversationCarry,
@@ -28,6 +28,10 @@ import type { useFeedScroll } from './useFeedScroll.js';
 import type { useEngineLifecycle } from '../../shell/hooks/useEngineLifecycle.js';
 import type { useRunStream } from './useRunStream.js';
 import type { useChatPersistence } from './useChatPersistence.js';
+import {
+  extractContinueOffer,
+  stripContinueCtaFromAnswer,
+} from '../../../shared/fileChanges.js';
 import { type ChatMessage, type HistoryThread } from '../chatTypes.js';
 
 export function useRunSubmit(deps: Pick<
@@ -44,9 +48,10 @@ export function useRunSubmit(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'busy' | 'setBusy' | 'runActiveRef' | 'setSuspension' | 'setReviewDismissed'
     | 'editorContext' | 'messages' | 'setMessages' | 'threadId' | 'setThreadId'
-    | 'setHistory' | 'pendingPlan' | 'pendingPlanStrategy' | 'pendingTaskList'
-    | 'setPendingPlan' | 'setPendingPlanStrategy' | 'setPendingTaskList'
-    | 'setCompletedPlanStepIds' | 'setTokenUsage'
+    | 'setHistory' | 'pendingPlan' | 'pendingPlanPath' | 'pendingPlanStrategy' | 'pendingTaskList'
+    | 'setPendingPlan' | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingTaskList'
+    | 'completedPlanStepIds' | 'setCompletedPlanStepIds'
+    | 'setPendingNextActionPrompt' | 'setPendingAskPlanHint' | 'setTokenUsage'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -66,7 +71,7 @@ export function useRunSubmit(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useRunStream>,
-    'consumeStream' | 'resolveFileChanges'
+    'consumeStream' | 'resolveFileChanges' | 'snapshotDirtyPaths'
   > &
   Pick<
     ReturnType<typeof useChatPersistence>,
@@ -101,12 +106,17 @@ export function useRunSubmit(deps: Pick<
     setThreadId,
     setHistory,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
+    completedPlanStepIds,
     setCompletedPlanStepIds,
+    setPendingNextActionPrompt,
+    setPendingAskPlanHint,
     setTokenUsage,
     setView,
     workspaceInvalidateSeq,
@@ -120,6 +130,7 @@ export function useRunSubmit(deps: Pick<
     ensureDatabaseAccessReady,
     consumeStream,
     resolveFileChanges,
+    snapshotDirtyPaths,
     persistMessages,
   } = deps;
 
@@ -148,6 +159,8 @@ export function useRunSubmit(deps: Pick<
     pilotAutoContinueStreakRef.current = 0;
     setReviewDismissed(false);
     if (!override?.prompt) setInput('');
+    const runStartedAtMs = Date.now();
+    const beforeDirtyPaths = await snapshotDirtyPaths();
 
     const autoPins: string[] = [];
     const toggles = settings.ui.contextToggles;
@@ -293,10 +306,19 @@ export function useRunSubmit(deps: Pick<
               ? { approvedPlanStrategy }
               : {}),
             ...(taskList ? { taskList } : {}),
+            ...(completedPlanStepIds.size > 0
+              ? { completedPlanStepIds: [...completedPlanStepIds] }
+              : {}),
+            ...(runMode === 'plan' && pendingPlanPath
+              ? { existingPlanMarkdownPath: pendingPlanPath }
+              : {}),
             ...(snap.authToken ? { token: snap.authToken } : {}),
           }),
           assistantId,
-          { formatPlanAnswer: runMode === 'plan' },
+          {
+            formatPlanAnswer: runMode === 'plan',
+            persistDesk: carryMode === 'agent',
+          },
         );
 
       let streamResult: Awaited<ReturnType<typeof runPromptStream>>;
@@ -319,22 +341,67 @@ export function useRunSubmit(deps: Pick<
         activity,
         suspension: nextSuspension,
         mutatedPaths,
+        processMutation,
         tokenUsage: nextUsage,
         plan: resultPlan,
         planStrategy: resultPlanStrategy,
         taskList: resultTaskList,
+        completedPlanStepIds: resultCompletedIds,
+        nextActionPrompt: resultNextActionPrompt,
+        pendingCount: resultPendingCount,
       } = streamResult;
 
-      const fileChanges = await resolveFileChanges(mutatedPaths);
-      if (mutatedPaths.length > 0) {
+      const resolvedChanges = await resolveFileChanges(mutatedPaths, {
+        beforePaths: beforeDirtyPaths,
+        sinceMs: runStartedAtMs,
+        includeDirtyDelta:
+          processMutation ||
+          mutatedPaths.length > 0 ||
+          beforeDirtyPaths.length > 0,
+      });
+      const fileChanges = resolvedChanges
+        ? { ...resolvedChanges, runId: assistantId }
+        : mutatedPaths.length > 0
+          ? {
+              runId: assistantId,
+              files: mutatedPaths.map((path) => ({
+                path,
+                status: 'M' as const,
+                additions: 0,
+                deletions: 0,
+              })),
+              totalCount: mutatedPaths.length,
+              totalAdditions: 0,
+              totalDeletions: 0,
+            }
+          : undefined;
+      if (
+        mutatedPaths.length > 0 ||
+        (fileChanges?.totalCount ?? fileChanges?.files.length ?? 0) > 0
+      ) {
         workspaceInvalidateSeq.current += 1;
         setWorkspaceInvalidate({
           seq: workspaceInvalidateSeq.current,
-          paths: mutatedPaths,
+          paths:
+            mutatedPaths.length > 0
+              ? mutatedPaths
+              : (fileChanges?.files.map((file) => file.path) ?? []),
         });
       }
 
-      let finalAssistant = assistant;
+      const offerNextActionPrompt =
+        resultNextActionPrompt ?? extractContinueOffer(assistant);
+      const hasOpenSliceWorkPreview =
+        Boolean(offerNextActionPrompt) ||
+        (typeof resultPendingCount === 'number' && resultPendingCount > 0) ||
+        Boolean(
+          resultTaskList?.items.some(
+            (item) => item.status === 'pending' || item.status === 'active',
+          ),
+        );
+      let finalAssistant = hasOpenSliceWorkPreview
+        ? stripContinueCtaFromAnswer(assistant)
+        : assistant;
       if (!finalAssistant.trim() && !nextSuspension) {
         finalAssistant =
           'No reply from the model. Check Settings → Provider.';
@@ -355,22 +422,46 @@ export function useRunSubmit(deps: Pick<
       );
 
       const usedPlanHandoff = Boolean(approvedPlan) && runMode === 'agent';
+      const hasOpenSliceWork =
+        Boolean(offerNextActionPrompt) ||
+        (typeof resultPendingCount === 'number' && resultPendingCount > 0) ||
+        Boolean(
+          resultTaskList?.items.some(
+            (item) => item.status === 'pending' || item.status === 'active',
+          ),
+        );
       let planPersist:
         | {
             pendingPlan?: PlanArtifact | null;
             pendingPlanStrategy?: PlanStrategyDecision | null;
             pendingTaskList?: TaskList | null;
+            completedPlanStepIds?: string[] | null;
+            pendingNextActionPrompt?: string | null;
             clearPendingPlan?: boolean;
           }
         | undefined;
 
       // Visible plan UI (PlanFollowStrip / PendingPlanBanner) needs pendingPlan
       // for both Plan and Agent — Agent used to drop the artifact entirely.
-      const pendingFromRun =
-        resultPlan ??
-        (runMode === 'plan'
-          ? synthesizePlanArtifactFromAnswer(finalAssistant)
-          : undefined);
+      // Never promote a clarify/continue suspension into a Build-ready plan.
+      const clarifyOrContinue =
+        nextSuspension?.kind === 'clarification_required' ||
+        nextSuspension?.kind === 'continue_required';
+      const pendingFromRun = clarifyOrContinue
+        ? undefined
+        : resultPlan ??
+          (runMode === 'plan'
+            ? synthesizePlanArtifactFromAnswer(finalAssistant)
+            : undefined);
+
+      if (resultCompletedIds?.length) {
+        setCompletedPlanStepIds(new Set(resultCompletedIds));
+      }
+      if (offerNextActionPrompt) {
+        setPendingNextActionPrompt(offerNextActionPrompt);
+      } else if (!hasOpenSliceWork) {
+        setPendingNextActionPrompt(null);
+      }
 
       if (pendingFromRun) {
         setPendingPlan(pendingFromRun);
@@ -380,16 +471,65 @@ export function useRunSubmit(deps: Pick<
           pendingPlan: pendingFromRun,
           pendingPlanStrategy: resultPlanStrategy ?? null,
           pendingTaskList: resultTaskList ?? null,
+          ...(resultCompletedIds?.length
+            ? { completedPlanStepIds: resultCompletedIds }
+            : {}),
+          ...(offerNextActionPrompt
+            ? { pendingNextActionPrompt: offerNextActionPrompt }
+            : hasOpenSliceWork
+              ? {}
+              : { pendingNextActionPrompt: null }),
+        };
+      } else if (hasOpenSliceWork) {
+        // Partial slice — keep the checklist / next CTA; do not clear on Build handoff.
+        if (resultTaskList) setPendingTaskList(resultTaskList);
+        planPersist = {
+          ...(resultTaskList ? { pendingTaskList: resultTaskList } : {}),
+          ...(resultCompletedIds?.length
+            ? { completedPlanStepIds: resultCompletedIds }
+            : {}),
+          ...(offerNextActionPrompt
+            ? { pendingNextActionPrompt: offerNextActionPrompt }
+            : {}),
         };
       } else if (usedPlanHandoff || override?.clearPendingPlanAfter) {
         setPendingPlan(null);
+        setPendingPlanPath(null);
         setPendingPlanStrategy(null);
         setPendingTaskList(null);
         setCompletedPlanStepIds(new Set());
+        setPendingNextActionPrompt(null);
         planPersist = { clearPendingPlan: true };
-      } else if (resultTaskList) {
-        setPendingTaskList(resultTaskList);
-        planPersist = { pendingTaskList: resultTaskList };
+      } else if (resultTaskList || offerNextActionPrompt) {
+        const deskFinished =
+          typeof resultPendingCount === 'number' &&
+          resultPendingCount === 0 &&
+          Boolean(resultTaskList?.items.length);
+        if (deskFinished) {
+          // Finished checklist — drop sticky "Plan complete" desk.
+          setPendingTaskList(null);
+          setPendingNextActionPrompt(null);
+          planPersist = {
+            pendingTaskList: null,
+            pendingNextActionPrompt: null,
+            ...(resultCompletedIds?.length
+              ? { completedPlanStepIds: resultCompletedIds }
+              : {}),
+          };
+        } else {
+          if (resultTaskList) setPendingTaskList(resultTaskList);
+          planPersist = {
+            ...(resultTaskList ? { pendingTaskList: resultTaskList } : {}),
+            ...(resultCompletedIds?.length
+              ? { completedPlanStepIds: resultCompletedIds }
+              : {}),
+            ...(offerNextActionPrompt
+              ? { pendingNextActionPrompt: offerNextActionPrompt }
+              : hasOpenSliceWork
+                ? {}
+                : { pendingNextActionPrompt: null }),
+          };
+        }
       }
 
       await persistMessages(
@@ -408,6 +548,17 @@ export function useRunSubmit(deps: Pick<
         nextUsage,
         planPersist,
       );
+
+      // Ask-mode planning hint — complex ask → Switch to Plan (host-only).
+      if (
+        runMode === 'ask' &&
+        !nextSuspension &&
+        shouldOfferAskPlanHint({ mode: 'ask', prompt })
+      ) {
+        setPendingAskPlanHint(prompt);
+      } else {
+        setPendingAskPlanHint(null);
+      }
     } catch (err) {
       if (!shouldIgnoreRunError(err, signal)) {
         setError(runErrorMessage(err));
@@ -438,13 +589,17 @@ export function useRunSubmit(deps: Pick<
     mode,
     needsModel,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
+    completedPlanStepIds,
     pinnedMcpIds,
     pinnedPaths,
     pinnedSkillIds,
     resolveFileChanges,
+    snapshotDirtyPaths,
     scrollToBottom,
+    setPendingAskPlanHint,
     settings.ui.contextToggles,
     snapshot,
     thoroughness,

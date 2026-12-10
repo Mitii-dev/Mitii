@@ -19,6 +19,28 @@ export function ModesTab({ props, view }: { props: SettingsPanelProps; view: Set
 
   return (
     <div className="settings-panel">
+      <SettingsSection title="Default composer mode">
+        <div className="field">
+          <label htmlFor="defaultMode">New chat starts in</label>
+          <select
+            id="defaultMode"
+            value={ui.defaultMode ?? 'ask'}
+            onChange={(e) =>
+              onSaveUi({
+                defaultMode: e.target.value as 'ask' | 'plan' | 'agent',
+              })
+            }
+          >
+            <option value="ask">Ask</option>
+            <option value="plan">Plan</option>
+            <option value="agent">Agent</option>
+          </select>
+          <p className="mode-settings-summary">
+            Prefer Plan for complex work (Claude-like habit). Ask stays the safe
+            default.
+          </p>
+        </div>
+      </SettingsSection>
       <SettingsSection title="Mode defaults">
         <div
           className="mode-settings-tabs"

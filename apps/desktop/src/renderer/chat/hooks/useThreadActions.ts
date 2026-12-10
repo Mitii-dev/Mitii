@@ -22,8 +22,10 @@ export function useThreadActions(deps: Pick<
   Pick<
     ReturnType<typeof useChatThreadState>,
     'setSuspension' | 'threadId' | 'tokenUsageRef' | 'setMessages' | 'setThreadId'
-    | 'setTokenUsage' | 'setHistory' | 'setPendingPlan' | 'setPendingPlanStrategy'
-    | 'setPendingTaskList' | 'setCompletedPlanStepIds' | 'history'
+    | 'setTokenUsage' | 'setHistory'     | 'setPendingPlan' | 'setPendingPlanStrategy'
+    | 'setPendingTaskList' | 'setCompletedPlanStepIds'
+    | 'setPendingNextActionPrompt' | 'setPendingConverge'
+    | 'setPendingAskPlanHint' | 'history'
   > &
   Pick<
     ReturnType<typeof useChatPersistence>,
@@ -31,12 +33,15 @@ export function useThreadActions(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useEngineSnapshot>,
-    'engine' | 'snapshot'
+    'engine' | 'snapshot' | 'settings'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
     'setView'
-  >) {
+  > & {
+    /** G7 — reset composer to ui.defaultMode on new chat. */
+    onResetComposerMode?: () => void;
+  }) {
   const {
     stopRun,
     setSuspension,
@@ -50,22 +55,29 @@ export function useThreadActions(deps: Pick<
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
+    setPendingNextActionPrompt,
+    setPendingConverge,
+    setPendingAskPlanHint,
     history,
     persistTokenUsageOnly,
     engine,
     snapshot,
     setView,
+    onResetComposerMode,
   } = deps;
 
   const onNewChat = async () => {
     stopRun();
     setSuspension(null);
+    onResetComposerMode?.();
     if (threadId) {
       await persistTokenUsageOnly(threadId, tokenUsageRef.current);
     }
     if (!engine) {
       setMessages([]);
       setThreadId(undefined);
+      setPendingConverge(null);
+      setPendingAskPlanHint(null);
       setTokenUsage(emptyTokenUsage());
       setView('chat');
       return;
@@ -81,6 +93,8 @@ export function useThreadActions(deps: Pick<
     setPendingPlanStrategy(null);
     setPendingTaskList(null);
     setCompletedPlanStepIds(new Set());
+    setPendingConverge(null);
+    setPendingAskPlanHint(null);
     setTokenUsage(emptyTokenUsage());
     setView('chat');
   };
@@ -110,6 +124,22 @@ export function useThreadActions(deps: Pick<
     setPendingTaskList(
       (active?.pendingTaskList as TaskList | undefined) ?? null,
     );
+    setCompletedPlanStepIds(
+      new Set(
+        Array.isArray(active?.completedPlanStepIds)
+          ? active.completedPlanStepIds.filter(
+              (id): id is string => typeof id === 'string',
+            )
+          : [],
+      ),
+    );
+    setPendingNextActionPrompt(
+      typeof active?.pendingNextActionPrompt === 'string'
+        ? active.pendingNextActionPrompt
+        : null,
+    );
+    setPendingConverge(null);
+    setPendingAskPlanHint(null);
     setTokenUsage(
       tokenUsageFromThread(
         active,

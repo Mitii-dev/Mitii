@@ -53,15 +53,22 @@ function planWithSteps(stepCount: number): PlanArtifact {
 describe("deriveTaskListFromPlan", () => {
   const pipeline = new TaskListPipeline();
 
-  it("respects a window-scaled live task cap above the default", () => {
+  it("scopes the live desk to the first heavy phase (not the whole plan)", () => {
+    // planWithSteps packs 6 steps per phase — derive must not flatten all 24.
     const result = pipeline.deriveFromPlan(planWithSteps(24), 12);
-    expect(result.taskList?.items).toHaveLength(12);
+    expect(result.taskList?.items).toHaveLength(6);
+    expect(
+      result.taskList?.items.every((item) =>
+        String(item.sourceRef ?? "").startsWith("step-0-"),
+      ),
+    ).toBe(true);
   });
 
   it("activates the first derived task and leaves the rest pending", () => {
     const result = pipeline.deriveFromPlan(planWithSteps(24));
     expect(result.status).toBe("applied");
-    expect(result.taskList?.items).toHaveLength(DEFAULT_MAX_TASKS);
+    expect(result.taskList?.items.length).toBeGreaterThan(0);
+    expect(result.taskList?.items.length).toBeLessThanOrEqual(DEFAULT_MAX_TASKS);
     expect(result.taskList?.items[0]?.status).toBe("active");
     expect(
       result.taskList?.items.slice(1).every((item) => item.status === "pending"),
@@ -228,17 +235,30 @@ describe("deriveTaskListFromPlan", () => {
     ];
 
     const result = pipeline.deriveFromPlan(plan);
+    // Active phase = Change only; Verify arrives via refill after Change completes.
     expect(result.taskList?.items.map((item) => item.title)).toEqual([
       "Update widget behavior widget.ts",
-      "Verify widget behavior widget.test.ts",
     ]);
-    expect(result.taskList?.items.map((item) => item.status)).toEqual([
-      "active",
-      "pending",
-    ]);
+    expect(result.taskList?.items.map((item) => item.status)).toEqual(["active"]);
     expect(result.taskList?.items[0]?.detail).toContain("Scope: src/widget.ts");
     expect(result.taskList?.items[0]?.sourceRef).toBe("change-widget");
     expect(result.taskList?.items[0]?.write).toEqual(["src/widget.ts"]);
+
+    const refilled = pipeline.refillFromPlan(
+      {
+        ...result.taskList!,
+        items: result.taskList!.items.map((item) => ({
+          ...item,
+          status: "done" as const,
+        })),
+      },
+      plan,
+      undefined,
+      ["change-widget"],
+    );
+    expect(refilled.taskList?.items.map((item) => item.sourceRef)).toContain(
+      "verify-widget",
+    );
   });
 
   it("copies every plan step targetRef onto the derived write list", () => {

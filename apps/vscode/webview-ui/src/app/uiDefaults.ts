@@ -80,6 +80,7 @@ export const DEFAULT_POLICY_LAB: PolicyLabSettingsSnapshot = {
 export const DEFAULT_UI: UiSettingsSnapshot = {
   showReasoning: true,
   reasoningPreviewMaxChars: 8000,
+  defaultMode: 'ask',
   depth: 'auto',
   effort: 'medium',
   intensityOverrides: false,

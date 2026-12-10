@@ -22,7 +22,8 @@ export default defineConfig({
       'packages/sdk/tests/**/*.test.ts',
       'apps/vscode/tests/**/*.test.ts',
       // Vitest-owned @mitii/v8 suites only (node:test specs stay on disk).
-      'packages/v8/src/engine/**/*.spec.ts',
+      'packages/v8/src/runtime/**/*.spec.ts',
+      'packages/v8/src/tool-runtime/**/*.spec.ts',
       'packages/v8/src/modules/decision-policy/**/*.spec.ts',
       'packages/v8/src/modules/request-intake/tests/**/*.spec.ts',
       'packages/v8/src/modules/request-understanding/tests/**/*.spec.ts',

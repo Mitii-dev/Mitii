@@ -33,6 +33,10 @@ export function planViewFromArtifact(
       id: phase.id,
       name: phase.name,
       purpose: phase.purpose,
+      ...(phase.parallelizable === true ? { parallelizable: true } : {}),
+      ...(phase.parallelGroup?.trim()
+        ? { parallelGroup: phase.parallelGroup.trim() }
+        : {}),
       steps: phase.steps
         .slice(0, 20)
         .map((step: PlanStep, stepIndex: number) =>
@@ -92,6 +96,15 @@ export function planViewFromArtifact(
       verificationParts.length > 0
         ? verificationParts.slice(0, 6).join(' · ')
         : undefined,
+    ...(plan.discoveryReadiness
+      ? {
+          discoveryReadiness: {
+            status: plan.discoveryReadiness.status,
+            progressPct: plan.discoveryReadiness.progressPct,
+            gaps: plan.discoveryReadiness.gaps.slice(0, 12),
+          },
+        }
+      : {}),
     ...(options.savedPlanPath
       ? { savedPlanPath: options.savedPlanPath }
       : {}),
@@ -109,6 +122,9 @@ function mapStep(
     status,
     detail: step.actionSummary,
     riskLevel: step.riskLevel,
+    ...(typeof step.retrySafe === 'boolean'
+      ? { retrySafe: step.retrySafe }
+      : {}),
     targetRefs: step.targetRefs.slice(0, 8),
     expectedOutcome: step.expectedOutcome,
     verification: step.verification,

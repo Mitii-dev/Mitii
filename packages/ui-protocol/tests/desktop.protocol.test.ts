@@ -110,6 +110,25 @@ describe('parseDesktopResumeBody', () => {
     }
   });
 
+  it('parses planDecision Build flags (D21 / W9)', () => {
+    const result = parseDesktopResumeBody({
+      runId: 'r1',
+      planDecision: {
+        decision: 'approved',
+        clearContextOnBuild: true,
+        livingPlanReviseEnabled: true,
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.planDecision).toEqual({
+        decision: 'approved',
+        clearContextOnBuild: true,
+        livingPlanReviseEnabled: true,
+      });
+    }
+  });
+
   it('falls back to undefined for non plan/agent modes', () => {
     const result = parseDesktopResumeBody({ runId: 'r', mode: 'database' });
     expect(result.ok && result.value.mode).toBeUndefined();

@@ -8,6 +8,18 @@ interface PlanFollowStripProps {
   plan: PlanView | null;
   running?: boolean;
   onOpenPlanFile?: (path: string) => void;
+  /** Agent mid-campaign Continue (host-owned prompt). */
+  onContinueNext?: () => void;
+  /** Multi-agent todo split — selected open steps → new Agent chat. */
+  onSendSelectedToNewAgent?: (
+    steps: Array<{ id: string; title: string; detail?: string }>,
+  ) => void;
+}
+
+function stepSelectable(
+  status: PlanView['steps'][number]['status'],
+): boolean {
+  return status !== 'done' && status !== 'skipped';
 }
 
 interface CurrentPlanStep {
@@ -76,8 +88,11 @@ export function PlanFollowStrip({
   plan,
   running = false,
   onOpenPlanFile,
+  onContinueNext,
+  onSendSelectedToNewAgent,
 }: PlanFollowStripProps) {
   const [expanded, setExpanded] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const current = currentPlanStep(plan, running);
   if (!plan) return null;
 
@@ -87,7 +102,11 @@ export function PlanFollowStrip({
   ).length;
   const statusText = current?.complete ? 'Done' : running ? 'Running' : 'Ready';
   const showLoader = running && !current?.complete;
-  const headingText = current?.complete ? 'Plan complete' : 'Following plan';
+  const headingText = current?.complete
+    ? 'Plan complete'
+    : onContinueNext && !running
+      ? 'Next up'
+      : 'Following plan';
   const fallbackTitle = plan.objective || plan.title;
   const currentIsRunning =
     current &&
@@ -97,6 +116,11 @@ export function PlanFollowStrip({
         current.step.status !== 'done' &&
         current.step.status !== 'skipped'));
   const activeStepId = currentIsRunning ? current.step.id : null;
+  const selectable = !running && Boolean(onSendSelectedToNewAgent);
+  const selectedOpen = selectedIds.filter((id) =>
+    plan.steps.some((step) => step.id === id && stepSelectable(step.status)),
+  );
+  const showSendSelected = selectable && selectedOpen.length > 0;
   const style = {
     '--plan-follow-accent': modeColor('plan'),
   } as CSSProperties;
@@ -133,6 +157,34 @@ export function PlanFollowStrip({
               Location
             </button>
           ) : null}
+          {onContinueNext && !running && !current?.complete ? (
+            <button
+              type="button"
+              className="plan-follow__continue"
+              onClick={onContinueNext}
+            >
+              Continue
+            </button>
+          ) : null}
+          {showSendSelected ? (
+            <button
+              type="button"
+              className="plan-follow__continue"
+              onClick={() => {
+                const selectedSteps = plan.steps
+                  .filter((step) => selectedOpen.includes(step.id))
+                  .map((step) => ({
+                    id: step.id,
+                    title: step.title,
+                    ...(step.detail ? { detail: step.detail } : {}),
+                  }));
+                onSendSelectedToNewAgent?.(selectedSteps);
+                setSelectedIds([]);
+              }}
+            >
+              Send to new agent ({selectedOpen.length})
+            </button>
+          ) : null}
         </div>
       </div>
       <div className="plan-follow__step">
@@ -157,23 +209,44 @@ export function PlanFollowStrip({
       </div>
       {expanded ? (
         <ol className="plan-follow__steps">
-          {plan.steps.map((step, index) => (
-            <li
-              key={step.id}
-              className={`plan-follow__steps-item plan-follow__steps-item--${
-                activeStepId === step.id ? 'active' : step.status
-              }`}
-              aria-current={activeStepId === step.id ? 'step' : undefined}
-            >
-              <span className="plan-follow__steps-index">{index + 1}</span>
-              <span className="plan-follow__steps-title">{step.title}</span>
-              <span className="plan-follow__steps-status">
-                {activeStepId === step.id
-                  ? 'Running'
-                  : STATUS_LABELS[step.status]}
-              </span>
-            </li>
-          ))}
+          {plan.steps.map((step, index) => {
+            const canSelect = selectable && stepSelectable(step.status);
+            const checked = selectedOpen.includes(step.id);
+            return (
+              <li
+                key={step.id}
+                className={`plan-follow__steps-item plan-follow__steps-item--${
+                  activeStepId === step.id ? 'active' : step.status
+                }`}
+                aria-current={activeStepId === step.id ? 'step' : undefined}
+              >
+                {canSelect ? (
+                  <label className="plan-follow__steps-select">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        setSelectedIds((prev) =>
+                          prev.includes(step.id)
+                            ? prev.filter((id) => id !== step.id)
+                            : [...prev, step.id],
+                        );
+                      }}
+                      aria-label={`Select ${step.title}`}
+                    />
+                  </label>
+                ) : (
+                  <span className="plan-follow__steps-index">{index + 1}</span>
+                )}
+                <span className="plan-follow__steps-title">{step.title}</span>
+                <span className="plan-follow__steps-status">
+                  {activeStepId === step.id
+                    ? 'Running'
+                    : STATUS_LABELS[step.status]}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
     </section>

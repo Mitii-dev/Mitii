@@ -79,7 +79,7 @@ describe("PlanningPipeline strategy and impact", () => {
       "packages/mui-builder/src/Button.test.tsx",
     ]);
     expect(serializePlanText(result.plan!)).toContain(
-      "need: packages/mui-builder/src/types.ts",
+      "**Read:** packages/mui-builder/src/types.ts",
     );
     expect(verifySteps.some((step) => step.mustRead || step.affected)).toBe(
       false,
@@ -253,9 +253,11 @@ describe("PlanningPipeline strategy and impact", () => {
     );
   });
 
-  it("uses clarify strategy for unclear asks", async () => {
+  it("uses clarify strategy for unclear asks in agent mode", async () => {
     const result = await pipeline.plan(
       baseInput({
+        mode: "agent",
+        route: "execute",
         query: "clean this up",
         evidence: {
           primaryIntent: "maintenance",
@@ -277,6 +279,36 @@ describe("PlanningPipeline strategy and impact", () => {
 
     expect(result.strategy?.strategy).toBe("clarify");
     expect(result.reasonCodes).toContain("plan_strategy_clarify");
+  });
+
+  it("plan mode defers unclear asks to discover_and_plan", async () => {
+    const result = await pipeline.plan(
+      baseInput({
+        mode: "plan",
+        route: "plan",
+        query: "clean this up across the repo",
+        evidence: {
+          primaryIntent: "maintenance",
+          secondaryIntents: [],
+          interactionIntent: "plan",
+          scope: "repository",
+          complexity: "complex",
+          risk: "medium",
+          clarity: "unclear",
+          targets: [],
+          constraints: [],
+          requestedOutcomes: [],
+          recommendsPlanning: true,
+          recommendsVerification: false,
+          changeImpact: ["code"],
+        },
+      }),
+    );
+
+    expect(result.strategy?.strategy).toBe("discover_and_plan");
+    expect(result.reasonCodes).toContain(
+      "plan_strategy_plan_mode_defers_unclear",
+    );
   });
 
   it("resolves deterministically via rules — no strategy LLM call, ever", async () => {
@@ -339,11 +371,11 @@ describe("PlanningPipeline strategy and impact", () => {
     const text = serializePlanForPrompt(result.plan!);
     expect(text).toContain('trust="instruction"');
     expect(text).toContain("Objective:");
-    expect(text).toContain("write:");
+    expect(text).toMatch(/Files:|write:/);
     const answer = formatPlanAsAnswer(result.plan!);
-    expect(answer).toMatch(/Plan ready \(\d+ steps?\)\./);
-    expect(answer).toContain("Review steps in the plan strip");
-    expect(answer).toMatch(/SSO|password login/i);
+    expect(answer).toMatch(/Plan ready/);
+    expect(answer).toContain("Switch to Agent");
+    expect(answer).toMatch(/Phase 1/);
     expect(answer.length).toBeLessThan(1200);
     // Full dump stays on serializePlanText / prompt — not chat answer.
     expect(answer).not.toContain("Alternatives / tradeoffs:");

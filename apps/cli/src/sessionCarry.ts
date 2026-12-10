@@ -8,6 +8,8 @@ import {
   DEFAULT_WINDOW_BUDGET_POLICY,
   WINDOW_BUDGET_SCHEMA_VERSION,
   deriveWindowPolicy,
+  isWeakSeededTaskList,
+  resolveCampaignSurface,
 } from '@mitii/sdk';
 
 /**
@@ -75,13 +77,28 @@ export function nextCliSessionCarry(options: {
     options.result.answer,
     limits,
   );
-  if (options.mode !== 'agent') {
+  const surface = resolveCampaignSurface({
+    mode: options.mode,
+    taskList: options.result.taskList ?? options.taskList,
+    nextAction: options.result.nextAction,
+  });
+  if (!surface.allowCarryDesk) {
     return { conversation };
   }
   if (options.result.taskList) {
+    if (
+      surface.offer.kind === 'none' ||
+      isWeakSeededTaskList(options.result.taskList)
+    ) {
+      return { conversation };
+    }
     return { conversation, taskList: options.result.taskList };
   }
-  if (options.result.status === 'cancelled' && options.taskList) {
+  if (
+    options.result.status === 'cancelled' &&
+    options.taskList &&
+    !isWeakSeededTaskList(options.taskList)
+  ) {
     return { conversation, taskList: options.taskList };
   }
   return { conversation };

@@ -54,6 +54,9 @@ describe("serializeTaskList", () => {
     expect(prompt).toContain("update_todos");
     expect(prompt).toContain("a: Analyze project structure");
     expect(prompt).toContain("Keep exactly one item active");
+    expect(prompt).toContain(
+      "complete every open item this turn before stopping",
+    );
     expect(prompt).toContain("prefer patch by id");
     expect(prompt).toContain("Skip update_todos only for trivial single-step work");
   });
@@ -152,5 +155,26 @@ describe("serializeTaskList", () => {
     expect(guidance).toContain("concrete file, failure, or user-visible behavior");
     expect(guidance).toContain("Keep exactly one item active");
     expect(guidance).not.toContain("Discover:");
+  });
+
+  it("plan mode guidance never instructs update_todos", () => {
+    const guidance = serializeTaskListGuidance(undefined, {
+      allowTodoTool: false,
+    });
+    expect(guidance).toContain("do not call update_todos");
+    expect(guidance).not.toContain("immediately call update_todos");
+
+    const prompt = serializeTaskListForPrompt(list, { allowTodoTool: false });
+    expect(prompt).toContain("Do not call update_todos");
+    expect(prompt).not.toContain("call update_todos type=replace");
+  });
+
+  it("carried plan softens empty-list update_todos pressure", () => {
+    const guidance = serializeTaskListGuidance(undefined, {
+      hasPlanArtifact: true,
+    });
+    expect(guidance).toContain("approved plan");
+    expect(guidance).toContain("Do not call update_todos to invent");
+    expect(guidance).not.toContain("immediately call update_todos");
   });
 });

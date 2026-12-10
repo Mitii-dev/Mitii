@@ -12,11 +12,13 @@ export function ChatPanel({ m }: { m: AppModel }) {
     inCodeMode,
     accent,
     busy,
+    mode,
     onNewChat,
     error,
     suspension,
     onApproveSuspension,
     onDenySuspension,
+    onChallengeSuspension,
     onClarifySuspension,
     onContinueSuspension,
     onStopSuspension,
@@ -52,11 +54,18 @@ export function ChatPanel({ m }: { m: AppModel }) {
         <ApprovalCard
           suspension={suspension}
           busy={busy}
+          mode={mode}
           onApprove={onApproveSuspension}
           onDeny={onDenySuspension}
+          onChallenge={onChallengeSuspension}
           onClarify={onClarifySuspension}
           onContinue={onContinueSuspension}
           onStop={onStopSuspension}
+          onOpenPlanFile={(path) => {
+            m.setLayout('code');
+            m.setWorkspaceSide('explorer');
+            m.setOpenPathRequest({ path, view: 'file' });
+          }}
         />
       ) : null}
 
