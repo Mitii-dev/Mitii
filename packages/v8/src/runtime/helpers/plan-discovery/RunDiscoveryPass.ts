@@ -23,6 +23,14 @@ import {
 } from "./EnforceDiscoveryQualityFloor";
 import { filterPackFocusForObjective } from "./FilterPackFocusForObjective";
 import { extractExplicitFilePaths } from "../../../modules/decision-policy";
+import {
+  resolveDiscoveryReadiness,
+  type DiscoveryReadiness,
+} from "./DiscoveryReadiness";
+import {
+  DISCOVERY_DIG_LOOP_READ_REASON,
+  DISCOVERY_FOCUS_PEEK_REASON,
+} from "./PlanDiscoveryQuality";
 import { runDiscoveryModelLoop } from "./RunDiscoveryModelLoop";
 
 export interface RunDiscoveryPassInput {
@@ -41,6 +49,11 @@ export interface RunDiscoveryPassInput {
    * exist so discovery is not seed-only stale evidence.
    */
   preferLiveResearch?: boolean;
+  /**
+   * Scales dig-until-floor thresholds (large needs more productive reads).
+   * Used when preferLiveResearch keeps digging past early natural stops.
+   */
+  taskSize?: "small" | "medium" | "large" | string;
   eventSink?: RuntimeEventSink;
   runId?: string;
 }
@@ -52,6 +65,8 @@ export interface RunDiscoveryPassResult {
   fileReads: number;
   searches: number;
   modelTurns?: number;
+  /** Dig progress for plan MD / improvise (W3c). */
+  readiness?: DiscoveryReadiness;
   grantTools: string[];
   reasonCodes: string[];
 }
@@ -154,11 +169,13 @@ export async function runDiscoveryPass(
 
   const effectiveFocus = focusFilter.focusPaths;
   // Plan live research must read beyond focus (package.json, tests, root).
+  // W8b: medium+ unlocks dig dry-run checks (run_readonly_command).
   const grant = buildReadonlyDiscoveryGrant({
     readPaths:
       preferLive || effectiveFocus.length === 0
         ? ["."]
         : effectiveFocus,
+    taskSize: input.taskSize,
   });
 
   const observation: DiscoveryObservation = input.seedObservations
@@ -168,30 +185,36 @@ export async function runDiscoveryPass(
       }
     : preferLive
       ? {
-          // Hints only — do not treat stale surroundings as evidence.
+          // Hints only — pack paths stay in explicitTargets, not filesRead.
+          // Counting situation_pack_* as fileReads exhausted dig budgets before
+          // any tool loop (mitii-bench migration soak: immediate hard cap).
           ...seedFromPack(input.objective, input.pack, effectiveFocus),
-          filesRead: effectiveFocus.map((path) => ({
-            path,
-            reason: "situation_pack_focus",
-          })),
+          filesRead: [],
         }
       : seedFromPack(input.objective, input.pack, effectiveFocus);
 
   let toolCalls = 0;
-  let fileReads = observation.filesRead?.length ?? 0;
+  // Budget counters track real tool usage only — never pack seed labels.
+  let fileReads = countBudgetFileReads(observation.filesRead ?? []);
   let searches = observation.searchHits?.length ?? 0;
   const reasonCodes = [
     "discovery_pass_started",
     ...focusFilter.reasonCodes,
+    ...(grant.allowedTools?.includes("run_readonly_command")
+      ? (["discovery_dry_run_checks_enabled"] as const)
+      : []),
   ];
 
   // Prefer live tool reads over pack-seeded path labels. In plan mode, treat
-  // every focus path as unread until a real discovery_tool_read lands.
+  // every focus path as unread until a dig-loop or focus-peek read lands.
   const unreadFocus = effectiveFocus.filter((path) => {
     const reads = observation.filesRead ?? [];
     if (preferLive) {
       return !reads.some(
-        (f) => f.path === path && f.reason === "discovery_tool_read",
+        (f) =>
+          f.path === path &&
+          (f.reason === DISCOVERY_DIG_LOOP_READ_REASON ||
+            f.reason === DISCOVERY_FOCUS_PEEK_REASON),
       );
     }
     return !reads.some(
@@ -205,11 +228,26 @@ export async function runDiscoveryPass(
     : [];
   const peekQueue = uniquePaths([...unreadFocus, ...objectivePaths]);
 
+  // Leave headroom so the dig model loop can still call tools after peeks.
+  const digReserveTools = preferLive
+    ? Math.min(8, Math.max(4, Math.floor(input.budget.maxToolCalls / 2)))
+    : 0;
+  const digReserveReads = preferLive
+    ? Math.min(8, Math.max(4, Math.floor(input.budget.maxFileReads / 2)))
+    : 0;
+
   if (input.tools && peekQueue.length > 0) {
-    const maxReads = Math.max(0, input.budget.maxFileReads - fileReads);
+    const maxReads = Math.max(
+      0,
+      input.budget.maxFileReads - fileReads - digReserveReads,
+    );
+    const maxPeekTools = Math.max(
+      0,
+      input.budget.maxToolCalls - toolCalls - digReserveTools,
+    );
     const toPeek = peekQueue.slice(
       0,
-      Math.min(maxReads, input.budget.maxToolCalls, preferLive ? 12 : 3),
+      Math.min(maxReads, maxPeekTools, preferLive ? 12 : 3),
     );
     for (const path of toPeek) {
       if (toolCalls >= input.budget.maxToolCalls) break;
@@ -223,15 +261,16 @@ export async function runDiscoveryPass(
       toolCalls += 1;
       fileReads += 1;
       if (result.ok) {
+        // Focus peeks are warm-start only — dig floors use dig-loop provenance.
         observation.filesRead = [
           ...(observation.filesRead ?? []).filter(
             (f) => !(f.path === path && f.reason === "situation_pack_focus"),
           ),
-          { path, reason: "discovery_tool_read" },
+          { path, reason: DISCOVERY_FOCUS_PEEK_REASON },
         ];
-        reasonCodes.push("discovery_tool_read_ok");
+        reasonCodes.push("discovery_focus_peek_ok");
       } else {
-        reasonCodes.push("discovery_tool_read_denied_or_failed");
+        reasonCodes.push("discovery_focus_peek_denied_or_failed");
       }
     }
   }
@@ -273,6 +312,9 @@ export async function runDiscoveryPass(
   // Agent-like research: multi-turn model+tools under the discovery budget.
   // Plan mode (preferLiveResearch) always attempts this when llm+tools exist.
   let modelTurns = 0;
+  let digProgressPct: number | undefined;
+  let digReadyToDraft: boolean | undefined;
+  let digGaps: string[] | undefined;
   const runModelLoop =
     Boolean(input.llm) &&
     Boolean(input.tools) &&
@@ -291,30 +333,67 @@ export async function runDiscoveryPass(
       fileReads,
       searches,
       requireToolsFirst: preferLive || fileReads === 0,
+      // Plan live research: dig until floor or hard stop (no forever loop).
+      keepDiggingUntilFloor: preferLive,
+      taskSize: input.taskSize,
       eventSink: input.eventSink,
       runId: input.runId,
     });
     observation.filesRead = looped.observation.filesRead;
     observation.searchHits = looped.observation.searchHits;
     observation.notes = looped.observation.notes;
+    observation.verificationHints = looped.observation.verificationHints;
     toolCalls = looped.toolCalls;
     fileReads = looped.fileReads;
     searches = looped.searches;
     modelTurns = looped.modelTurns;
+    digProgressPct = looped.progressPct;
+    digReadyToDraft = looped.readyToDraft;
+    digGaps = looped.gaps;
     reasonCodes.push(...looped.reasonCodes);
   } else if (preferLive && !input.llm) {
     reasonCodes.push("discovery_model_loop_skipped_no_llm");
   }
 
   const planning = new PlanningPipeline();
-  const brief = planning.compileDiscovery(observation);
+  const compiled = planning.compileDiscovery(observation);
 
   // Floor only after tool-backed peeks/loop; seed-only / no-target stays best-effort.
   const quality = enforceDiscoveryQualityFloor({
-    brief,
+    brief: compiled,
     requireFloor: input.requireQualityFloor === true && toolCalls > 0,
     searchCount: searches,
   });
+
+  const readiness =
+    digProgressPct != null || preferLive
+      ? resolveDiscoveryReadiness({
+          progressPct: digProgressPct,
+          readyToDraft: digReadyToDraft,
+          gaps: digGaps,
+          reasonCodes,
+        })
+      : undefined;
+  if (readiness) {
+    reasonCodes.push(
+      `discovery_readiness_${readiness.status}`,
+      `discovery_readiness_pct_${readiness.progressPct}`,
+    );
+  }
+
+  const brief = readiness
+    ? {
+        ...compiled,
+        readiness: {
+          progressPct: readiness.progressPct,
+          status: readiness.status,
+          gaps: readiness.gaps,
+        },
+        // Keep dig leftover gaps off openQuestions — they are research TODOs,
+        // not user clarify chips (mitii-bench soak false "read cases/" ask).
+        openQuestions: compiled.openQuestions.slice(0, 12),
+      }
+    : compiled;
 
   return {
     brief,
@@ -323,6 +402,7 @@ export async function runDiscoveryPass(
     fileReads,
     searches,
     modelTurns,
+    ...(readiness ? { readiness } : {}),
     grantTools: grant.allowedTools ?? [],
     reasonCodes: [
       ...reasonCodes,
@@ -330,4 +410,24 @@ export async function runDiscoveryPass(
       ...quality.reasonCodes,
     ],
   };
+}
+
+/** Budget file-read counter — excludes situation_pack_* seed labels. */
+export function countBudgetFileReads(
+  filesRead: readonly { path: string; reason?: string }[],
+): number {
+  let count = 0;
+  for (const file of filesRead) {
+    const reason = file.reason ?? "";
+    if (reason.startsWith("situation_pack")) continue;
+    if (
+      reason === DISCOVERY_DIG_LOOP_READ_REASON ||
+      reason === DISCOVERY_FOCUS_PEEK_REASON ||
+      reason === "discovery_root_peek" ||
+      reason.startsWith("discovery_")
+    ) {
+      count += 1;
+    }
+  }
+  return count;
 }

@@ -58,6 +58,8 @@ export const PlanStepViewSchema = z.object({
   status: z.enum(['pending', 'active', 'done', 'skipped']),
   detail: z.string().optional(),
   riskLevel: z.string().optional(),
+  /** D24 — safe to re-run without double-applying when true. */
+  retrySafe: z.boolean().optional(),
   targetRefs: z.array(z.string()).optional(),
   expectedOutcome: z.string().optional(),
   verification: z.string().optional(),
@@ -68,6 +70,9 @@ export const PlanPhaseViewSchema = z.object({
   id: z.string(),
   name: z.string(),
   purpose: z.string().optional(),
+  /** G10 — soft parallel marker; execute stays serial by default. */
+  parallelizable: z.boolean().optional(),
+  parallelGroup: z.string().optional(),
   steps: z.array(PlanStepViewSchema),
 });
 export type PlanPhaseView = z.infer<typeof PlanPhaseViewSchema>;
@@ -88,6 +93,51 @@ export const PlanDimensionsViewSchema = z.object({
 });
 export type PlanDimensionsView = z.infer<typeof PlanDimensionsViewSchema>;
 
+/** W10 host surface — non-skipped converge offer for the webview banner. */
+export const ConvergeOfferViewSchema = z.object({
+  status: z.enum(['converged', 'gaps']),
+  summaryMarkdown: z.string().min(1).max(2_000),
+  gapCount: z.number().int().min(0).max(48),
+  scopeCreepPaths: z.array(z.string().min(1).max(1_000)).max(32),
+  untouchedPlanTargets: z.array(z.string().min(1).max(1_000)).max(32),
+  openQuestions: z.array(z.string().min(1).max(500)).max(12),
+  gapTasks: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(200),
+        sourceRef: z.string().min(1).max(120).optional(),
+        write: z.array(z.string().min(1).max(1_000)).max(16).optional(),
+        detail: z.string().min(1).max(500).optional(),
+      }),
+    )
+    .max(16),
+});
+export type ConvergeOfferView = z.infer<typeof ConvergeOfferViewSchema>;
+
+/** Host Continue / Fix verification CTA after Agent settle (resolveCampaignSurface). */
+export const RunOfferViewSchema = z.object({
+  kind: z.enum([
+    'none',
+    'plan_continue',
+    'verify_repair',
+    'subtle_continue',
+  ]),
+  label: z.string().max(200),
+  prompt: z.string().max(500),
+  detail: z.string().max(1_000).optional(),
+});
+export type RunOfferView = z.infer<typeof RunOfferViewSchema>;
+
+export const PlanDiscoveryReadinessViewSchema = z.object({
+  status: z.string().optional(),
+  progressPct: z.number().optional(),
+  gaps: z.array(z.string()).max(16).optional(),
+  readyToDraft: z.boolean().optional(),
+});
+export type PlanDiscoveryReadinessView = z.infer<
+  typeof PlanDiscoveryReadinessViewSchema
+>;
+
 export const PlanViewSchema = z.object({
   title: z.string(),
   /** Flat steps kept for back-compat with older UI/history. */
@@ -98,6 +148,8 @@ export const PlanViewSchema = z.object({
   risks: z.array(PlanRiskViewSchema).optional(),
   openQuestions: z.array(z.string()).optional(),
   verificationSummary: z.string().optional(),
+  /** Dig readiness for Research more / readiness header. */
+  discoveryReadiness: PlanDiscoveryReadinessViewSchema.optional(),
   /** Workspace-relative path to the saved markdown plan under `.mitii/plans/`. */
   savedPlanPath: z.string().optional(),
 });

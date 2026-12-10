@@ -28,7 +28,11 @@ export type CampaignSurface = {
   allowPersistDesk: boolean;
   /** Host may hydrate taskList on start. */
   allowCarryDesk: boolean;
-  /** Show read-only plan follow (plan mode drafting) without execution Continue. */
+  /**
+   * Show read-only plan follow strip while a plan is executing (or mid-run).
+   * Never while the plan is merely pending approval/Build — ApprovalCard /
+   * Build bar owns that surface (Cursor-like single panel).
+   */
   showPlanFollowReadonly: boolean;
 };
 
@@ -110,8 +114,9 @@ export function resolveCampaignSurface(input: {
       showBuild,
       allowPersistDesk: false,
       allowCarryDesk: false,
-      // Plan mode may show the artifact strip while drafting / after plan.
-      showPlanFollowReadonly: Boolean(hasPendingPlan) || busy,
+      // Follow strip only while running / mid-execution — not stacked on
+      // Plan-ready ApprovalCard or the idle Build bar.
+      showPlanFollowReadonly: busy || executionStarted,
     };
   }
 

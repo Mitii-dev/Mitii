@@ -1,5 +1,109 @@
 /* --- Desktop ↔ VS Code parity panels (minimal) --- */
 
+.approval-card--plan {
+  padding: 16px 18px 14px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 88%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mitii-panel) 92%, #0b1220);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset,
+    0 12px 28px color-mix(in srgb, #000 10%, transparent);
+  max-height: min(42vh, 420px);
+}
+
+.approval-card__plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.approval-card__plan-kicker {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mitii-muted);
+}
+
+.approval-card__plan-open,
+.approval-card__plan-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--mitii-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+}
+
+.approval-card__plan-open:hover,
+.approval-card__plan-toggle:hover {
+  color: var(--mitii-text);
+}
+
+.approval-card__plan-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--mitii-text);
+}
+
+.approval-card__plan-meta {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--mitii-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-card__plan-hint {
+  margin: 0;
+  flex: 1;
+  font-size: 12px;
+  color: var(--mitii-muted);
+  line-height: 1.4;
+}
+
+.approval-actions--plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--mitii-border-soft);
+}
+
+.approval-actions--plan .btn-primary {
+  flex-shrink: 0;
+  min-width: 132px;
+}
+
+.ask-plan-hint-banner {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #0ea5e9 32%, var(--mitii-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, #0ea5e9 8%, var(--mitii-panel));
+}
+
+.ask-plan-hint-banner__text {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mitii-fg);
+}
+
+.ask-plan-hint-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .plan-follow-strip {
   --plan-follow-accent: #f59e0b;
   display: grid;
@@ -146,6 +250,13 @@
   font-weight: 650;
 }
 
+.plan-follow-strip__steps-select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
 .plan-follow-strip__steps-status {
   color: var(--mitii-muted);
   font-size: 11px;
@@ -153,12 +264,29 @@
 
 .approval-plan-panel {
   display: grid;
-  gap: 8px;
-  margin: 8px 0 4px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--mitii-border));
-  border-radius: 10px;
-  background: color-mix(in srgb, #f59e0b 8%, var(--mitii-panel));
+  gap: 10px;
+  margin: 8px 0 10px;
+  padding: 10px 0 2px;
+  border: 0;
+  border-top: 1px solid var(--mitii-border-soft);
+  background: transparent;
+  max-height: min(22vh, 200px);
+  overflow-y: auto;
+}
+
+.approval-plan-phase h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--mitii-text);
+}
+
+.approval-plan-phase ol {
+  margin: 0 0 8px;
+  padding: 0 0 0 18px;
+  color: var(--mitii-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .approval-plan-panel__toggle {

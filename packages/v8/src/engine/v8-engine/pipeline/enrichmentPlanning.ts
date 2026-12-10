@@ -34,7 +34,13 @@ import type { TaskListRef } from "../internal/taskListRuntime";
 import type { AgentEngineRuntime } from "./runtime";
 import type { ExecuteStartSharedState } from "./executeStartEarlyPipeline";
 import type { StartEnrichmentOutcome } from "./executeStartEnrichmentTypes";
-import { runLiveEnrichmentPlanning } from "./enrichmentPlanningDiscover";
+/**
+ * W6 / C2 — live dig/draft lives in runtime steps 7–8 only.
+ * Engine enrichment carries an approved plan or skips; it must not race
+ * a second discovery/draft against the runtime shell.
+ * `runLiveEnrichmentPlanning` remains exported for fat/thin smoke imports
+ * and test-only direct calls — not wired from executeStart.
+ */
 
 export async function runEnrichmentPlanning(params: {
   runtime: AgentEngineRuntime;
@@ -88,11 +94,8 @@ export async function runEnrichmentPlanning(params: {
 
   // --- Planning (optional) ---
   // Agent execute / Build handoff: carry approved plan as-is.
-  // Plan mode: treat approvedPlan as priorPlan and re-research + merge.
-  const planModeRefine =
-    params.envelope.mode === "plan" && Boolean(approvedPlan);
-
-  if (approvedPlan && !planModeRefine) {
+  // Plan-mode re-dig/refine is owned by runtime steps 7–8 (W6 / C2).
+  if (approvedPlan && params.envelope.mode !== "plan") {
     shared.runPlan = approvedPlan;
     shared.runPlanStrategy =
       approvedPlanStrategy ?? inferPlanStrategyFromArtifact(approvedPlan);
@@ -123,35 +126,10 @@ export async function runEnrichmentPlanning(params: {
     return { planText };
   }
 
+  // W6 / C2 — do not dig/draft here. Production hosts use the runtime shell.
   if (runtime.deps.planning && decision.planningDepth !== "none") {
-    return runLiveEnrichmentPlanning({
-      runtime: params.runtime,
-      runId: params.runId,
-      input: params.input,
-      bus: params.bus,
-      signal: params.signal,
-      windowPolicy: params.windowPolicy,
-      budget: params.budget,
-      reasonCodes,
-      warnings: params.warnings,
-      startedMs: params.startedMs,
-      shared,
-      taskListRef: params.taskListRef,
-      runEvidence,
-      syncTaskListOnce: params.syncTaskListOnce,
-      envelope: params.envelope,
-      candidateRelativePaths: params.candidateRelativePaths,
-      skipPlanGate: params.skipPlanGate,
-      finish: params.finish,
-      understanding: params.understanding,
-      decision,
-      repositoryContext: params.repositoryContext,
-      contextPaths: params.contextPaths,
-      selectedSkills: params.selectedSkills,
-      ...(planModeRefine && approvedPlan
-        ? { priorPlan: approvedPlan }
-        : {}),
-    });
+    reasonCodes.push("plan_orchestration_runtime_owned", "plan_skipped");
+    return { planText: undefined };
   }
 
   reasonCodes.push("plan_skipped");

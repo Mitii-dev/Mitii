@@ -16,6 +16,8 @@ export { applyDiscoveredPlanDraft } from "./ApplyDiscoveredPlanDraft";
 export { mergePlanArtifacts } from "./MergePlanArtifacts";
 export { validatePlan } from "./ValidatePlan";
 export type { ValidatePlanResult } from "./ValidatePlan";
+export { enforceEnterprisePlanBars } from "./enforceEnterprisePlanBars";
+export type { EnterprisePlanBarsResult } from "./enforceEnterprisePlanBars";
 export { applyPlanWorkingSets } from "./ApplyPlanWorkingSets";
 export type { ApplyPlanWorkingSetsResult } from "./ApplyPlanWorkingSets";
 export { collectDiscoveryImpactSeedPaths } from "./collectDiscoveryImpactSeedPaths";
@@ -31,8 +33,15 @@ export {
   formatPlanAsAnswer,
   formatPlanSummaryAnswer,
   inferPlanStrategyFromArtifact,
+  shortPlanTitle,
 } from "./CompactPlan";
+export { shortPlanObjective } from "./draftPlanEvidence";
 export type { CompactPlanResult } from "./CompactPlan";
+export {
+  buildPlanPhaseMermaid,
+  sanitizeMermaidPhaseLabel,
+} from "./BuildPlanPhaseMermaid";
+export type { PlanPhaseMermaidInput } from "./BuildPlanPhaseMermaid";
 export { formatClarifyAsAnswer } from "./formatClarifyAsAnswer";
 export { mapUnderstandingToPlanningEvidence } from "./mapUnderstandingToPlanningEvidence";
 export { collectPlanningImpactReports } from "./collectPlanningImpactReports";
@@ -71,3 +80,15 @@ export {
   isGenericDiscoverySkeletonPlan,
   requiresNonSkeletonDiscoveryDraft,
 } from "./discoveryDraftQuality";
+export { isDiscoveredPlanDraftReady } from "./discoveredPlanDraftReady";
+export type { DiscoveredPlanDraftReadyResult } from "./discoveredPlanDraftReady";
+export {
+  assessDraftAntiInvent,
+  collectObservedPathRoots,
+  filterInventedPackageTargets,
+  filterInventedVerificationCommands,
+  isLayoutCanonicalizeAsk,
+} from "./draftAntiInvent";
+export type { DraftAntiInventResult } from "./draftAntiInvent";
+export { materializeDraftPhases } from "./materializeDraftPhases";
+export type { MaterializedDraftPhases } from "./materializeDraftPhases";

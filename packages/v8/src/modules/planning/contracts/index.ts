@@ -26,6 +26,7 @@ export {
   DISCOVERY_VERIFICATION_KINDS,
   DISCOVERY_OBSERVATION_LIMITS,
   discoveryBriefSchema,
+  discoveryReadinessSchema,
   discoveryObservationSchema,
   discoveryFileRefSchema,
   discoveryTargetSchema,
@@ -38,6 +39,7 @@ export {
 } from "./input/DiscoveryBrief";
 export type {
   DiscoveryBrief,
+  DiscoveryReadinessStamp,
   DiscoveryObservation,
   DiscoveryParsedObservation,
   DiscoveryFileRef,
@@ -59,6 +61,7 @@ export {
   planVerificationSchema,
   planDimensionsSchema,
   planContextRefSchema,
+  planCapabilitiesSchema,
   planStepRiskLevelSchema,
   planChangeImpactSchema,
   planContextKindSchema,
@@ -75,6 +78,7 @@ export type {
   PlanVerification,
   PlanDimensions,
   PlanContextRef,
+  PlanCapabilities,
 } from "./output/PlanArtifact";
 
 export {

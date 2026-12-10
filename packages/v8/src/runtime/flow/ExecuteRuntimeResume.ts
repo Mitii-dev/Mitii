@@ -17,11 +17,16 @@ import {
   resumePlanDecision,
   type ResumePlan,
 } from "../helpers/gates";
+import { applyClearContextOnBuild } from "../helpers/build/ApplyClearContextOnBuild";
 import { checkPlanFreshness } from "../helpers/build/CheckPlanFreshness";
+import { buildPlanFingerprint } from "../helpers/build/CheckPlanFreshness";
 import { readStoreSnapshotFromCheckpoint } from "../helpers/checkpoint/ReadStoreSnapshotFromCheckpoint";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import { steerPlanArtifact } from "../helpers/plan";
-import type { PlanArtifact } from "../../modules/planning";
+import {
+  planArtifactSchema,
+  type PlanArtifact,
+} from "../../modules/planning";
 import { applyReplateToSnapshot } from "../helpers/replate";
 import { settleApprovedMutationOnResume } from "../helpers/turn/SettleApprovedMutationOnResume";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
@@ -52,6 +57,8 @@ export async function executeRuntimeResume(
     clarifyAnswer: input.clarifyAnswer,
     guidance: input.guidance,
     approvedPlanFingerprint: input.approvedPlanFingerprint,
+    clearContextOnBuild: input.clearContextOnBuild,
+    livingPlanReviseEnabled: input.livingPlanReviseEnabled,
     planSteer: input.planSteer,
   });
   const decision = parsed.decision ?? "continue";
@@ -123,24 +130,36 @@ export async function executeRuntimeResume(
   const replateCodes: string[] = [];
   const steerCodes: string[] = [];
 
-  // S3A-STEER: patch plan artifact in hydrated snapshot without rediscovery.
+  // S3A-STEER: patch or full-replace plan artifact (S5) without rediscovery.
   if (decision === "steer" && parsed.planSteer && hydrateSnapshot) {
     const priorPlan = hydrateSnapshot.slices.planArtifact as
       | PlanArtifact
       | undefined;
     if (priorPlan && typeof priorPlan === "object" && "phases" in priorPlan) {
+      const replaceParsed = parsed.planSteer.replacePlan
+        ? planArtifactSchema.safeParse(parsed.planSteer.replacePlan)
+        : undefined;
       const steered = steerPlanArtifact({
         plan: priorPlan,
         patch: parsed.planSteer,
+        ...(replaceParsed?.success ? { replacePlan: replaceParsed.data } : {}),
       });
+      const nextFingerprint = steered.fullReplace
+        ? buildPlanFingerprint({
+            runId: parsed.runId,
+            plateId: steered.plan.phases[0]?.id,
+          })
+        : undefined;
       hydrateSnapshot = {
         ...hydrateSnapshot,
         slices: {
           ...hydrateSnapshot.slices,
           planArtifact: steered.plan,
+          ...(nextFingerprint ? { planFingerprint: nextFingerprint } : {}),
           planSteer: {
             needsRediscovery: steered.needsRediscovery,
             reasonCodes: steered.reasonCodes,
+            fullReplace: steered.fullReplace === true,
           },
         },
       };
@@ -173,6 +192,65 @@ export async function executeRuntimeResume(
           storePlanFingerprint,
         })
       : { reasonCodes: [] as string[] };
+
+  // C6 — hard block stale Build when both fingerprints are present.
+  if (
+    decision === "approve" &&
+    (parsed.target === "plan" || parsed.target == null) &&
+    "fresh" in freshness &&
+    freshness.fresh === false &&
+    parsed.approvedPlanFingerprint &&
+    storePlanFingerprint
+  ) {
+    return runtimeRunResultSchema.parse({
+      schemaVersion: 1,
+      runId: parsed.runId,
+      status: "failed",
+      resumeReenter: plan.reenter,
+      planFresh: false,
+      planFingerprint: storePlanFingerprint,
+      reasonCodes: [
+        ...(plan.reasonCodes ?? []),
+        ...freshness.reasonCodes,
+        "plan_stale_build_blocked",
+        "runtime_resume_completed",
+      ],
+    });
+  }
+
+  const clearContextCodes: string[] = [];
+  if (
+    decision === "approve" &&
+    parsed.clearContextOnBuild === true &&
+    hydrateSnapshot
+  ) {
+    const cleared = applyClearContextOnBuild({
+      slices: hydrateSnapshot.slices as Record<string, unknown>,
+    });
+    hydrateSnapshot = {
+      ...hydrateSnapshot,
+      slices: cleared.slices,
+    };
+    clearContextCodes.push(...cleared.reasonCodes);
+  }
+
+  // W9 — opt-in living revise for this Build/execute campaign.
+  if (
+    decision === "approve" &&
+    parsed.target === "plan" &&
+    hydrateSnapshot &&
+    parsed.livingPlanReviseEnabled === true
+  ) {
+    hydrateSnapshot = {
+      ...hydrateSnapshot,
+      slices: {
+        ...hydrateSnapshot.slices,
+        livingPlanReviseEnabled: true,
+        livingPlanReviseCount: 0,
+      },
+    };
+    clearContextCodes.push("plan_living_revise_enabled");
+  }
 
   const settleCodes: string[] = [];
   // Mutation approve: settle the pending tool, then continue the turn loop
@@ -253,6 +331,7 @@ export async function executeRuntimeResume(
       ...result.reasonCodes,
       ...(plan.reasonCodes ?? []),
       ...freshness.reasonCodes,
+      ...clearContextCodes,
       ...replateCodes,
       ...steerCodes,
       ...settleCodes,

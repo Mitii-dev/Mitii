@@ -8,11 +8,17 @@ import {
   type ToolGrant,
   type VerificationRequirement,
 } from "../../../modules/decision-policy";
+import type { PlanArtifact } from "../../../modules/planning";
 import { PROMPT_CONSTRUCTION_SCHEMA_VERSION } from "../../../modules/prompt-construction";
 import type { PromptConstructionInput } from "../../../modules/prompt-construction";
 import type { ContextBundle } from "../../contracts/enrich/ContextBundle";
 import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { TaskList } from "../../../modules/task-list";
+import {
+  getPhase,
+  serializePlanExecutionPack,
+  type CampaignState,
+} from "../campaign";
 import { formatTaskListForBriefcase } from "../task/FormatTaskListForBriefcase";
 
 const EVIDENCE = new Set([
@@ -75,6 +81,12 @@ export function mapSketchToPromptConstructionInput(input: {
   taskList?: TaskList;
   contextWindowTokens?: number;
   conversation?: Array<{ role: string; content: string }>;
+  /** Plan mode / route=plan: never pressure update_todos (W3b). */
+  allowTodoTool?: boolean;
+  hasPlanArtifact?: boolean;
+  /** When present on execute, prefer getPhase mini-pack over full desk dump (W8). */
+  planArtifact?: PlanArtifact;
+  campaignState?: CampaignState;
 }): PromptConstructionInput {
   const route = mapRoute(input.decision.route);
   const evidence = mapEvidence(
@@ -111,7 +123,10 @@ export function mapSketchToPromptConstructionInput(input: {
     warnings: [],
   };
 
-  const taskFmt = formatTaskListForBriefcase(input.taskList);
+  const taskFmt = formatTaskListForBriefcase(input.taskList, {
+    allowTodoTool: input.allowTodoTool,
+    hasPlanArtifact: input.hasPlanArtifact,
+  });
   const pinnedPaths = input.contextBundle?.pinnedPaths ?? [];
   const focusPaths = input.contextBundle?.focusPaths ?? [];
   const repoItems = input.contextBundle?.repoContext?.items ?? [];
@@ -208,7 +223,17 @@ export function mapSketchToPromptConstructionInput(input: {
         }
       : undefined;
 
-  const planText = taskFmt.promptBlock;
+  const pack =
+    input.planArtifact && mapRoute(input.decision.route) === "execute"
+      ? getPhase({
+          plan: input.planArtifact,
+          campaign: input.campaignState,
+          n: "active",
+        })
+      : undefined;
+  const packText = pack ? serializePlanExecutionPack(pack) : undefined;
+  // Prefer phase mini-pack on execute; desk promptBlock remains for plan dig / no plan.
+  const planText = packText ?? taskFmt.promptBlock;
   const tokens = Math.max(4_096, input.contextWindowTokens ?? 80_000);
   const maxOut = Math.min(8_192, Math.max(256, Math.floor(tokens * 0.1)));
 

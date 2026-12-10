@@ -57,6 +57,32 @@ describe('formatPlanAsMarkdown', () => {
     expect(md).toContain('### 1. Change');
     expect(md).toContain('`test/shared/session/BaseSession.ts`');
   });
+
+  it('renders a Mermaid phase flowchart when multiple phases exist', () => {
+    const plan = samplePlan();
+    plan.phases.push({
+      id: 'phase-2',
+      name: 'Verify',
+      purpose: 'Prove',
+      dependencies: ['phase-1'],
+      successCriteria: ['green'],
+      steps: [
+        {
+          id: 'step-2',
+          intent: 'Run checks',
+          targetRefs: [],
+          actionSummary: 'tsc',
+          expectedOutcome: 'pass',
+          riskLevel: 'low' as const,
+        },
+      ],
+    });
+    const md = formatPlanAsMarkdown(plan);
+    expect(md).toContain('## Flow');
+    expect(md).toContain('```mermaid');
+    expect(md).toContain('P1[Change]');
+    expect(md).toContain('P1 --> P2');
+  });
 });
 
 describe('promotePlainPlanText', () => {

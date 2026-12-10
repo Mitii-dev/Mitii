@@ -119,7 +119,13 @@ export const DesktopResumeBodySchema = z.object({
     }),
   ),
   planDecision: lenient(
-    z.object({ decision: z.enum(['approved', 'rejected', 'edited']) }),
+    z.object({
+      decision: z.enum(['approved', 'rejected', 'edited']),
+      /** Drop dig transcript on Build (D21); desktop defaults true. */
+      clearContextOnBuild: z.boolean().optional(),
+      /** W9 / D19 — opt-in bounded living plan revise during execute. */
+      livingPlanReviseEnabled: z.boolean().optional(),
+    }),
   ),
   grantExpansion: lenient(
     z.object({

@@ -5,6 +5,7 @@ import {
   buildBudgetWallResetMessage,
   mapLegacyContinueReason,
   shouldOfferBudgetWallContinue,
+  shouldResetContinueOverrideCount,
   CONTINUE_REASONS,
 } from "../../helpers/gates";
 
@@ -76,6 +77,34 @@ describe("§10.3 continue reason trim", () => {
       shouldOfferBudgetWallContinue({
         continueOverrideCount: 4,
         maxContinueOverrides: 4,
+      }),
+    ).toBe(false);
+  });
+
+  it("resets override streak only after mutation progress", () => {
+    expect(
+      shouldResetContinueOverrideCount({
+        continueOverrideCount: 3,
+        batchHadSuccessfulMutation: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldResetContinueOverrideCount({
+        continueOverrideCount: 2,
+        batchHadSuccessfulGitWrite: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldResetContinueOverrideCount({
+        continueOverrideCount: 3,
+        batchHadSuccessfulMutation: false,
+        batchHadSuccessfulGitWrite: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldResetContinueOverrideCount({
+        continueOverrideCount: 0,
+        batchHadSuccessfulMutation: true,
       }),
     ).toBe(false);
   });

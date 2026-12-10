@@ -16,6 +16,11 @@ export function buildPlanningInputFromRuntime(params: {
   decision: RuntimeDecisionSketch;
   mode: "ask" | "plan" | "agent";
   discoveryBrief?: DiscoveryBrief;
+  /**
+   * W6 — when dig already ran in runtime, skip Planning's Discover phase
+   * (mirrors former engine enrichment `skipDiscover: true`).
+   */
+  skipDiscover?: boolean;
 }): PlanningInput {
   const { pack, assessment, decision, mode } = params;
   const query = pack?.request?.text ?? pack?.requestText ?? "";
@@ -30,12 +35,7 @@ export function buildPlanningInputFromRuntime(params: {
   const planningRoute =
     route === "plan" || route === "execute" ? route : "plan";
 
-  const clarity =
-    assessment.clarityConfidence === "low"
-      ? "unclear"
-      : assessment.clarityConfidence === "medium"
-        ? "partially_clear"
-        : "clear";
+  const clarity = mapClarity(assessment.clarityConfidence);
 
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
@@ -76,5 +76,37 @@ export function buildPlanningInputFromRuntime(params: {
     ...(params.discoveryBrief
       ? { discoveryBrief: params.discoveryBrief }
       : {}),
+    ...(params.skipDiscover || params.discoveryBrief
+      ? {
+          strategyOverride: {
+            schemaVersion: 1 as const,
+            strategy: "discover_and_plan" as const,
+            rationale: params.discoveryBrief
+              ? "Runtime discovery pass already produced a DiscoveryBrief."
+              : "Host requested skipDiscover after external dig.",
+            skipDiscover: true,
+            useBuildEvidence: false,
+          },
+        }
+      : {}),
   };
+}
+
+/** Map Officer clarityConfidence (0–1 number or legacy enum) → plan clarity. */
+export function mapClarity(
+  clarityConfidence: unknown,
+): "clear" | "partially_clear" | "unclear" {
+  if (typeof clarityConfidence === "number" && Number.isFinite(clarityConfidence)) {
+    if (clarityConfidence >= 0.75) return "clear";
+    if (clarityConfidence >= 0.45) return "partially_clear";
+    return "unclear";
+  }
+  const raw = String(clarityConfidence ?? "")
+    .trim()
+    .toLowerCase();
+  if (raw === "low" || raw === "unclear") return "unclear";
+  if (raw === "medium" || raw === "partial" || raw === "partially_clear") {
+    return "partially_clear";
+  }
+  return "clear";
 }

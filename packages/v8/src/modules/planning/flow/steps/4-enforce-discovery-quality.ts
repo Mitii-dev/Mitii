@@ -73,8 +73,27 @@ export function enforceDiscoveryQualityStep(
     !scopeAlreadyChosen &&
     !needsScopeFork
   ) {
+    // D17 soft dig-stuck: keep discover_and_plan (no A/B/C) but guarantee
+    // openQuestions so the saved plan surfaces under-specified decisions.
+    drafted = draftPlan({
+      ...prepareDraftInput(
+        {
+          ...state.parsed,
+          discoveryBrief: thinDiscoveryBriefForClarify(
+            state.parsed.discoveryBrief,
+            [
+              "What concrete files, symbols, and verify commands should each improvement cover?",
+              "Which outcome is in scope this turn, and what must stay unchanged?",
+            ],
+          ),
+        },
+        strategyDecision,
+      ),
+      strategy: strategyDecision,
+    });
+    draftReasonCodes.push("plan_discovery_soft_open_questions");
     draftWarnings.push(
-      "Kept discovery-grounded plan for a clear single-outcome ask instead of forcing harness A/B/C clarify.",
+      "Soft dig incomplete — kept plan with openQuestions instead of harness A/B/C clarify.",
     );
   }
 

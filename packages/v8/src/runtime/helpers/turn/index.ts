@@ -12,3 +12,5 @@ export type {
 } from "./MapGateVerdictToTurnGate";
 export { settleToolCallWithCache } from "./SettleToolCallWithCache";
 export { settleApprovedMutationOnResume } from "./SettleApprovedMutationOnResume";
+export { runTurnLoopToolCalls } from "./RunTurnLoopToolCalls";
+export { forceTurnLoopFinalAnswer } from "./ForceTurnLoopFinalAnswer";

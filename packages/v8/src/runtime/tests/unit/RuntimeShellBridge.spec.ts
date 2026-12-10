@@ -154,6 +154,47 @@ describe("runtime shell bridge", () => {
     expect(adapted.message).not.toBe("go ahead");
   });
 
+  it("adaptEngineResumeToRuntime maps plan Build clearContextOnBuild (D21)", () => {
+    const adapted = adaptEngineResumeToRuntime({
+      input: {
+        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+        runId: "r-build",
+        planDecision: {
+          decision: "approved",
+          clearContextOnBuild: true,
+        },
+      },
+      fallbackMessage: "migrate packages/cases",
+      mode: "plan",
+    });
+    expect(adapted).toMatchObject({
+      decision: "approve",
+      target: "plan",
+      clearContextOnBuild: true,
+    });
+  });
+
+  it("adaptEngineResumeToRuntime maps livingPlanReviseEnabled (W9)", () => {
+    const adapted = adaptEngineResumeToRuntime({
+      input: {
+        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+        runId: "r-living",
+        planDecision: {
+          decision: "approved",
+          clearContextOnBuild: true,
+          livingPlanReviseEnabled: true,
+        },
+      },
+      fallbackMessage: "migrate packages/cases",
+      mode: "plan",
+    });
+    expect(adapted).toMatchObject({
+      decision: "approve",
+      target: "plan",
+      livingPlanReviseEnabled: true,
+    });
+  });
+
   it("preferRuntimeShell routes engine.start through runtime", async () => {
     const llm = new EchoLlmPort();
     const { engine, runtime } = composeAgentEngine({

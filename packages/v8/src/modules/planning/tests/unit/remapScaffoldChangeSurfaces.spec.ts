@@ -38,6 +38,30 @@ describe("resolveScaffoldPackageMapping", () => {
       }),
     ).toBeUndefined();
   });
+
+  it("does not invent packages/cases for migrate/layout canonicalize asks", () => {
+    expect(
+      resolveScaffoldPackageMapping({
+        objective:
+          "Migrate mitii-bench's older case / folder layout into a clean, canonical structure — keep all 273 case IDs, rewrite writers/loaders, do not invent a new packages/cases tree.",
+        filesRead: [
+          { path: "packages/runner/src/catalog.js", reason: "discovery_tool_read" },
+          { path: "packages/runner/src/cli.js", reason: "discovery_tool_read" },
+        ],
+      }),
+    ).toBeUndefined();
+  });
+
+  it("does not remap on migrate alone even with runner filesRead", () => {
+    expect(
+      resolveScaffoldPackageMapping({
+        objective: "migrate cases folder structure under cases/",
+        filesRead: [
+          { path: "packages/runner/src/index.js", reason: "discovery_tool_read" },
+        ],
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe("remapScaffoldChangeSurfaces", () => {

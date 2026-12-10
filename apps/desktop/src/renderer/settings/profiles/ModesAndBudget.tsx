@@ -16,6 +16,35 @@ export function ModesAndBudget({ m }: { m: ProfileSettingsModel }) {
   return (
     <>
       <SettingsSection
+        title="Default composer mode"
+        description="Mode for new chats (G7). Set Plan for a planning-first habit."
+      >
+        <div className="field-grid">
+          <Field id="defaultMode" label="New chat starts in">
+            <select
+              id="defaultMode"
+              value={props.draft.ui.defaultMode ?? 'ask'}
+              onChange={(e) => {
+                const defaultMode = e.target.value as
+                  | 'ask'
+                  | 'plan'
+                  | 'agent';
+                props.patch({
+                  ui: {
+                    ...props.draft.ui,
+                    defaultMode,
+                  },
+                });
+              }}
+            >
+              <option value="ask">Ask</option>
+              <option value="plan">Plan</option>
+              <option value="agent">Agent</option>
+            </select>
+          </Field>
+        </div>
+      </SettingsSection>
+      <SettingsSection
         title="Mode defaults"
         description="Ask, Plan, and Agent defaults for this profile’s workspace settings."
       >

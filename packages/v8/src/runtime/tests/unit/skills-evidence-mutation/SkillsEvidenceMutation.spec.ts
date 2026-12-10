@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  LARGE_PLANNING_SKILL_ID,
   MEDIUM_PLANNING_SKILL_ID,
   resolvePreferredSkillIdsForRun,
   selectSkillsForEnrichment,
@@ -18,13 +19,16 @@ import {
 } from "../../../helpers/mutation-cache";
 
 describe("skills helpers", () => {
-  it("prefers medium-planning for medium plan/execute", () => {
+  it("prefers band planning skills for plan/execute", () => {
     expect(
       resolvePreferredSkillIdsForRun({ taskSize: "medium", route: "execute" }),
     ).toEqual([MEDIUM_PLANNING_SKILL_ID]);
     expect(
       resolvePreferredSkillIdsForRun({ taskSize: "small", route: "execute" }),
     ).toEqual([]);
+    expect(
+      resolvePreferredSkillIdsForRun({ taskSize: "large", route: "execute" }),
+    ).toEqual([LARGE_PLANNING_SKILL_ID]);
   });
 
   it("skips enrichment when skills port is absent", async () => {

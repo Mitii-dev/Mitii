@@ -62,16 +62,15 @@ export const V8_ENGINE_THRESHOLDS = {
   maxChangeImpactNudges: 1,
   /**
    * Soft nudge after this many read-only tool turns with zero mutations when
-   * a plan was already drafted this run (visible/internal). Tighter than the
-   * general maxReadOnlyTurnsBeforeMutationNudge so plan-then-finish does not
-   * rediscover forever.
+   * a plan was already drafted this run (visible/internal). Softer than the
+   * old `2` so plan→Build→execute can read a first slice before Continue.
    */
-  maxReadOnlyTurnsBeforeMutationNudgeAfterPlan: 2,
+  maxReadOnlyTurnsBeforeMutationNudgeAfterPlan: 6,
   /**
    * Soft mutation nudges allowed before offering host Continue (unfulfilled).
-   * Does not claim edits are done — asks to continue patching or stop.
+   * Prefer in-loop nudge on the first post-Build slice (W5 / D4).
    */
-  maxSoftMutationNudgesBeforeContinue: 1,
+  maxSoftMutationNudgesBeforeContinue: 2,
   /**
    * Free discovery tool turns allowed before binding to a trusted seed.
    * After a trusted seed, binding uses the tighter step gate instead.

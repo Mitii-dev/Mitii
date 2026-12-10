@@ -285,7 +285,10 @@ export function settingsToMitiiConfigFile(
   const payload: Record<string, unknown> = {
     provider: settings.provider.type,
     providerPreset: settings.provider.preset,
-    defaultMode: 'ask',
+    defaultMode:
+      settings.ui.defaultMode === 'plan' || settings.ui.defaultMode === 'agent'
+        ? settings.ui.defaultMode
+        : 'ask',
   };
   const model = normalizeDesktopProviderModel(
     settings.provider.model,

@@ -9,6 +9,7 @@ export {
   serializeWorkingSetChecklistLines,
   WORKING_SET_MARKER,
 } from "./flow/steps/5-serialize";
+export type { TaskListSerializeOptions } from "./flow/steps/5-serialize";
 export {
   collectCompletedTaskPaths,
   extractDiagnosticCodeHint,

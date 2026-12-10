@@ -48,12 +48,15 @@ export function draftPlan(
     ? []
     : resolveTargetRefs(evidence, discoveryBrief);
   const objective = buildObjective(input.query, evidence);
-  const openQuestions = buildOpenQuestions(
-    evidence,
-    input.processHints,
-    discoveryBrief,
-    clarify,
-  );
+  // Dig readiness gaps stay on discoveryReadiness — not user openQuestions.
+  const openQuestions = uniqueStrings(
+    buildOpenQuestions(
+      evidence,
+      input.processHints,
+      discoveryBrief,
+      clarify,
+    ),
+  ).slice(0, 12);
   const skillPhaseHints = clarify
     ? []
     : extractSkillPhaseHints(input.skills ?? []);
@@ -85,9 +88,20 @@ export function draftPlan(
     clarify,
   });
 
+  const skillIds = uniqueStrings(
+    (input.skills ?? []).map((skill) => skill.id).filter(Boolean),
+  ).slice(0, 16);
+  const helpers = uniqueStrings([
+    ...(discoveryBrief?.verificationHints ?? [])
+      .map((hint) => hint.command?.trim() ?? "")
+      .filter((command) => command.length > 0),
+    ...buildVerification(evidence).commands,
+  ]).slice(0, 16);
+
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
     objective,
+    findings: [],
     assumptions: buildAssumptions(evidence),
     openQuestions,
     contextReviewed: mergeContextReviewed(
@@ -117,5 +131,23 @@ export function draftPlan(
     rollback: buildRollback(evidence, changeImpact),
     approvalRequired,
     processHintsApplied: [...(input.processHints ?? [])],
+    ...(discoveryBrief?.readiness
+      ? {
+          discoveryReadiness: {
+            progressPct: discoveryBrief.readiness.progressPct,
+            status: discoveryBrief.readiness.status,
+            gaps: [...discoveryBrief.readiness.gaps],
+          },
+        }
+      : {}),
+    ...(skillIds.length > 0 || helpers.length > 0
+      ? {
+          capabilities: {
+            skillIds,
+            mcpIds: [],
+            helpers,
+          },
+        }
+      : {}),
   };
 }

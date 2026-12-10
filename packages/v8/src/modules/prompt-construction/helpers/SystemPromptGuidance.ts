@@ -173,10 +173,14 @@ export function buildPlanGuidance(
     return [
       planText.trim(),
       "The plan above is attached for execution — do not stop after summarizing it. Call apply_patch (or other mutation tools) for Change steps now.",
+      "Prefer plan-step / phase progress over inventing a parallel update_todos checklist.",
     ].join("\n");
   }
+  if (decision.route === "plan") {
+    return "Draft a concrete plan (Change+Verify with observed targetRefs). Do not call update_todos. Stop for host Build when the plan is ready.";
+  }
   if (decision.planningDepth === "visible") {
-    return "Provide a concise visible plan before substantive work. Keep the live checklist aligned with executable Change/Verify work via update_todos. After the plan, mutate immediately — do not end the turn on planning alone.";
+    return "Provide a concise visible plan before substantive work. Align the execute desk with Change/Verify steps after Build — do not tax the turn with update_todos while still planning. After an approved plan, mutate immediately — do not end the turn on planning alone.";
   }
   if (decision.planningDepth === "internal") {
     return "Plan internally; do not emit a lengthy visible plan unless asked. Proceed to mutation tools for Change work in the same run.";

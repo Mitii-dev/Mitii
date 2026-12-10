@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { PlanArtifact } from "@mitii/sdk";
-import { serializePlanText } from "@mitii/sdk";
+import { serializePlanText, shortPlanTitle } from "@mitii/sdk";
 
 export const PLAN_STORE_DIR = "plans" as const;
 
@@ -125,7 +125,7 @@ export function savePlanToWorkspace(options: SavePlanOptions): SavePlanResult {
   writeFileSync(
     markdownPath,
     [
-      `# ${options.plan.objective}`,
+      `# ${shortPlanTitle(options.plan.objective)}`,
       "",
       `- Saved: ${savedAt}`,
       `- Source: ${options.source}`,

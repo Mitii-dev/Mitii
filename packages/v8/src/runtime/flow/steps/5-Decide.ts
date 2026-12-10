@@ -4,9 +4,11 @@ import {
   type GrantProfile,
   type ToolGrant,
 } from "../../../modules/decision-policy";
+import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import { selectRouteBody } from "../../helpers/routes";
 import type { RouteBodyPlan } from "../../helpers/routes";
+import { getPhase, type CampaignState } from "../../helpers/campaign";
 import { scopesFromVerdict } from "../../helpers/grant/ScopesFromVerdict";
 import { hasOpenExecutionChecklist } from "../../helpers/task";
 import { captureVerificationBaseline } from "../../helpers/verify/CaptureVerificationBaseline";
@@ -84,6 +86,9 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
     askUser: assessment.askUserSuggested ?? assessment.askUser,
     risk: assessment.risk,
     difficulty: assessment.difficulty,
+    // D8 — plate depth uses taskBand/scope, not planningHint alone.
+    taskBand: assessment.taskBand,
+    scope: assessment.scope,
     userQuestions: assessment.userQuestions,
     clarificationQuestions: assessment.clarificationQuestions,
     turnKind: ctx.input.turnKind ?? "new",
@@ -106,11 +111,24 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
   });
 
   const scopes = scopesFromVerdict(pack?.scope);
-  const mcpIds =
-    pack?.pins?.mcpIds ??
-    ctx.input.requiredMcpServerIds ??
-    ctx.input.mcpServerIds ??
-    [];
+  const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
+  const campaignState = ctx.store.getSlice<CampaignState>("campaignState");
+  const phasePack =
+    planArtifact && wireRoute === "execute"
+      ? getPhase({
+          plan: planArtifact,
+          campaign: campaignState,
+          n: "active",
+        })
+      : undefined;
+  const mcpIds = [
+    ...new Set([
+      ...(pack?.pins?.mcpIds ?? []),
+      ...(phasePack?.mcpIds ?? []),
+      ...(ctx.input.requiredMcpServerIds ?? []),
+      ...(ctx.input.mcpServerIds ?? []),
+    ]),
+  ];
 
   const compiled = compileGrantFromPlate({
     grantProfile: plate.grantProfile as GrantProfile,

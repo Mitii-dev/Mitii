@@ -168,6 +168,8 @@ export function buildDiscoveryPrompt(params: {
   query: string;
   objective: string;
   preferredPaths?: readonly string[];
+  /** Cheap top-level / corpus sketch — dig must ground layout claims here. */
+  workspaceSketch?: string;
   shapedDiscovery?: {
     preferredPathsLabel?: string;
     discoverySystemHint?: string;
@@ -186,13 +188,22 @@ export function buildDiscoveryPrompt(params: {
           ...preferred.map((path) => `- ${path}`),
         ].join("\n")
       : undefined;
+  const sketch = params.workspaceSketch?.trim();
+  const sketchBlock =
+    sketch && sketch.length > 0
+      ? ["Workspace sketch (observed on disk — treat as ground truth):", sketch].join(
+          "\n",
+        )
+      : undefined;
   return {
     system: [
       "You are doing a bounded read-only discovery pass.",
       "Find the concrete files, symbols/functions, and verification checks for the request.",
       "Use only read/search/symbol tools. Do not mutate files, run writes, or draft a plan.",
       "When preferred paths are listed, read those first before exploring elsewhere.",
+      "Prefer search_files for text, structural_search for AST shapes, and glob_files for path patterns.",
       "After reading entrypoints, use document_symbol or goto_definition to name the key functions/types to change.",
+      "If a workspace sketch is provided, do not claim folders are missing when they appear there.",
       "If <pre_read_evidence> is present, those file bodies are already available — do not re-read them unless a nextStartLine/uncovered range is required.",
       params.shapedDiscovery?.discoverySystemHint,
       "Stop after you have identified concrete change surfaces (paths + symbols) and how to verify them.",
@@ -202,6 +213,7 @@ export function buildDiscoveryPrompt(params: {
     user: [
       `Request: ${params.query}`,
       `Objective: ${params.objective}`,
+      sketchBlock,
       preferredBlock,
       "Read the most relevant entrypoints and nearby tests, then stop.",
     ]

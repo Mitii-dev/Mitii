@@ -18,7 +18,9 @@ import {
   ChatThreadSummarySchema,
   CheckpointItemViewSchema,
   MemoryItemViewSchema,
+  ConvergeOfferViewSchema,
   PlanViewSchema,
+  RunOfferViewSchema,
   ReviewDiffViewSchema,
   ReviewFindingViewSchema,
   RunFileChangesViewSchema,
@@ -132,6 +134,10 @@ export const HostToWebviewMessageSchema = z.discriminatedUnion('type', [
     plan: PlanViewSchema.nullable().optional(),
     /** Explicit pending-plan handoff state for the active thread. */
     pendingPlan: PlanViewSchema.nullable().optional(),
+    /** W10 — non-skipped converge offer after Agent finish. */
+    converge: ConvergeOfferViewSchema.nullable().optional(),
+    /** Verification repair / Continue CTA from resolveCampaignSurface. */
+    offer: RunOfferViewSchema.nullable().optional(),
   }),
   z.object({ type: z.literal('run.cancelled') }),
   z.object({ type: z.literal('error'), message: z.string() }),

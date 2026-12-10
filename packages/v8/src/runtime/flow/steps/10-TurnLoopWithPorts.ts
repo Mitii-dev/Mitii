@@ -4,31 +4,20 @@ import { evaluateSoftRails } from "../../helpers/rails";
 import { countTurnHeartbeats } from "../../helpers/heartbeat/CountTurnHeartbeats";
 import type { ToolInvocationRecord } from "../../helpers/tool-journal";
 import {
-  evaluateAfterToolGate,
   evaluateOnBudgetGate,
   mapGateVerdictToTurnGate,
   resolveBudgetHardWall,
 } from "../../helpers/turn";
-import { settleToolCallWithCache } from "../../helpers/turn/SettleToolCallWithCache";
 import { applyTurnLoopMutationResume } from "../../helpers/turn/ApplyTurnLoopMutationResume";
 import { resolveMaxPortTurns } from "../../helpers/turn/ResolveMaxPortTurns";
-import {
-  extractProcessExitCode,
-  formatToolMessageContent,
-  parseRecoveredArgs,
-  previewToolOutput,
-  recordToolSummary,
-} from "../../helpers/turn/TurnLoopToolEventHelpers";
-import {
-  recoverLeakedToolCallsFromMarkup,
-  summarizeToolCall,
-} from "../../helpers/tool-recovery";
+import { forceTurnLoopFinalAnswer } from "../../helpers/turn/ForceTurnLoopFinalAnswer";
+import { runTurnLoopToolCalls } from "../../helpers/turn/RunTurnLoopToolCalls";
+import { parseRecoveredArgs } from "../../helpers/turn/TurnLoopToolEventHelpers";
+import { recoverLeakedToolCallsFromMarkup } from "../../helpers/tool-recovery";
 import {
   mergeRuntimeModelUsage,
   pushRuntimeModelStreamEvent,
   pushRuntimeModelTurnEvent,
-  pushRuntimeToolCompletedEvent,
-  pushRuntimeToolStartedEvent,
 } from "../../helpers/events/PushRuntimeModelEvents";
 import { pushRuntimeProgressEvents } from "../../helpers/events/PushRuntimeProgressEvents";
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
@@ -38,10 +27,10 @@ import type {
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
-import { checkToolAgainstGrant } from "../../tools/CheckToolAgainstGrant";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
-import { isGrantDenyReason } from "../../tools/GrantDenyReasons";
+import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
+import type { CampaignState } from "../../helpers/campaign";
 import type { ContextBundleSketch } from "./9-EnrichContext";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { StepContext } from "./StepContext";
@@ -92,6 +81,8 @@ export async function turnLoopWithPorts(
     (ctx.store.getSlice<{ contextWindowTokens?: number }>("windowPolicy")
       ?.contextWindowTokens as number | undefined) ?? undefined;
 
+  const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
+  const campaignState = ctx.store.getSlice<CampaignState>("campaignState");
   const packed = packTurnOrBriefcase({
     message: ctx.input.message,
     grant,
@@ -104,6 +95,8 @@ export async function turnLoopWithPorts(
     ...(ctx.input.conversation?.length
       ? { conversation: ctx.input.conversation }
       : {}),
+    ...(planArtifact ? { planArtifact } : {}),
+    ...(campaignState ? { campaignState } : {}),
   });
 
   let journal =
@@ -122,19 +115,17 @@ export async function turnLoopWithPorts(
   let gate: TurnLoopGateSketch | undefined;
   const sink = deps.eventSink;
 
-  // Real Context Usage: emit prompt_ready with PromptConstruction budget once
-  // the briefcase is packed (early stub has no sections).
   if (packed.promptBudget) {
     ctx.store.setSlice("promptBudget", packed.promptBudget);
     if (packed.promptStatus) {
       ctx.store.setSlice("promptStatus", packed.promptStatus);
     }
-    const runId =
+    const progressRunId =
       (ctx.store.getSlice<string>("runId") as string | undefined) ??
       ctx.input.runId ??
       "runtime";
     pushRuntimeProgressEvents(sink, {
-      runId,
+      runId: progressRunId,
       at: new Date().toISOString(),
       phase: "prompt_ready",
       promptBudget: packed.promptBudget,
@@ -263,16 +254,12 @@ export async function turnLoopWithPorts(
             "turn_loop_recovered_leaked_tools",
             `turn_loop_recovered_${toolCalls.length}`,
           );
-          // Do not keep leaked markup as the final answer once recovered.
           assistantText = "";
         }
       }
 
       if (toolCalls.length === 0) break;
 
-      // Providers require assistant.tool_calls before role:tool results.
-      // Drop co-emitted prose so a failed/empty follow-up cannot finish as
-      // "We need to call…" mid-reasoning from this turn.
       assistantText = "";
       messages.push({
         role: "assistant",
@@ -290,262 +277,58 @@ export async function turnLoopWithPorts(
         readonlyToolTurns += 1;
       }
 
-      for (const call of toolCalls) {
-        toolCallCount += 1;
-        const effect = classifyToolEffect(call.toolId);
-        if (effect === "mutate") usedMutationTool = true;
-        const invocationId = call.callId || `inv_${journal.length + 1}`;
-        const summary =
-          summarizeToolCall(call.toolId, call.args)?.trim() || undefined;
-        if (summary) {
-          recordToolSummary(toolSummaries, invocationId, { summary });
-        }
-        if (sink) {
-          liveToolEvents = true;
-          pushRuntimeToolStartedEvent(sink, {
-            runId,
-            callId: invocationId,
-            toolName: call.toolId,
-            ...(summary ? { summary } : {}),
-          });
-        }
-        const check = checkToolAgainstGrant({
-          toolId: call.toolId,
-          grant,
-          effect,
-        });
-        if (!check.ok) {
-          denials.push(check.reason ?? "tool_not_allowed");
-          const denyReason =
-            check.reason && isGrantDenyReason(check.reason)
-              ? check.reason
-              : undefined;
-          gate = mapGateVerdictToTurnGate(
-            evaluateAfterToolGate({
-              runId,
-              mode: ctx.mode,
-              route: decision?.route,
-              effect,
-              grant,
-              toolId: call.toolId,
-              denyReason,
-              enableExtendedGates: deps.enableExtendedGates === true,
-            }),
-            {
-              toolId: call.toolId,
-              invocationId,
-            },
-          );
-          const denyPreview = (check.reason ?? "tool_not_allowed").slice(0, 1_000);
-          recordToolSummary(toolSummaries, invocationId, {
-            summary,
-            reasonCode: denyPreview.slice(0, 80),
-            outputPreview: denyPreview,
-          });
-          messages.push({
-            role: "tool",
-            toolCallId: invocationId,
-            content: JSON.stringify({
-              ok: false,
-              reason: check.reason ?? "tool_not_allowed",
-            }),
-          });
-          if (sink) {
-            pushRuntimeToolCompletedEvent(sink, {
-              runId,
-              callId: invocationId,
-              toolName: call.toolId,
-              status: "failed",
-              ...(summary ? { summary } : {}),
-              reasonCode: denyPreview.slice(0, 80),
-              outputPreview: denyPreview,
-            });
-          }
-          if (gate) {
-            reasonCodes.push(...gate.reasonCodes);
-            break;
-          }
-          continue;
-        }
-
-        const hubGate = mapGateVerdictToTurnGate(
-          evaluateAfterToolGate({
-            runId,
-            mode: ctx.mode,
-            route: decision?.route,
-            effect,
-            grant,
-            toolId: call.toolId,
-            needsExternalSideEffectApproval: effect === "external",
-            enableExtendedGates: deps.enableExtendedGates === true,
-          }),
-          {
-            toolId: call.toolId,
-            invocationId,
-          },
-        );
-        if (hubGate) {
-          gate = hubGate;
-          reasonCodes.push(...hubGate.reasonCodes);
-          messages.push({
-            role: "tool",
-            toolCallId: invocationId,
-            content: JSON.stringify({
-              ok: false,
-              reason: "pending_approval",
-              toolId: call.toolId,
-            }),
-          });
-          ctx.store.setSlice("pendingMutationApproval", {
-            toolId: call.toolId,
-            invocationId: hubGate.invocationId,
-            args: call.args,
-          });
-          // Persist transcript so approve resume settles + continues (no rediscover).
-          ctx.store.setSlice("turnLoopMessages", messages);
-          recordToolSummary(toolSummaries, invocationId, {
-            summary,
-            reasonCode: "pending_approval",
-            outputPreview: "pending_approval",
-          });
-          if (sink) {
-            pushRuntimeToolCompletedEvent(sink, {
-              runId,
-              callId: invocationId,
-              toolName: call.toolId,
-              status: "skipped",
-              ...(summary ? { summary } : {}),
-              reasonCode: "pending_approval",
-            });
-          }
-          break;
-        }
-
-        const settled = await settleToolCallWithCache({
-          journal,
-          toolCache,
-          store: ctx.store,
-          toolId: call.toolId,
-          args: call.args,
-          effect,
-          invocationId,
-          execute: deps.tools
-            ? () =>
-                deps.tools!.execute({
-                  toolId: call.toolId,
-                  args: call.args,
-                  grant,
-                  invocationId,
-                })
-            : undefined,
-        });
-        journal = settled.journal;
-        reasonCodes.push(...settled.reasonCodes);
-        if (settled.denial) denials.push(settled.denial);
-
-        const cached =
-          toolCache.get(invocationId) ??
-          toolCache.getByContent(call.toolId, call.args);
-        const toolOk = cached?.ok ?? settled.status === "succeeded";
-        const failReason = settled.denial ?? cached?.reasonCode;
-        const outputPreview = previewToolOutput(
-          cached?.output,
-          failReason,
-          toolOk,
-        );
-        const processExitCode = extractProcessExitCode(cached?.output);
-        recordToolSummary(toolSummaries, invocationId, {
-          summary,
-          ...(failReason ? { reasonCode: failReason.slice(0, 80) } : {}),
-          ...(outputPreview ? { outputPreview } : {}),
-          ...(typeof processExitCode === "number"
-            ? { exitCode: processExitCode }
-            : {}),
-        });
-        if (sink) {
-          pushRuntimeToolCompletedEvent(sink, {
-            runId,
-            callId: invocationId,
-            toolName: call.toolId,
-            status: toolOk ? "succeeded" : "failed",
-            ...(summary ? { summary } : {}),
-            ...(failReason ? { reasonCode: failReason.slice(0, 80) } : {}),
-            ...(outputPreview ? { outputPreview } : {}),
-          });
-        }
-        messages.push({
-          role: "tool",
-          toolCallId: invocationId,
-          content: formatToolMessageContent(cached?.output, {
-            ok: toolOk,
-            reason: failReason,
-            status: settled.status,
-          }),
-        });
+      toolCallCount += toolCalls.length;
+      const batch = await runTurnLoopToolCalls({
+        toolCalls,
+        grant,
+        runId,
+        mode: ctx.mode,
+        route: decision?.route,
+        store: ctx.store,
+        journal,
+        messages,
+        toolSummaries,
+        denials,
+        reasonCodes,
+        toolCache,
+        tools: deps.tools,
+        enableExtendedGates: deps.enableExtendedGates === true,
+        sink,
+      });
+      journal = batch.journal;
+      messages = batch.messages;
+      if (batch.usedMutationTool) usedMutationTool = true;
+      if (batch.liveToolEvents) liveToolEvents = true;
+      if (batch.gate) {
+        gate = batch.gate;
+        break;
       }
     }
 
-    // Ask/research: burn-out with no final text → prose synthesis (no tools).
-    // Write/execute: mutation nudge above already kept tools; only fall back to
-    // prose if still empty after that (never tell a write run to "stop tools").
     if (
       !gate &&
       !ctx.store.isCancelling() &&
       toolCallCount > 0 &&
       assistantText.trim().length === 0
     ) {
-      const synthPrompt = writeCapable
-        ? "A write was required but no patch was applied. Briefly explain what blocked the edit and the exact next tool call you would make."
-        : "Stop calling tools. Using only the tool results already in this conversation, write a complete answer to the original user request now.";
-      const synth = await deps.model.complete(
-        {
-          messages: [
-            ...messages,
-            {
-              role: "user",
-              content: synthPrompt,
-            },
-          ],
-          tools: [],
-          systemPrefix: packed.systemPrefix,
-        },
-        {
-          abortSignal: ctx.abortSignal,
-          onEvent: (event) => {
-            if (!sink) return;
-            if (
-              event.type === "content_delta" ||
-              event.type === "reasoning_delta"
-            ) {
-              liveContentDeltas = true;
-            }
-            liveModelEvents = true;
-            pushRuntimeModelStreamEvent(sink, { runId, event });
-          },
-        },
-      );
-      modelCallCount += 1;
-      loopIterations += 1;
-      usageTotals = mergeRuntimeModelUsage(usageTotals, synth.usage);
-      assistantText = synth.text;
-      reasonCodes.push(
-        writeCapable
-          ? "turn_loop_forced_final_answer_after_mutation_nudge"
-          : "turn_loop_forced_final_answer",
-        ...synth.reasonCodes,
-      );
-      if (sink) {
-        liveModelEvents = true;
-        pushRuntimeModelTurnEvent(sink, {
-          runId,
-          turnIndex: loopIterations - 1,
-          usage: synth.usage,
-          finishReason: synth.finishReason ?? "stop",
-        });
-      }
-      if (!assistantText.trim()) {
-        reasonCodes.push("runtime_model_empty_answer");
-      }
+      const forced = await forceTurnLoopFinalAnswer({
+        model: deps.model,
+        messages,
+        systemPrefix: packed.systemPrefix,
+        writeCapable,
+        runId,
+        loopIterations,
+        usageTotals,
+        reasonCodes,
+        abortSignal: ctx.abortSignal,
+        sink,
+      });
+      modelCallCount += forced.modelCallCountDelta;
+      loopIterations = forced.loopIterations;
+      usageTotals = forced.usageTotals;
+      assistantText = forced.assistantText;
+      if (forced.liveModelEvents) liveModelEvents = true;
+      if (forced.liveContentDeltas) liveContentDeltas = true;
     }
   }
 

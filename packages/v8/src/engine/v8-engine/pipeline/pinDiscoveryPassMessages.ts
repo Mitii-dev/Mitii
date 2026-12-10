@@ -27,6 +27,7 @@ export function buildPinDiscoveryPassMessages(params: {
   preferSymbolEvidence: boolean;
   collector: ReturnType<typeof createDiscoveryObservationCollector>;
   qualityFloorNudge: string;
+  workspaceSketch?: string;
 }): ModelMessage[] {
   const {
     query,
@@ -44,6 +45,7 @@ export function buildPinDiscoveryPassMessages(params: {
     preferSymbolEvidence,
     collector,
     qualityFloorNudge,
+    workspaceSketch,
   } = params;
 
   const promptSeeds =
@@ -60,6 +62,7 @@ export function buildPinDiscoveryPassMessages(params: {
     query,
     objective,
     preferredPaths: promptSeeds,
+    ...(workspaceSketch ? { workspaceSketch } : {}),
     shapedDiscovery: {
       preferredPathsLabel: shapedProfile?.preferredPathsLabel,
       ...(mergedSystemHint

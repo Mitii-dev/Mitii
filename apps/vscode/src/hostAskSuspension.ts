@@ -161,7 +161,10 @@ export async function resolveSuspensionNative(
   if (suspension.kind === 'plan_approval_required') {
     const choice = await vs.window.showQuickPick(
       [
-        { label: 'Build', description: 'Implement the plan' },
+        {
+          label: 'Build',
+          description: 'Implement from plan (dig chat cleared)',
+        },
         { label: 'Reject plan', description: 'Cancel this run' },
       ],
       {
@@ -171,11 +174,16 @@ export async function resolveSuspensionNative(
       },
     );
     if (!choice) return 'stop';
+    const approved = choice.label === 'Build';
     return {
       schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
       runId: result.runId,
       planDecision: {
-        decision: choice.label === 'Build' ? 'approved' : 'rejected',
+        decision: approved ? 'approved' : 'rejected',
+        // D21 / W9 — match desktop Build defaults.
+        ...(approved
+          ? { clearContextOnBuild: true, livingPlanReviseEnabled: true }
+          : {}),
       },
     };
   }

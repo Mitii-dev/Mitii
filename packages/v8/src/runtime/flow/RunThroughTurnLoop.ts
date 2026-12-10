@@ -66,8 +66,8 @@ export async function runThroughTurnLoop(input: {
     });
     return throughPlan;
   }
-  // Plan mode ready: stop before the mutate/research turn loop so the host
-  // can show Build against the drafted plan (S3A-EXIT complete_plan_ready).
+  // Legacy complete terminal (prefer suspend plan_approval_required — D1 = A).
+  // Still stop before the mutate/research turn loop if this path appears.
   if (
     throughPlan.planGate?.status === "completed" &&
     throughPlan.planGate.terminal === "plan_ready_complete"

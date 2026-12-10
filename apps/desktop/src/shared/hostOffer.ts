@@ -33,6 +33,10 @@ export type CampaignSurface = {
   showBuild: boolean;
   allowPersistDesk: boolean;
   allowCarryDesk: boolean;
+  /**
+   * Follow strip while executing — not while plan is merely pending
+   * approval/Build (ApprovalCard / Build bar owns that UX).
+   */
   showPlanFollowReadonly: boolean;
 };
 
@@ -276,7 +280,8 @@ export function resolveCampaignSurface(input: {
       showBuild,
       allowPersistDesk: false,
       allowCarryDesk: false,
-      showPlanFollowReadonly: Boolean(hasPendingPlan) || busy,
+      // Cursor-like: one Plan-ready surface — strip only once Build/run starts.
+      showPlanFollowReadonly: busy || executionStarted,
     };
   }
 

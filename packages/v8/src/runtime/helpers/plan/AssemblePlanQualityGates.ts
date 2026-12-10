@@ -65,8 +65,10 @@ export function assemblePlanQualityGates(
           : undefined,
         nonGoals: (artifact as { nonGoals?: string[] }).nonGoals,
         planningDepth: input.planningDepth,
-        requireConcreteTargets: input.planningDepth === "visible",
-        requireVerification: input.planningDepth === "visible",
+        requireConcreteTargets:
+          input.planningDepth === "visible" || input.mode === "plan",
+        requireVerification:
+          input.planningDepth === "visible" || input.mode === "plan",
       })
     : { ok: true, reasonCodes: ["plan_quality_skipped_no_artifact"] };
 

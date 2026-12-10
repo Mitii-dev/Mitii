@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   planFollowNeedsContinue,
   currentPlanStep,
+  stepSelectable,
 } from '../src/renderer/chat/PlanFollowStrip.js';
 
 describe('planFollowNeedsContinue', () => {
@@ -35,5 +36,14 @@ describe('planFollowNeedsContinue', () => {
         false,
       ),
     ).toBe(false);
+  });
+});
+
+describe('stepSelectable (multi-agent split)', () => {
+  it('allows pending/active and blocks done/skipped', () => {
+    expect(stepSelectable('pending')).toBe(true);
+    expect(stepSelectable('active')).toBe(true);
+    expect(stepSelectable('done')).toBe(false);
+    expect(stepSelectable('skipped')).toBe(false);
   });
 });

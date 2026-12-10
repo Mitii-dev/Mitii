@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ToolGrant } from "../../../modules/decision-policy";
+import { PLANNING_SCHEMA_VERSION } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import { createPromptConstructionPort } from "../../adapters/prompt";
 import { planRouteBody } from "../../helpers/routes";
@@ -214,6 +215,75 @@ describe("S3A-DISCOVER / S3A-TELEMETRY / S11-BRIEF PC", () => {
     expect(input.tools?.every((t) => t.name === "read_file" || t.name === "list_directory")).toBe(
       true,
     );
+  });
+
+  it("mapSketch prefers getPhase pack text on execute over later phase dumps", () => {
+    const input = mapSketchToPromptConstructionInput({
+      message: "build phase 1",
+      decision: sampleDecision({ route: "execute" }),
+      taskList: sampleTaskList(),
+      planArtifact: {
+        schemaVersion: PLANNING_SCHEMA_VERSION,
+        objective: "Migrate cases",
+        assumptions: [],
+        openQuestions: [],
+        contextReviewed: [],
+        constraints: [],
+        dimensions: {
+          scope: "multi_package",
+          risk: "high",
+          clarity: "clear",
+          complexity: "complex",
+          changeImpact: ["code"],
+        },
+        phases: [
+          {
+            id: "phase-change",
+            name: "Change",
+            purpose: "Move",
+            steps: [
+              {
+                id: "c1",
+                intent: "Relocate entry",
+                targetRefs: ["packages/cases/src/index.ts"],
+                actionSummary: "Move entrypoint",
+                expectedOutcome: "Resolves",
+                riskLevel: "medium",
+              },
+            ],
+            dependencies: [],
+            successCriteria: [],
+          },
+          {
+            id: "phase-later",
+            name: "Later cleanup",
+            purpose: "Delete legacy",
+            steps: [
+              {
+                id: "l1",
+                intent: "Remove legacy",
+                targetRefs: ["packages/cases/legacy-secret.ts"],
+                actionSummary: "Delete legacy-secret with dump details",
+                expectedOutcome: "Gone",
+                riskLevel: "low",
+              },
+            ],
+            dependencies: [],
+            successCriteria: [],
+          },
+        ],
+        risks: [],
+        alternatives: [],
+        verification: { checks: [], manualQa: [], commands: [] },
+        approvalRequired: true,
+        processHintsApplied: [],
+      },
+    });
+    expect(input.planText).toContain("Relocate entry");
+    expect(input.planText).toContain("packages/cases/src/index.ts");
+    expect(input.planText).toContain("Later cleanup");
+    expect(input.planText).not.toContain("legacy-secret");
+    expect(input.planText).not.toContain("t1:");
   });
 
   it("mapSketchToPromptConstructionInput surfaces focus paths to the model", () => {

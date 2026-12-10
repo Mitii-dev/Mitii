@@ -71,6 +71,7 @@ interface MessageListProps {
   onResumeContinue?: (runId: string, guidance?: string) => void;
   onApprove: (runId: string, approvalId?: string) => void;
   onDeny: (runId: string, approvalId?: string) => void;
+  onChallenge?: (runId: string) => void;
   onShowInlineDiff: (approvalId: string) => void;
   onOpenFile: (path: string, line?: number, column?: number) => void;
   onUndoFileChanges: (runId: string) => void;
@@ -100,6 +101,7 @@ export function MessageList({
   onResumeContinue,
   onApprove,
   onDeny,
+  onChallenge,
   onShowInlineDiff,
   onOpenFile,
   onUndoFileChanges,
@@ -280,6 +282,11 @@ export function MessageList({
                       turn.suspension!.runId,
                       turn.suspension!.approval?.approvalId,
                     )
+                  }
+                  onChallenge={
+                    onChallenge
+                      ? () => onChallenge(turn.suspension!.runId)
+                      : undefined
                   }
                   onShowInlineDiff={onShowInlineDiff}
                 />

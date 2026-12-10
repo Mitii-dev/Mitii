@@ -2,10 +2,12 @@
  * Prefer PromptConstruction briefcase when port + decision are present (S11-BRIEF).
  */
 
+import type { PlanArtifact } from "../../../modules/planning";
 import type { ContextBundle } from "../../contracts/enrich/ContextBundle";
 import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { RuntimePromptConstructionPort } from "../../ports/RuntimePromptConstructionPort";
 import type { TaskList } from "../../../modules/task-list";
+import type { CampaignState } from "../campaign";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { buildBriefcaseViaPC } from "./BuildBriefcaseViaPC";
 import { packTurn, type ModelRequestSketch } from "./PackTurn";
@@ -40,6 +42,8 @@ export function packTurnOrBriefcase(input: {
   taskList?: TaskList;
   contextWindowTokens?: number;
   conversation?: Array<{ role: string; content: string }>;
+  planArtifact?: PlanArtifact;
+  campaignState?: CampaignState;
 }): ModelRequestSketch {
   const priorMessages = priorMessagesForPack(
     input.conversation,
@@ -55,6 +59,8 @@ export function packTurnOrBriefcase(input: {
       taskList: input.taskList,
       contextWindowTokens: input.contextWindowTokens,
       ...(priorMessages.length > 0 ? { priorMessages } : {}),
+      ...(input.planArtifact ? { planArtifact: input.planArtifact } : {}),
+      ...(input.campaignState ? { campaignState: input.campaignState } : {}),
     });
   }
   return packTurn({

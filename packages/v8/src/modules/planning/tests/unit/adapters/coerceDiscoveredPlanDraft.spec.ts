@@ -146,7 +146,75 @@ describe("coerceDiscoveredPlanDraft", () => {
     expect(draft?.steps[0]?.targetRefs).toEqual(["src/App.jsx"]);
   });
 
+  it("coerces proposedStructure, flowMermaid, and verificationCommands", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      findings: ["category vs family mismatch"],
+      proposedStructure: "cases/{eco}/atomic/{category}/{slug}/",
+      flowMermaid: "flowchart LR\n  A[discover] --> B[load]",
+      verificationCommands: ["pnpm test", "pnpm case:validate"],
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Encode path rules",
+          actionSummary: "Update packages/runner/src/paths.js",
+          targetRefs: ["packages/runner/src/paths.js"],
+          expectedOutcome: "Canonical paths preferred",
+        },
+      ],
+    });
+    expect(draft?.proposedStructure).toContain("cases/{eco}/atomic");
+    expect(draft?.flowMermaid).toContain("discover");
+    expect(draft?.verificationCommands).toEqual([
+      "pnpm test",
+      "pnpm case:validate",
+    ]);
+    expect(draft?.findings).toEqual(["category vs family mismatch"]);
+  });
+
   it("returns undefined when steps cannot be coerced", () => {
     expect(coerceDiscoveredPlanDraft({ steps: [{ foo: 1 }] })).toBeUndefined();
+  });
+
+  it("coerces a top-level step array instead of collapsing to one row", () => {
+    const draft = coerceDiscoveredPlanDraft([
+      {
+        type: "Verify",
+        phaseHint: "Phase 1: Freeze",
+        intent: "Baseline typecheck",
+        actionSummary: "Run pnpm typecheck",
+        targetRefs: [],
+        expectedOutcome: "Typecheck passes",
+      },
+      {
+        type: "Change",
+        phaseHint: "Phase 2: Canonical layout",
+        intent: "Add packages/cases loader",
+        actionSummary: "Create packages/cases/src/loader.js from runner loader",
+        targetRefs: ["packages/cases/src/loader.js"],
+        expectedOutcome: "Loader exists",
+      },
+      {
+        type: "Change",
+        phaseHint: "Phase 2: Canonical layout",
+        intent: "Register workspace package",
+        actionSummary: "Add packages/cases to pnpm-workspace.yaml",
+        targetRefs: ["pnpm-workspace.yaml"],
+        expectedOutcome: "Workspace lists packages/cases",
+      },
+      {
+        type: "Verify",
+        phaseHint: "Phase 2: Canonical layout",
+        intent: "Confirm package typechecks",
+        actionSummary: "Run pnpm typecheck for packages/cases",
+        targetRefs: ["packages/cases"],
+        expectedOutcome: "packages/cases typechecks",
+      },
+    ]);
+    expect(draft?.steps.length).toBe(4);
+    expect(draft?.steps.filter((s) => s.phaseHint === "change").length).toBe(2);
+    expect(draft?.steps.filter((s) => s.phaseHint === "verify").length).toBe(2);
+    expect(draft?.steps[1]?.targetRefs).toEqual([
+      "packages/cases/src/loader.js",
+    ]);
   });
 });

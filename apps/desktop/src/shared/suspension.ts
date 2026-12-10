@@ -152,7 +152,7 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
               typeof step.id === 'string' && step.id.trim()
                 ? step.id
                 : `step-${steps.length + 1}`,
-            title: `${phaseName}: ${intent}`,
+            title: `${phaseName}: ${intent.replace(/^phase\s*\d+(?:\s+verif(?:y|ication))?\s*[—:\-–]\s*/i, "").trim() || intent}`,
             ...(typeof step.actionSummary === 'string'
               ? { detail: step.actionSummary }
               : {}),

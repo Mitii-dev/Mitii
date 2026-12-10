@@ -133,12 +133,24 @@ export {
   advanceCampaignPhase,
   isCampaignState,
   syncCampaignStateOnStore,
+  PLAN_EXECUTION_PACK_SCHEMA_VERSION,
+  planExecutionPackSchema,
+  getPhase,
+  serializePlanExecutionPack,
 } from "./helpers/campaign";
-export type { CampaignState, CampaignStore } from "./helpers/campaign";
+export type {
+  CampaignState,
+  CampaignStore,
+  PlanExecutionPack,
+  GetPhaseSelector,
+} from "./helpers/campaign";
 export {
   isWeakSeededTaskList,
   isPathDumpTitle,
+  resolvePlanBand,
+  PLAN_BANDS,
 } from "./helpers/plan";
+export type { PlanBand, ResolvePlanBandInput } from "./helpers/plan";
 export {
   isVerifyRepairDesk,
   allowsVerifyRepairSeal,

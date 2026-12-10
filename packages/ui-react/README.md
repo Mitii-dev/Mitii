@@ -9,6 +9,7 @@ Own UI that must look and behave the same in every shell:
 | Component | Purpose |
 |---|---|
 | `PendingPlanBanner` | Strip shown when a plan awaits hand-off to Agent mode. |
+| `ConvergeReportBanner` | Post-Build W10 converge strip (converged / gaps vs plan). |
 | `MemoryPanel` | Workspace memory list with a compose box. |
 | `CheckpointPanel` | Checkpoint list with restore / review / delete / clear. |
 | `ModelQuickSelect` | Model picker with filter, custom model id, and profile shortcut. |
@@ -18,7 +19,7 @@ Own UI that must look and behave the same in every shell:
 | `TokenMeter` | Token chip + popover: cost, cache, latest call, window budget tree. Split under `token-meter/`. |
 | `TokenBudgetEditor` | Allocation chart, Simple sliders, optional Advanced policy fields; includes `NumberField` and `SliderField`. |
 
-Helpers: `emptyTokenUsage`, `addTurnTokens`, `cacheHitRatio`, `formatCompact`, `formatPct`, `formatDuration`.
+Helpers: `emptyTokenUsage`, `addTurnTokens`, `cacheHitRatio`, `formatCompact`, `formatPct`, `formatDuration`, `buildChallengePlanPrompt` (G3/D23 staff-review prompt for Plan mode), `extractConvergeOffer` / `buildContinueFromConvergeGapsPrompt` (W10 host converge surface).
 
 ## Input / output
 

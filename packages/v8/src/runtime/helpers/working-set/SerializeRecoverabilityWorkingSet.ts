@@ -18,6 +18,13 @@ export interface RecoverabilityWorkingSetInput {
   mutationLocked?: boolean;
   /** Soft nudge when the checklist has gone stale without update_todos. */
   remindTodoUpdate?: boolean;
+  /**
+   * When false (plan mode), never instruct update_todos (W3b).
+   * Defaults to true for agent execute.
+   */
+  allowTodoTool?: boolean;
+  /** Soften empty-list guidance when a PlanArtifact is carried. */
+  hasPlanArtifact?: boolean;
 }
 
 const COMPILER_QUEUE_FACT_ID = "error-queue:compiler";
@@ -32,18 +39,33 @@ export function serializeRecoverabilityWorkingSet(
 ): string | undefined {
   const sections: string[] = [];
 
+  const allowTodoTool = params.allowTodoTool !== false;
   const checklist = serializeWorkingSetChecklistLines(params.taskList);
   if (checklist.length > 0) {
     sections.push("## Checklist", ...checklist);
-    if (params.remindTodoUpdate) {
+    if (params.remindTodoUpdate && allowTodoTool) {
       sections.push(
         "Checklist may be stale. Patch update_todos now: mark finished work done, keep exactly one item active, and add any missing concrete file-scoped rows.",
+      );
+    } else if (params.remindTodoUpdate && !allowTodoTool) {
+      sections.push(
+        "Checklist is display-only in plan mode. Do not call update_todos — finish the plan MD for host Build.",
       );
     }
   } else if (params.mutationLocked) {
     sections.push(
       "## Checklist",
       "Mutation required now. Prefer apply_patch/delete_file/move_file. Targeted read_file batches of write/mustRead paths are allowed while the evidence budget remains; then patch immediately. No list/glob/search.",
+    );
+  } else if (!allowTodoTool) {
+    sections.push(
+      "## Checklist",
+      "Plan mode: no live execute desk yet. Do not call update_todos. Draft the plan, then stop for Build.",
+    );
+  } else if (params.hasPlanArtifact) {
+    sections.push(
+      "## Checklist",
+      "No live desk yet. Follow approved plan Change/Verify steps; do not invent a parallel update_todos checklist.",
     );
   } else {
     sections.push(

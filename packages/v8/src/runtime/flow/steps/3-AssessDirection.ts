@@ -6,11 +6,13 @@ import {
 } from "../../../modules/request-understanding/helpers/direction/AssessDirectionWithLlm";
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
+import { pushRuntimeModelTurnEvent } from "../../helpers/events/PushRuntimeModelEvents";
 import type { StepContext } from "./StepContext";
 
 /**
  * Step 3 — Direction ballot via RU.assessDirectionWithLlm.
  * Uses RuntimeModelPort when present; else deterministic. DP owns authority.
+ * Emits model_turn so plan-mode hosts see direction tokens on the meter.
  */
 export async function assessDirection(
   ctx: StepContext,
@@ -32,6 +34,8 @@ export async function assessDirection(
   };
 
   const model = ctx.deps?.model;
+  const sink = ctx.deps?.eventSink;
+  const runId = ctx.store.getStore().runId;
   const assessment = await assessDirectionWithLlm(
     input,
     model
@@ -46,6 +50,14 @@ export async function assessDirection(
             },
             { abortSignal: ctx.abortSignal },
           );
+          pushRuntimeModelTurnEvent(sink, {
+            runId,
+            turnIndex: 0,
+            ...(response.usage ? { usage: response.usage } : {}),
+            ...(response.finishReason
+              ? { finishReason: response.finishReason }
+              : {}),
+          });
           return response.text;
         }
       : undefined,

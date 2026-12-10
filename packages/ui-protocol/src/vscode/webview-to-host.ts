@@ -72,7 +72,13 @@ export const WebviewToHostMessageSchema = z.discriminatedUnion('type', [
       })
       .optional(),
     planDecision: z
-      .object({ decision: z.enum(['approved', 'rejected', 'edited']) })
+      .object({
+        decision: z.enum(['approved', 'rejected', 'edited']),
+        /** D21 — drop dig transcript on Build; prefer true (desktop parity). */
+        clearContextOnBuild: z.boolean().optional(),
+        /** W9 — opt-in bounded living plan revise during execute. */
+        livingPlanReviseEnabled: z.boolean().optional(),
+      })
       .optional(),
     grantExpansion: z
       .object({
@@ -88,7 +94,22 @@ export const WebviewToHostMessageSchema = z.discriminatedUnion('type', [
       })
       .optional(),
   }),
-  z.object({ type: z.literal('newChat') }),
+  z.object({
+    type: z.literal('newChat'),
+    /**
+     * Multi-agent todo split — after minting the thread, run this ask once.
+     * Avoids a webview race between separate newChat + ask posts.
+     */
+    followUpAsk: z
+      .object({
+        prompt: z.string(),
+        mode: AgentUiModeSchema.optional(),
+        pinnedPaths: z.array(path).optional(),
+        requiredSkillIds: z.array(id).optional(),
+        requiredMcpServerIds: z.array(id).optional(),
+      })
+      .optional(),
+  }),
   z.object({ type: z.literal('openChatThread'), id }),
   z.object({ type: z.literal('deleteChatThread'), id }),
   z.object({ type: z.literal('clearChatHistory') }),

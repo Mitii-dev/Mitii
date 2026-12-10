@@ -1,3 +1,5 @@
+import type { PlanArtifact } from "../../../modules/planning";
+import type { TaskList } from "../../../modules/task-list";
 import type { StepContext } from "./StepContext";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
 import type { ContextBundle } from "../../contracts/enrich/ContextBundle";
@@ -9,9 +11,9 @@ import {
   retrieveEnrichMaterials,
   sectionBudgetsFromWindowPolicy,
 } from "../../helpers/enrich";
+import { getPhase, type CampaignState } from "../../helpers/campaign";
 import { selectBriefcaseHandoffPeaks } from "../../helpers/handoff";
 import { resolveOrientDepth } from "../../helpers/orient";
-import type { TaskList } from "../../../modules/task-list";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 
 /** @deprecated Prefer ContextBundle from contracts/enrich. */
@@ -58,15 +60,29 @@ export function enrichContext(
     return bundle;
   }
 
-  const skillIds = pack?.pins?.skillIds ?? [];
+  const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
+  const campaignState = ctx.store.getSlice<CampaignState>("campaignState");
+  const phasePack =
+    planArtifact && decision?.route === "execute"
+      ? getPhase({
+          plan: planArtifact,
+          campaign: campaignState,
+          n: "active",
+        })
+      : undefined;
+  const skillIds = [
+    ...new Set([
+      ...(pack?.pins?.skillIds ?? []),
+      ...(phasePack?.skillIds ?? []),
+    ]),
+  ];
   const skillInstructions =
     opts?.skillInstructions ??
     (skillIds.length > 0 ? skillIds.map((id) => `skill:${id}`) : undefined);
 
   const taskList = ctx.store.getSlice<TaskList>("taskList");
   const handoffs = ctx.store.getSlice<TaskHandoffNote[]>("taskHandoffs");
-  const planObjective =
-    ctx.store.getSlice<{ objective?: string }>("planArtifact")?.objective;
+  const planObjective = planArtifact?.objective;
   const peaks = selectBriefcaseHandoffPeaks({
     taskList,
     handoffs,
@@ -143,10 +159,27 @@ export async function enrichContextWithRetrieval(
   });
   ctx.store.setSlice("orientDepth", depth);
 
+  const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
+  const campaignState = ctx.store.getSlice<CampaignState>("campaignState");
+  const phasePack =
+    planArtifact && decision?.route === "execute"
+      ? getPhase({
+          plan: planArtifact,
+          campaign: campaignState,
+          n: "active",
+        })
+      : undefined;
+  const skillIds = [
+    ...new Set([
+      ...(pack?.pins?.skillIds ?? []),
+      ...(phasePack?.skillIds ?? []),
+    ]),
+  ];
+
   // S1-GATE — light: pin/focus stubs only; heavy: module retrieve ports.
   const materials = await retrieveEnrichMaterials({
     ports: depth.depth === "heavy" ? ctx.deps?.enrich : undefined,
-    skillIds: pack?.pins?.skillIds ?? [],
+    skillIds,
     query: pack?.request?.text ?? ctx.input.message,
     focusPaths: pack?.scope.focusPaths ?? [],
     route: decision?.route,

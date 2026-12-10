@@ -131,17 +131,17 @@ function coerceStep(raw: unknown): Record<string, unknown> | undefined {
     asString(step.outcome) ??
     asString(step.rationale) ??
     actionSummary;
-  const targetRefs = asStringArray(step.targetRefs).slice(0, 8);
+  const targetRefs = asStringArray(step.targetRefs).slice(0, 16);
 
   if (!intent || !actionSummary || !expectedOutcome) {
     return undefined;
   }
   return {
     phaseHint,
-    intent: intent.slice(0, 500),
-    actionSummary: actionSummary.slice(0, 1_000),
+    intent: intent.slice(0, 1_000),
+    actionSummary: actionSummary.slice(0, 4_000),
     targetRefs,
-    expectedOutcome: expectedOutcome.slice(0, 500),
+    expectedOutcome: expectedOutcome.slice(0, 2_000),
   };
 }
 
@@ -230,10 +230,17 @@ function candidateStepLists(root: Record<string, unknown>): unknown[][] {
 
 /**
  * Best-effort coerce of model JSON into a schema-valid DiscoveredPlanDraft.
+ * Accepts `{ steps:[...] }` or a top-level step array (common free-form shape).
  */
 export function coerceDiscoveredPlanDraft(
   value: unknown,
 ): DiscoveredPlanDraft | undefined {
+  // Providers often emit a raw step array; object-only parse used to keep the
+  // last `{...}` only and collapse multi-phase plans into a single Verify.
+  if (Array.isArray(value)) {
+    return coerceDiscoveredPlanDraft({ steps: value });
+  }
+
   const root = asRecord(value);
   if (!root) {
     return undefined;
@@ -272,11 +279,32 @@ export function coerceDiscoveredPlanDraft(
     asString(root.objective) ??
     asString(root.summary) ??
     asString(root.intent);
-  const openQuestions = asStringArray(root.openQuestions).slice(0, 8);
+  const openQuestions = asStringArray(root.openQuestions).slice(0, 12);
+  const findings = asStringArray(root.findings).slice(0, 16);
+  const proposedStructure =
+    asString(root.proposedStructure) ??
+    asString(root.targetStructure) ??
+    asString(root.structure);
+  const flowMermaid =
+    asString(root.flowMermaid) ??
+    asString(root.mermaid) ??
+    asString(root.flow);
+  const verificationBlock = asRecord(root.verification);
+  const verificationCommands = asStringArray(
+    root.verificationCommands ??
+      verificationBlock?.commands ??
+      root.commands,
+  ).slice(0, 12);
 
   try {
     return discoveredPlanDraftSchema.parse({
-      ...(objective ? { objective: objective.slice(0, 1_000) } : {}),
+      ...(objective ? { objective: objective.slice(0, 2_000) } : {}),
+      ...(findings.length > 0 ? { findings } : {}),
+      ...(proposedStructure
+        ? { proposedStructure: proposedStructure.slice(0, 4_000) }
+        : {}),
+      ...(flowMermaid ? { flowMermaid: flowMermaid.slice(0, 4_000) } : {}),
+      ...(verificationCommands.length > 0 ? { verificationCommands } : {}),
       ...(openQuestions.length > 0 ? { openQuestions } : {}),
       steps,
     });

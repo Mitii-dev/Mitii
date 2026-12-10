@@ -170,16 +170,26 @@ export class ClaimRunner {
 
     let result: AutomationExecuteResult;
     try {
-      result = await this.executor.execute({
-        runId,
-        specId: spec.specId,
-        title: spec.title,
-        prompt,
-        workspaceRoot: spec.workspaceRoot!,
-        mode: spec.mode ?? 'agent',
-        autonomyPreset: spec.autonomyPreset ?? 'apply',
-        timeoutSeconds: spec.timeoutSeconds ?? undefined,
-      });
+      const mode = spec.mode ?? 'agent';
+      // W7 / D5: Automatic ⇒ mode ≠ Plan — refuse unattended Plan starts.
+      if (mode === 'plan') {
+        result = {
+          status: 'failed',
+          error:
+            'Automation cannot start Plan mode (admission_reject_automation_plan_mode). Use mode=agent, or start Plan from an interactive host.',
+        };
+      } else {
+        result = await this.executor.execute({
+          runId,
+          specId: spec.specId,
+          title: spec.title,
+          prompt,
+          workspaceRoot: spec.workspaceRoot!,
+          mode,
+          autonomyPreset: spec.autonomyPreset ?? 'apply',
+          timeoutSeconds: spec.timeoutSeconds ?? undefined,
+        });
+      }
     } catch (error) {
       result = {
         status: 'failed',

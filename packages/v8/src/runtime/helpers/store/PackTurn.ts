@@ -27,6 +27,10 @@ export interface PackTurnInput {
   contextBundle?: ContextBundle;
   /** Live TaskList for workingMaterials (S11-TASK). */
   taskList?: TaskList;
+  /** Plan mode / route=plan: never pressure update_todos (W3b). */
+  allowTodoTool?: boolean;
+  /** Soften desk guidance when a PlanArtifact is carried. */
+  hasPlanArtifact?: boolean;
   /** Prompt-cache capability (§11.4) — never model-name branching. */
   promptCache?: PromptCacheCapability;
   supportsPromptCaching?: boolean;
@@ -81,7 +85,10 @@ export function packTurn(input: PackTurnInput): ModelRequestSketch {
   let cacheBreakpoints: CacheBreakpointMark[] | undefined;
   const reasonCodes = ["pack_turn_grant_surface"];
 
-  const taskFmt = formatTaskListForBriefcase(input.taskList);
+  const taskFmt = formatTaskListForBriefcase(input.taskList, {
+    allowTodoTool: input.allowTodoTool,
+    hasPlanArtifact: input.hasPlanArtifact,
+  });
   reasonCodes.push(...taskFmt.reasonCodes);
 
   if (input.contextBundle) {

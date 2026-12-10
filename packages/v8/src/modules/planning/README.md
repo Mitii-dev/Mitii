@@ -5,9 +5,14 @@ The planner: it turns evidence into a clear, step-by-step `PlanArtifact` when a 
 ## Does
 - Validates input and blocks when planning depth is `none`.
 - Picks a strategy with fixed rules (`follow_evidence`, `discover_and_plan`, `plan_from_ask`, `clarify`) — no strategy LLM. In `mode=plan`, soft unclear/ambiguous does **not** force `clarify`; research runs first.
+- **D17:** Hard A/B/C chips only for true multi-outcome fork language. Soft unclear digs first. Dig research leftover gaps stay on `discoveryReadiness` (not user `openQuestions` / evidence-gap clarify). Concrete drafted plans never bounce to “read cases/” clarify.
 - Drafts a deterministic skeleton from evidence, discovery brief, and skills.
 - Optionally uses one LLM call to draft Change + Verify steps, or to write clarify options (with a deterministic fallback).
-- Checks concreteness, applies working sets, and compacts the plan to budget.
+- Checks concreteness, applies working sets, and (agent/internal only) compacts the plan to a soft prompt budget.
+- Plan mode keeps the durable `.mitii/plans` MD full-fidelity — soft window budgets do not truncate step prose.
+- Saved MD uses a short title, Overview / Findings / **Proposed target structure** / **Phases**, a Mermaid **Flow** (authored `flowMermaid` or step-derived migration nodes — never bare Change→Verify), and a **Verification matrix** of concrete commands.
+- Research/migration drafts prefer observed on-disk layout + existing packages; `findings[]` / `proposedStructure` / `verificationCommands` come from dig evidence — no invented `packages/*` or `cases/<id>/` trees.
+- Draft readiness requires concrete Change + Verify with real commands; layout/canonicalize asks never scaffold-remap into a new `packages/*` tree. Phase-prefixed Change intents (or mermaid Phase N labels) materialize as Phase 1–N + Verify instead of one flat Change bucket.
 
 ## Contract
 Works on a contract: validated input in → pipeline/steps → validated output out. Reason codes explain outcomes.
@@ -41,6 +46,8 @@ Output (illustrative, abbreviated):
 
 ## Campaign attachment
 Phases are the heavy units of work. Task-list derives a **live desk for the active phase** only; hosts use `resolveCampaignSurface` for Continue / Build. Clarify skeletons (e.g. “Resolve remaining open questions…”) must not become execution Continue rows.
+
+Optional `plan.capabilities` / `phase.capabilities` (skillIds, mcpIds, helpers) are stamped at draft time and consumed by runtime `getPhase(n)` execute packs — active phase body only; inactive phases stay titles in `fullPhaseIndex`.
 
 ## Non-responsibilities
 Does not run tools, own run state, approve plans, or decide when discovery runs — the engine owns that orchestration.

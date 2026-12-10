@@ -1,3 +1,4 @@
+import { shouldOfferAskPlanHint } from '@mitii/ui-react';
 import { appendActivitySegment } from '../activitySegments';
 import { type AppApi } from '../app/appApi';
 import { reviewGitFileKey } from '../app/reviewHelpers';
@@ -11,6 +12,7 @@ export function handleRunMessage(msg: HostToWebviewMessage, api: AppApi): boolea
     applyTokenUsage,
     codeReviewRunningRef,
     forceScrollToBottomRef,
+    lastAskPromptRef,
     markSuspensionResumed,
     pendingPlanRef,
     reviewRef,
@@ -18,6 +20,9 @@ export function handleRunMessage(msg: HostToWebviewMessage, api: AppApi): boolea
     setCodeReviewRunning,
     setError,
     setPendingPlan,
+    setPendingConverge,
+    setPendingAskPlanHint,
+    setPendingRunOffer,
     setPlan,
     setRunning,
     setSettingsSaving,
@@ -36,6 +41,13 @@ export function handleRunMessage(msg: HostToWebviewMessage, api: AppApi): boolea
       codeReviewRunningRef.current = isCodeReview;
       setError(null);
       setTokenUsage((prev) => ({ ...prev, live: true }));
+      setPendingAskPlanHint(null);
+      setPendingRunOffer(null);
+      if (msg.mode === 'ask' && typeof msg.prompt === 'string') {
+        lastAskPromptRef.current = msg.prompt;
+      } else {
+        lastAskPromptRef.current = null;
+      }
       // Keep a pending-plan handoff visible, but clear stale plans for new runs.
       if (msg.mode === 'plan' || !pendingPlanRef.current) setPlan(null);
       stickToBottomRef.current = true;
@@ -155,6 +167,28 @@ export function handleRunMessage(msg: HostToWebviewMessage, api: AppApi): boolea
       if (msg.pendingPlan !== undefined) {
         setPendingPlan(msg.pendingPlan);
         if (msg.pendingPlan) setPlan(msg.pendingPlan);
+      }
+      if (msg.converge !== undefined) {
+        setPendingConverge(msg.converge);
+      }
+      if (msg.offer !== undefined) {
+        setPendingRunOffer(
+          msg.offer?.kind === 'verify_repair' ? msg.offer : null,
+        );
+      }
+      {
+        const askPrompt = lastAskPromptRef.current?.trim() ?? '';
+        if (
+          askPrompt &&
+          shouldOfferAskPlanHint({ mode: 'ask', prompt: askPrompt }) &&
+          msg.status !== 'suspended' &&
+          !msg.error
+        ) {
+          setPendingAskPlanHint(askPrompt);
+        } else {
+          setPendingAskPlanHint(null);
+        }
+        lastAskPromptRef.current = null;
       }
       setTurns((prev) =>
         prev.map((t) => {

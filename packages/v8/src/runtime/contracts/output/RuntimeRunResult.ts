@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { taskListSchema } from "../../../modules/task-list";
+import { convergeReportSchema } from "./ConvergeReport";
 import { runtimeRunStatusSchema } from "./RuntimeRunStatus";
 
 export const runtimeToolInvocationSketchSchema = z
@@ -166,6 +167,11 @@ export const runtimeRunResultSchema = z
     completedPlanStepIds: z.array(z.string().min(1)).max(200).optional(),
     /** Host CTA after a partial slice. */
     nextAction: runtimeNextActionSchema.optional(),
+    /**
+     * W10 / D22 — read-only converge vs plan after campaign/desk complete.
+     * Hosts show gaps; suggestedPatches are not auto-applied.
+     */
+    converge: convergeReportSchema.optional(),
     /** User-facing clarification question when gateKind is clarification_required. */
     clarificationPrompt: z.string().min(1).max(2_000).optional(),
     /** Why clarification_required fired (hollow_plan, scope_fork, …). */

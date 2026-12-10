@@ -54,6 +54,15 @@ export const AGENT_ACTIVE_STAGES = [
 export const AGENT_REASON_CODES = [
   "run_started",
   "intake_complete",
+  /** Unattended origin cannot start Plan mode (W7 / D5). */
+  "admission_reject_automation_plan_mode",
+  /** Unattended origin cannot auto-Build a suspended plan without planDecision. */
+  "admission_reject_automation_plan_build",
+  "admission_interactive_ok",
+  "admission_automation_ok",
+  "automation_origin",
+  "api_origin",
+  "engine_start_admission_reject",
   /** Leading slash classified as non-agent meta; run short-circuited at intake. */
   "intake_meta_command",
   /** `@path` mentions were parsed into referencedArtifacts at intake. */
@@ -80,6 +89,10 @@ export const AGENT_REASON_CODES = [
   "clarification_suspended",
   "plan_drafted",
   "plan_skipped",
+  /**
+   * W6 / C2 — engine live dig/draft disabled; runtime steps 7–8 own PlanArtifact.
+   */
+  "plan_orchestration_runtime_owned",
   "plan_approval_suspended",
   "plan_approved",
   /** Host supplied an approved plan on start (cross-run plan→execute handoff). */
@@ -142,6 +155,8 @@ export const AGENT_REASON_CODES = [
   "stall_continue_approved",
   "stall_continue_stopped",
   "stall_continue_override_capped",
+  /** Continue-override streak cleared after successful mutation/git write. */
+  "continue_override_counter_reset_on_progress",
   "preflight_repair_lock",
   "mutation_lock_recovered",
   "mutation_lock_auto_stub",
@@ -329,6 +344,12 @@ export const AGENT_REASON_CODES = [
   "fast_path_plan_skipped",
   /** Discovery seed paths were filtered against the index / path hygiene rules. */
   "discovery_seed_paths_filtered",
+  /** Dig listed workspace root for layout/corpus inventory. */
+  "discovery_layout_root_listed",
+  /** Dig failed to list workspace root for layout inventory. */
+  "discovery_layout_root_failed",
+  /** Dig globbed corpus roots (cases/starters/catalog/docs). */
+  "discovery_layout_glob_ok",
   /** Near the host wall-time budget with a mutation landed: loop ended so verification can run. */
   "wall_time_finalize_after_mutation",
   /** Near the host wall-time budget with no mutation yet: one nudge to patch now. */

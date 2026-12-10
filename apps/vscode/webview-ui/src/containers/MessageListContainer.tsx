@@ -1,3 +1,4 @@
+import { buildChallengePlanPrompt } from '@mitii/ui-react';
 import { type AppApi } from '../app/appApi';
 import { postToHost } from '../bridge';
 import { MessageList } from '../components/MessageList';
@@ -14,6 +15,7 @@ export function MessageListContainer({ api }: { api: AppApi }) {
     reviewAllFileChanges,
     reviewFileChange,
     setClarifyText,
+    setMode,
     turns,
     ui,
     undoFileChanges,
@@ -65,7 +67,12 @@ export function MessageListContainer({ api }: { api: AppApi }) {
           postToHost({
             type: 'resume',
             runId,
-            planDecision: { decision: 'approved' },
+            // D21 / W9 — match desktop Build: clear dig chat; allow living revise.
+            planDecision: {
+              decision: 'approved',
+              clearContextOnBuild: true,
+              livingPlanReviseEnabled: true,
+            },
           });
           markSuspensionResumed(runId);
           return;
@@ -102,6 +109,26 @@ export function MessageListContainer({ api }: { api: AppApi }) {
           approval: { approvalId, decision: 'approved' },
         });
         markSuspensionResumed(runId);
+      }}
+      onChallenge={(runId) => {
+        const turn = turns.find((t) => t.suspension?.runId === runId);
+        if (turn?.suspension?.kind !== 'plan_approval_required') return;
+        const objective =
+          turn.suspension.plan?.objective?.trim() ||
+          turn.suspension.plan?.title?.trim() ||
+          undefined;
+        postToHost({
+          type: 'resume',
+          runId,
+          planDecision: { decision: 'rejected' },
+        });
+        markSuspensionResumed(runId);
+        setMode('plan');
+        postToHost({
+          type: 'ask',
+          prompt: buildChallengePlanPrompt(objective),
+          mode: 'plan',
+        });
       }}
       onDeny={(runId, approvalId) => {
         const turn = turns.find((t) => t.suspension?.runId === runId);

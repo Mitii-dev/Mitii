@@ -1,13 +1,16 @@
 /** Build RuntimeRunResult from through-turn pump outputs (start facade). */
-import { formatPlanAsAnswer } from "../../../modules/planning";
-import type { PlanArtifact } from "../../../modules/planning";
-import { runtimeRunResultSchema } from "../../contracts/output/RuntimeRunResult";
-import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
+import { formatPlanAsAnswer, type PlanArtifact } from "../../../modules/planning";
+import {
+  runtimeRunResultSchema,
+  type RuntimeRunResult,
+} from "../../contracts/output/RuntimeRunResult";
 import type { RuntimeStartInput } from "../../contracts/input/RuntimeStartInput";
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
-import { buildPlanFingerprint } from "../build/CheckPlanFreshness";
 import { saveRuntimeGateCheckpoint } from "../checkpoint/SaveRuntimeGateCheckpoint";
+import { assembleFinishConverge } from "./AssembleFinishConverge";
 import { assembleFinishMemoryCommit } from "./AssembleFinishMemoryCommit";
+import { mintPlanFingerprintOnSuspend } from "./MintPlanFingerprintOnSuspend";
+import { resolveFinishGrantEffect } from "./ResolveFinishGrantEffect";
 import { buildPendingApprovalFromStore } from "./BuildPendingApprovalFromStore";
 import type { RuntimeParityFields } from "./AssembleRuntimeParityFields";
 import {
@@ -104,14 +107,15 @@ export async function assembleRuntimeStartResult(input: {
   }
 
   if (through.planGate?.status === "suspended") {
-    const planFingerprint = buildPlanFingerprint({
-      runId,
-      plateId: decision.plateId,
-    });
-    through.store.setSlice("planFingerprint", planFingerprint);
     const planArtifact = through.store.getSlice<Record<string, unknown>>(
       "planArtifact",
     );
+    const planFingerprint = mintPlanFingerprintOnSuspend({
+      runId,
+      plateId: decision.plateId,
+      planArtifact,
+      setSlice: (key, value) => through.store.setSlice(key, value),
+    });
     const gatePayload = through.planGate.payload ?? {};
     const clarificationPrompt =
       typeof gatePayload.clarificationPrompt === "string"
@@ -176,8 +180,6 @@ export async function assembleRuntimeStartResult(input: {
     });
   }
 
-  // Plan mode finished research→draft: return the artifact for host Build
-  // without entering the execute turn loop.
   if (
     through.planGate?.status === "completed" &&
     through.planGate.terminal === "plan_ready_complete"
@@ -185,11 +187,12 @@ export async function assembleRuntimeStartResult(input: {
     const planArtifact = through.store.getSlice<Record<string, unknown>>(
       "planArtifact",
     );
-    const planFingerprint = buildPlanFingerprint({
+    const planFingerprint = mintPlanFingerprintOnSuspend({
       runId,
       plateId: decision.plateId,
+      planArtifact,
+      setSlice: (key, value) => through.store.setSlice(key, value),
     });
-    through.store.setSlice("planFingerprint", planFingerprint);
     const planAnswer = planArtifact
       ? formatPlanAsAnswer(planArtifact as unknown as PlanArtifact)
       : undefined;
@@ -480,19 +483,7 @@ export async function assembleRuntimeStartResult(input: {
       .filter((title): title is string => Boolean(title?.trim()))
       .slice(0, 12) ?? [];
 
-  const grantEffect: "read" | "write" | "none" | undefined =
-    decision.grantProfile === "agent_execute"
-      ? "write"
-      : decision.grantProfile === "research" ||
-          decision.grantProfile === "readonly"
-        ? "read"
-        : decision.route === "execute"
-          ? "write"
-          : decision.route === "diagnose" ||
-              decision.route === "repository_answer" ||
-              decision.route === "answer"
-            ? "read"
-            : undefined;
+  const grantEffect = resolveFinishGrantEffect(decision);
 
   const runSummary = await assembleFinishRunSummary({
     mode,
@@ -550,6 +541,15 @@ export async function assembleRuntimeStartResult(input: {
     )?.objective,
   });
 
+  const converge = assembleFinishConverge({
+    finishStatus,
+    mode,
+    store: through.store,
+    changedFiles,
+    verifySketch,
+    deskOpen: openAfter,
+  });
+
   return runtimeRunResultSchema.parse({
     schemaVersion: 1,
     runId,
@@ -571,6 +571,7 @@ export async function assembleRuntimeStartResult(input: {
     prompt: parity.prompt,
     storeHydrated,
     ...progressForResult,
+    ...(converge ? { converge } : {}),
     ...(finishStatus === "suspended"
       ? { gateKind: "continue_required" as const }
       : {}),
@@ -589,6 +590,7 @@ export async function assembleRuntimeStartResult(input: {
         : []),
       ...campaignFinalize.reasonCodes,
       ...desk.reasonCodes,
+      ...(converge?.reasonCodes ?? []),
       finishStatus === "completed"
         ? "runtime_start_completed"
         : `runtime_start_${finishStatus}`,

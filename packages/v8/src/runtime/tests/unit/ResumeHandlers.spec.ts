@@ -17,6 +17,18 @@ describe("resume handlers", () => {
     ).toBe("after_plan");
   });
 
+  it("routes evidence_gap clarify to decide for re-dig", () => {
+    expect(
+      resumeClarification({
+        clarifyOrigin: "evidence_gap",
+        hasPlanDraft: true,
+      }),
+    ).toMatchObject({
+      reenter: "decide",
+      reasonCodes: ["resume_clarify_evidence_gap"],
+    });
+  });
+
   it("replates on plan approve", () => {
     expect(resumePlanDecision({ decision: "approve" })).toMatchObject({
       reenter: "loop",

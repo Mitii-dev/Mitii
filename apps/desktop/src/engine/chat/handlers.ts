@@ -95,7 +95,17 @@ export async function handleResume(
   if (record.clarificationAnswer) {
     resume.clarificationAnswer = record.clarificationAnswer;
   }
-  if (record.planDecision) resume.planDecision = record.planDecision;
+  if (record.planDecision) {
+    resume.planDecision = {
+      decision: record.planDecision.decision,
+      ...(record.planDecision.clearContextOnBuild === true
+        ? { clearContextOnBuild: true }
+        : {}),
+      ...(record.planDecision.livingPlanReviseEnabled === true
+        ? { livingPlanReviseEnabled: true }
+        : {}),
+    };
+  }
   if (record.grantExpansion) resume.grantExpansion = record.grantExpansion;
   if (record.continueDecision) {
     resume.continueDecision = {

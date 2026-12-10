@@ -11,6 +11,7 @@ function planWithTargets(): PlanArtifact {
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
     objective: "Fix TS2322 in the auth module",
+    findings: [],
     assumptions: ["Existing login stays intact"],
     openQuestions: [],
     contextReviewed: [],
@@ -59,10 +60,10 @@ function planWithTargets(): PlanArtifact {
 describe("formatPlanAsAnswer", () => {
   it("keeps chat answer short instead of dumping the full plan", () => {
     const answer = formatPlanAsAnswer(planWithTargets());
-    expect(answer).toMatch(/Plan ready \(\d+ steps?\)\./);
-    expect(answer).toContain("Review steps in the plan strip");
+    expect(answer).toMatch(/Plan ready/);
+    expect(answer).toContain("Type changes in chat");
     expect(answer).toContain("Switch to Agent");
-    expect(answer).toContain("Fix TS2322 in Login.ts");
+    expect(answer).toContain("Phase 1 — Change");
     expect(answer).not.toContain("Alternatives / tradeoffs:");
     expect(answer.length).toBeLessThan(800);
   });
@@ -71,8 +72,8 @@ describe("formatPlanAsAnswer", () => {
     const plan = planWithTargets();
     plan.processHintsApplied = ["plan_merged_from_prior"];
     const answer = formatPlanAsAnswer(plan);
-    expect(answer).toMatch(/Plan updated \(\d+ steps?\)\./);
-    expect(answer).toContain("Merged your latest ask");
+    expect(answer).toMatch(/Plan updated/);
+    expect(answer).toContain("Type changes in chat");
     expect(answer).toContain("Switch to Agent");
   });
 });
@@ -80,8 +81,70 @@ describe("formatPlanAsAnswer", () => {
 describe("serializePlanText", () => {
   it("emits every step targetRef as a write line", () => {
     const text = serializePlanText(planWithTargets());
-    expect(text).toContain("write: src/auth/Login.ts, src/auth/types.ts");
+    expect(text).toContain("**Files:** src/auth/Login.ts, src/auth/types.ts");
     expect(text).toContain("Fix TS2322 in Login.ts");
+    expect(text).toContain("## Overview");
+    expect(text).toContain("### Phase 1 — Change");
+  });
+
+  it("omits trivial Change→Verify mermaid; prefers authored flowMermaid", () => {
+    const plan = planWithTargets();
+    plan.phases.push({
+      id: "phase-verify",
+      name: "Verify",
+      purpose: "Prove the fix",
+      steps: [
+        {
+          id: "step-test",
+          intent: "Run typecheck",
+          targetRefs: [],
+          actionSummary: "`pnpm typecheck`",
+          expectedOutcome: "Green",
+          riskLevel: "low",
+        },
+      ],
+      dependencies: ["phase-change"],
+      successCriteria: ["typecheck passes"],
+    });
+    expect(serializePlanText(plan)).not.toContain("## Flow");
+
+    plan.flowMermaid = [
+      "flowchart LR",
+      '  discover["discoverTasks"] --> load["loadTaskDir"]',
+      '  load --> grade["runCheckSuite"]',
+    ].join("\n");
+    const text = serializePlanText(plan);
+    expect(text).toContain("## Flow");
+    expect(text).toContain("```mermaid");
+    expect(text).toContain("discoverTasks");
+    expect(text).toContain("loadTaskDir");
+    expect(text).not.toContain("P1[Change]");
+  });
+
+  it("emits proposed structure and verification matrix", () => {
+    const plan = planWithTargets();
+    plan.proposedStructure = [
+      "cases/{ecosystem}/atomic/{category}/{slug}/",
+      "starters/{ecosystem}/{starter}/",
+      "packages/{schema,checks,runner,adapters/mitii}",
+    ].join("\n");
+    plan.verification = {
+      checks: ["lint", "typecheck", "tests"],
+      manualQa: [],
+      commands: [
+        "pnpm test",
+        "pnpm case:validate",
+        "pnpm catalog",
+        "pnpm case:dry-run frontend-accessible-modal-react",
+      ],
+    };
+    const text = serializePlanText(plan);
+    expect(text).toContain("## Proposed target structure");
+    expect(text).toContain("cases/{ecosystem}/atomic/{category}/{slug}/");
+    expect(text).toContain("## Verification matrix");
+    expect(text).toContain("| Concern | Command |");
+    expect(text).toContain("`pnpm case:validate`");
+    expect(text).not.toMatch(/## Verification\n- lint/);
   });
 
   it("emits need and affected lines when present", () => {
@@ -92,12 +155,147 @@ describe("serializePlanText", () => {
       affected: ["src/auth/LoginForm.tsx"],
     };
     const text = serializePlanText(plan);
-    expect(text).toContain("need: src/auth/session.ts");
-    expect(text).toContain("affected: src/auth/LoginForm.tsx");
+    expect(text).toContain("**Read:** src/auth/session.ts");
+    expect(text).toContain("**Affected:** src/auth/LoginForm.tsx");
+  });
+
+  it("emits retry-safe lines when declared (D24)", () => {
+    const plan = planWithTargets();
+    plan.phases[0]!.steps[0] = {
+      ...plan.phases[0]!.steps[0]!,
+      retrySafe: true,
+    };
+    expect(serializePlanText(plan)).toContain("**Retry-safe:** yes");
+    plan.phases[0]!.steps[0] = {
+      ...plan.phases[0]!.steps[0]!,
+      retrySafe: false,
+    };
+    expect(serializePlanText(plan)).toContain("**Retry-safe:** no");
+  });
+
+  it("emits parallelizable phase markers when declared (G10)", () => {
+    const plan = planWithTargets();
+    plan.phases[0] = {
+      ...plan.phases[0]!,
+      parallelizable: true,
+      parallelGroup: "frontend",
+    };
+    const text = serializePlanText(plan);
+    expect(text).toContain("Parallelizable: yes (group: frontend)");
+  });
+
+  it("emits findings section and short title-friendly overview", () => {
+    const plan = planWithTargets();
+    plan.findings = [
+      "category vs family mismatch for backend/api cases",
+      "case:new scaffolds the wrong tree for API",
+    ];
+    const text = serializePlanText(plan);
+    expect(text).toContain("## Current-state findings");
+    expect(text).toContain("category vs family mismatch");
+    expect(text).toContain("## Phases");
+  });
+
+  it("emits Discovery readiness with progress, status, and gaps", () => {
+    const plan = planWithTargets();
+    plan.discoveryReadiness = {
+      progressPct: 62,
+      status: "capped_incomplete",
+      gaps: ["cases/ layout not fully inventoried"],
+    };
+    const text = serializePlanText(plan);
+    expect(text).toContain("## Discovery readiness");
+    expect(text).toContain("- Progress: 62%");
+    expect(text).toContain("- Status: capped_incomplete");
+    expect(text).toContain("cases/ layout not fully inventoried");
+  });
+
+  it("drops duplicate phase purpose, Phase-N intent prefixes, and boilerplate", () => {
+    const plan = planWithTargets();
+    plan.assumptions = [
+      "Existing behavior outside the stated targets should remain unchanged unless the plan says otherwise.",
+      "Keep login working",
+    ];
+    plan.phases[0] = {
+      ...plan.phases[0]!,
+      name: "Freeze inventory",
+      purpose: "Phase 1: Freeze inventory",
+      successCriteria: [
+        "Phase 1 (Freeze inventory) outcomes met",
+        "Baseline catalog is frozen",
+      ],
+      steps: [
+        {
+          ...plan.phases[0]!.steps[0]!,
+          intent: "Phase 1 — Freeze inventory",
+        },
+      ],
+    };
+    plan.alternatives = [
+      {
+        id: "a1",
+        summary:
+          "Ship a narrower change limited to the highest-confidence targets first.",
+        tradeoff: "Faster and safer, but may leave follow-up work.",
+      },
+    ];
+    plan.risks = [
+      {
+        id: "r1",
+        summary: "Changes may expand beyond intended targets in package.json.",
+        severity: "medium",
+      },
+    ];
+    plan.rollback =
+      "Revert code/config changes, restore prior data/schema if touched, and re-run verification before retrying.";
+    plan.phases.push({
+      id: "phase-verify",
+      name: "Verify",
+      purpose: "Prove the change with observed commands",
+      steps: [
+        {
+          id: "step-test",
+          intent: "Phase 1 verify — baseline",
+          targetRefs: ["package.json"],
+          actionSummary: "`pnpm test`",
+          expectedOutcome: "Green",
+          riskLevel: "low",
+        },
+      ],
+      dependencies: ["phase-change"],
+      successCriteria: ["Verification commands exit 0"],
+    });
+
+    const text = serializePlanText(plan);
+    expect(text).not.toContain("Phase 1: Freeze inventory");
+    expect(text).toContain("#### 1.1 Freeze inventory");
+    expect(text).not.toContain("#### 1.1 Phase 1 — Freeze inventory");
+    expect(text).toContain("Baseline catalog is frozen");
+    expect(text).not.toContain("outcomes met");
+    expect(text).not.toContain("Existing behavior outside");
+    expect(text).toContain("Keep login working");
+    expect(text).not.toContain("highest-confidence targets");
+    expect(text).not.toContain("expand beyond intended targets");
+    expect(text).not.toContain("Revert code/config changes");
+    expect(text).not.toContain("**Files:** package.json");
+    expect(text).toContain("#### 2.1 baseline");
   });
 });
 
 describe("compactPlan", () => {
+  it("preserves full plan when budget is unbounded (plan-mode durable MD)", () => {
+    const plan = planWithTargets();
+    const result = compactPlan({
+      plan,
+      budgetTokens: Number.MAX_SAFE_INTEGER,
+    });
+    expect(result.compacted).toBe(false);
+    expect(result.reasonCodes).not.toContain("plan_compacted");
+    expect(result.plan.phases[0]?.steps[0]?.actionSummary).toBe(
+      plan.phases[0]?.steps[0]?.actionSummary,
+    );
+  });
+
   it("drops alternatives and rollback before truncating step intents", () => {
     const plan = planWithTargets();
     const full = serializePlanText(plan);
@@ -112,14 +310,14 @@ describe("compactPlan", () => {
     expect(result.plan.rollback).toBeUndefined();
     expect(result.plan.phases[0]?.steps[0]?.intent).toBe("Fix TS2322 in Login.ts");
     expect(serializePlanText(result.plan)).toContain(
-      "write: src/auth/Login.ts, src/auth/types.ts",
+      "**Files:** src/auth/Login.ts, src/auth/types.ts",
     );
   });
 
-  it("keeps diagnostic overflow batches instead of slicing them to eight", () => {
-    const steps = Array.from({ length: 12 }, (_, index) => ({
+  it("keeps diagnostic overflow batches up to the plan phase ceiling", () => {
+    const steps = Array.from({ length: 18 }, (_, index) => ({
       id: `step-fix-diagnostic-${index + 1}`,
-      intent: `Fix TS2322 in file${index + 1}.ts (${index + 1}/12)`,
+      intent: `Fix TS2322 in file${index + 1}.ts (${index + 1}/18)`,
       targetRefs: [`src/file${index + 1}.ts`],
       actionSummary: "Address this batch of TS2322 diagnostics in a single batch (same root cause). Type 'number' is not assignable to type 'string'.",
       expectedOutcome: "TS2322 diagnostics are resolved or reduced without introducing new errors.",
@@ -145,7 +343,7 @@ describe("compactPlan", () => {
     };
     const result = compactPlan({ plan, budgetTokens: 80 });
     expect(result.compacted).toBe(true);
-    expect(result.plan.phases[0]?.steps).toHaveLength(12);
-    expect(result.plan.phases[0]?.steps[11]?.id).toBe("step-fix-diagnostic-12");
+    expect(result.plan.phases[0]?.steps).toHaveLength(18);
+    expect(result.plan.phases[0]?.steps[17]?.id).toBe("step-fix-diagnostic-18");
   });
 });

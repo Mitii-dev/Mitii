@@ -127,6 +127,15 @@ export function wrapEngineWithRuntimeShell<T extends RuntimeShellEngineSurface>(
           guidance: adapted.guidance,
           message: adapted.message,
           mode: adapted.mode,
+          ...(adapted.clearContextOnBuild
+            ? { clearContextOnBuild: true }
+            : {}),
+          ...(adapted.livingPlanReviseEnabled
+            ? { livingPlanReviseEnabled: true }
+            : {}),
+          ...(adapted.approvedPlanFingerprint
+            ? { approvedPlanFingerprint: adapted.approvedPlanFingerprint }
+            : {}),
         },
       });
     })();

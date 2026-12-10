@@ -27,7 +27,8 @@ export function createOfferContinue(params: {
   changedFiles: string[];
   mutationCheckpointIds: string[];
   getDecision: () => ExecutionDecision;
-  continueOverrideCount: number;
+  /** Live streak — reset on progress must be visible to later walls. */
+  getContinueOverrideCount: () => number;
   maxContinueOverrides: number;
   getTaskList: () => TaskList | undefined;
   mutationRequired: boolean;
@@ -42,7 +43,7 @@ export function createOfferContinue(params: {
       mutationCheckpointIds: params.mutationCheckpointIds,
       answer: partialAnswer,
       decision: params.getDecision(),
-      continueOverrideCount: params.continueOverrideCount,
+      continueOverrideCount: params.getContinueOverrideCount(),
       maxContinueOverrides: params.maxContinueOverrides,
       taskList: params.getTaskList(),
       mutationRequired: params.mutationRequired,

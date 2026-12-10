@@ -105,6 +105,48 @@ describe("evaluateGates", () => {
     expect(verdict?.reasonCodes).toContain("gate_clarify_hollow_plan");
   });
 
+  it("after_plan does not evidence_gap-clarify when a concrete plan exists", () => {
+    const verdict = evaluateGates("after_plan", {
+      runId: "r1",
+      mode: "plan",
+      route: "plan",
+      hasReadyPlan: true,
+      discoveryReadiness: {
+        status: "capped_incomplete",
+        progressPct: 35,
+        gaps: ["Need package entrypoints"],
+        readyToDraft: false,
+      },
+    });
+    // Ready plan proceeds to plan-ready / approval — never "read cases/" clarify.
+    expect(verdict?.payload?.clarifyOrigin).not.toBe("evidence_gap");
+    expect(verdict?.reasonCodes ?? []).not.toContain("gate_clarify_evidence_gap");
+  });
+
+  it("after_plan suspends evidence_gap only when dig capped and no plan yet", () => {
+    const verdict = evaluateGates("after_plan", {
+      runId: "r1",
+      mode: "plan",
+      route: "plan",
+      hasReadyPlan: false,
+      discoveryReadiness: {
+        status: "capped_incomplete",
+        progressPct: 35,
+        gaps: ["Which auth provider should we keep?"],
+        readyToDraft: false,
+      },
+    });
+    expect(verdict).toMatchObject({
+      action: "suspend",
+      kind: "clarification_required",
+      payload: { clarifyOrigin: "evidence_gap" },
+    });
+    expect(verdict?.reasonCodes).toContain("gate_clarify_evidence_gap");
+    expect(String(verdict?.payload?.clarificationPrompt ?? "")).toContain(
+      "Which auth provider should we keep?",
+    );
+  });
+
   it("on_budget raises provider continue", () => {
     const verdict = evaluateGates("on_budget", {
       runId: "r1",

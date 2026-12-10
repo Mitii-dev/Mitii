@@ -12,7 +12,7 @@ export function deriveViewState(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'history' | 'pendingPlan' | 'pendingPlanPath' | 'busy' | 'pendingTaskList' | 'completedPlanStepIds'
     | 'messages' | 'reviewDismissed' | 'reviewFindings' | 'pendingNextActionPrompt'
-    | 'suspension'
+    | 'pendingConverge' | 'pendingAskPlanHint' | 'suspension'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -37,6 +37,8 @@ export function deriveViewState(deps: Pick<
     reviewDismissed,
     reviewFindings,
     pendingNextActionPrompt,
+    pendingConverge,
+    pendingAskPlanHint,
     suspension,
     view,
     chatLayout,
@@ -115,8 +117,8 @@ export function deriveViewState(deps: Pick<
     pendingPlanPath,
   );
 
-  // Plan mode: readonly follow from artifact. Agent: strip when Continue needed.
-  // Repair owns Fix — hide strip that would disagree.
+  // Plan mode: readonly follow only while executing. Agent: strip when busy /
+  // Continue needed. Repair owns Fix — hide strip that would disagree.
   let planFollowView =
     verifyRepairDesk || !rawPlanFollowView
       ? null
@@ -128,6 +130,22 @@ export function deriveViewState(deps: Pick<
 
   // Ask never shows campaign strip even if a dormant desk remains in state.
   if (surface.effectiveMode === 'ask') {
+    planFollowView = null;
+  }
+
+  // Cursor-like single panel: ApprovalCard owns plan-ready / clarify / continue.
+  // Never stack a second "Plan ready" follow strip underneath it.
+  if (
+    suspension?.kind === 'plan_approval_required' ||
+    suspension?.kind === 'clarification_required' ||
+    suspension?.kind === 'continue_required'
+  ) {
+    planFollowView = null;
+  }
+
+  // Idle Build bar also owns the pending-plan CTA — hide the follow strip so
+  // Plan-ready + Build don't paint as two stacked cards.
+  if (surface.showBuild && !busy) {
     planFollowView = null;
   }
 
@@ -174,9 +192,27 @@ export function deriveViewState(deps: Pick<
 
   const showPendingPlanBuild = surface.showBuild;
   const showVerifyRepairOffer = surface.showVerifyRepair;
+  // W10 — show after finish when desk/campaign closed (engine already skipped mid-run).
+  const showConvergeOffer =
+    Boolean(pendingConverge) &&
+    !busy &&
+    !showPendingPlanBuild &&
+    suspension?.kind !== 'plan_approval_required' &&
+    suspension?.kind !== 'continue_required';
+  const showAskPlanHint =
+    mode === 'ask' &&
+    Boolean(pendingAskPlanHint) &&
+    !busy &&
+    !showPendingPlanBuild &&
+    !showConvergeOffer &&
+    !suspension;
   // Mutual exclusion: strip Continue owns mid-campaign; bar is fallback only.
   const showContinueSliceBar =
-    surface.showContinueBar && !followNeedsContinue && !showVerifyRepairOffer;
+    surface.showContinueBar &&
+    !followNeedsContinue &&
+    !showVerifyRepairOffer &&
+    !showConvergeOffer &&
+    !showAskPlanHint;
 
   return {
     planFollowView,
@@ -190,6 +226,8 @@ export function deriveViewState(deps: Pick<
     latestAssistantWithChanges,
     showContinueSliceBar,
     showVerifyRepairOffer,
+    showConvergeOffer,
+    showAskPlanHint,
     runOffer,
     campaignSurface: surface,
     inCodeMode,

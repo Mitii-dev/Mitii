@@ -63,6 +63,33 @@ describe('plan mode Build surface (desktop)', () => {
     ).toBe(true);
   });
 
+  it('does not stack a Plan-ready follow strip on idle Build / approval', () => {
+    expect(
+      resolveCampaignSurface({
+        mode: 'plan',
+        hasPendingPlan: true,
+        busy: false,
+        executionStarted: false,
+      }).showPlanFollowReadonly,
+    ).toBe(false);
+
+    expect(
+      resolveCampaignSurface({
+        mode: 'plan',
+        hasPendingPlan: true,
+        suspensionKind: 'plan_approval_required',
+      }).showPlanFollowReadonly,
+    ).toBe(false);
+
+    expect(
+      resolveCampaignSurface({
+        mode: 'plan',
+        hasPendingPlan: true,
+        busy: true,
+      }).showPlanFollowReadonly,
+    ).toBe(true);
+  });
+
   it('hides Build during clarification_required even with a leftover pending plan', () => {
     expect(
       resolveCampaignSurface({

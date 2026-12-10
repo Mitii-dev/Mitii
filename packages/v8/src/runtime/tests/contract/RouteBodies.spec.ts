@@ -36,12 +36,23 @@ describe("route bodies (§6.11)", () => {
     expect(b.runVerify).toBe(false);
   });
 
-  it("plan always runs 3A and never verify/mutate loop", () => {
+  it("plan always runs 3A and never verify/mutate loop (Build via suspend)", () => {
     const b = planRouteBody();
     expect(b.runPlanPipeline).toBe(true);
     expect(b.runTurnLoop).toBe(false);
     expect(b.runVerify).toBe(false);
-    expect(b.exit).toBe("complete");
+    expect(b.exit).toBe("suspend_plan_gate");
+    expect(b.reasonCodes).toContain("route_plan");
+    expect(b.reasonCodes).toContain("plan_exit_host_build_via_suspend");
+  });
+
+  it("ask/clarify/diagnose never run the plan pipeline", () => {
+    expect(answerRouteBody().runPlanPipeline).toBe(false);
+    expect(clarifyRouteBody().runPlanPipeline).toBe(false);
+    expect(diagnoseRouteBody().runPlanPipeline).toBe(false);
+    expect(
+      selectRouteBody({ route: "answer" }).runPlanPipeline,
+    ).toBe(false);
   });
 
   it("execute fast-path skips 3A; visible+gate suspends", () => {

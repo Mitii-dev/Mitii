@@ -18,6 +18,10 @@ describe("S11-HEART heartbeat checkpoints", () => {
     expect(on.onMutationBatch).toBe(true);
     expect(on.everyTurns).toBe(3);
 
+    const plan = selectHeartbeatPolicy({ mode: "plan", route: "plan" });
+    expect(plan.enabled).toBe(false);
+    expect(plan.reasonCodes).toContain("heartbeat_policy_plan_mode_off");
+
     const ask = selectHeartbeatPolicy({ mode: "ask", route: "answer" });
     expect(ask.enabled).toBe(false);
 

@@ -62,7 +62,7 @@ export async function runV8ModelLoop(
     changedFiles,
     mutationCheckpointIds,
     getDecision: () => session.decision,
-    continueOverrideCount: session.continueOverrideCount,
+    getContinueOverrideCount: () => session.continueOverrideCount,
     maxContinueOverrides: session.thresholds.maxContinueOverrides,
     getTaskList: () => taskListRef.current,
     mutationRequired: session.mutationNeeded,

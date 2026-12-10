@@ -20,6 +20,15 @@ export {
   runtimeContextSketchSchema,
   runtimePromptSketchSchema,
 } from "./output/RuntimeRunResult";
+export {
+  convergeReportSchema,
+  CONVERGE_REPORT_SCHEMA_VERSION,
+} from "./output/ConvergeReport";
+export type {
+  ConvergeReport,
+  ConvergeGap,
+  ConvergeStatus,
+} from "./output/ConvergeReport";
 export type {
   RuntimeRunResult,
   RuntimeVerifySketch,

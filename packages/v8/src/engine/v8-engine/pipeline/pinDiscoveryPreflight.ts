@@ -9,6 +9,7 @@ import type { createDiscoveryObservationCollector } from "../internal/discovery"
 import type { EventBus } from "../internal/EventBus";
 import type { RunBudgetTracker } from "../internal/RunBudget";
 import type { AgentEngineRuntime } from "./runtime";
+import { runDiscoveryLayoutInventory } from "./pinDiscoveryLayoutInventory";
 import { runDiscoveryPreflightSearch } from "./pinDiscoveryPreflightSearch";
 import {
   maybeSeedFirstShapedFallback,
@@ -24,6 +25,8 @@ export type DiscoverySeedAndShapedPreflightResult = {
   rankedPreferred: readonly string[];
   preReadByPath: Map<string, string>;
   perFileChars: number;
+  /** Observed top-level / corpus sketch for dig prompts. */
+  workspaceSketch?: string;
 };
 
 /**
@@ -79,6 +82,23 @@ export async function runDiscoverySeedAndShapedPreflight(params: {
     reasonCodes,
   } = params;
 
+  const inventory = await runDiscoveryLayoutInventory({
+    runtime,
+    runId,
+    bus,
+    budget,
+    collector,
+    grant,
+    workspaceRoot,
+    pinnedState,
+    windowPolicy,
+    query: params.query,
+    forceExploration,
+    discoveryBudget,
+    signal,
+    reasonCodes,
+  });
+
   const search = await runDiscoveryPreflightSearch({
     runtime,
     runId,
@@ -90,7 +110,10 @@ export async function runDiscoverySeedAndShapedPreflight(params: {
     pinnedState,
     windowPolicy,
     query: params.query,
-    preferredPaths: params.preferredPaths,
+    preferredPaths: [
+      ...inventory.layoutSeedPaths,
+      ...params.preferredPaths,
+    ],
     seedPathHygiene: params.seedPathHygiene,
     qualityFloor,
     seedFirstDiscovery,
@@ -153,5 +176,8 @@ export async function runDiscoverySeedAndShapedPreflight(params: {
     rankedPreferred: search.rankedPreferred,
     preReadByPath,
     perFileChars,
+    ...(inventory.workspaceSketch
+      ? { workspaceSketch: inventory.workspaceSketch }
+      : {}),
   };
 }

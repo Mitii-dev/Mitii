@@ -88,6 +88,34 @@ export function mergePlanArtifacts(params: {
   return {
     ...prior,
     objective,
+    findings: uniqueStrings([
+      ...(prior.findings ?? []),
+      ...(next.findings ?? []),
+    ]).slice(0, 16),
+    ...(next.proposedStructure?.trim()
+      ? { proposedStructure: next.proposedStructure.trim().slice(0, 4_000) }
+      : prior.proposedStructure?.trim()
+        ? { proposedStructure: prior.proposedStructure.trim() }
+        : {}),
+    ...(next.flowMermaid?.trim()
+      ? { flowMermaid: next.flowMermaid.trim().slice(0, 4_000) }
+      : prior.flowMermaid?.trim()
+        ? { flowMermaid: prior.flowMermaid.trim() }
+        : {}),
+    verification: {
+      checks: uniqueStrings([
+        ...prior.verification.checks,
+        ...next.verification.checks,
+      ]).slice(0, 20),
+      manualQa: uniqueStrings([
+        ...prior.verification.manualQa,
+        ...next.verification.manualQa,
+      ]).slice(0, 12),
+      commands: uniqueStrings([
+        ...prior.verification.commands,
+        ...next.verification.commands,
+      ]).slice(0, 12),
+    },
     assumptions: uniqueStrings([
       ...prior.assumptions,
       ...next.assumptions,
@@ -106,5 +134,10 @@ export function mergePlanArtifacts(params: {
       ...next.processHintsApplied,
       "plan_merged_from_prior",
     ]),
+    ...(next.discoveryReadiness
+      ? { discoveryReadiness: next.discoveryReadiness }
+      : prior.discoveryReadiness
+        ? { discoveryReadiness: prior.discoveryReadiness }
+        : {}),
   };
 }

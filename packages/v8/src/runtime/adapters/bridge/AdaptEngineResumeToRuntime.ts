@@ -14,6 +14,11 @@ export interface AdaptedEngineResume {
   target?: "plan" | "mutation" | "grant";
   clarifyAnswer?: string;
   guidance?: string;
+  /** W4 / D21 — strip dig transcript on plan Build. */
+  clearContextOnBuild?: boolean;
+  /** W9 / D19 — opt-in bounded living plan revise during execute. */
+  livingPlanReviseEnabled?: boolean;
+  approvedPlanFingerprint?: string;
 }
 
 /**
@@ -59,6 +64,12 @@ export function adaptEngineResumeToRuntime(params: {
       guidance:
         input.planDecision.decision === "edited" ? "plan_edited" : undefined,
       message: fallbackMessage,
+      ...(approved && input.planDecision.clearContextOnBuild === true
+        ? { clearContextOnBuild: true }
+        : {}),
+      ...(approved && input.planDecision.livingPlanReviseEnabled === true
+        ? { livingPlanReviseEnabled: true }
+        : {}),
     };
   }
 

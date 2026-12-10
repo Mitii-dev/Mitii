@@ -60,9 +60,19 @@ function samplePlan() {
 
 describe('planViewFromArtifact', () => {
   it('maps PlanArtifact into an enriched PlanView', () => {
-    const view = planViewFromArtifact(samplePlan(), {
-      savedPlanPath: '.mitii/plans/example.md',
-    });
+    const view = planViewFromArtifact(
+      {
+        ...samplePlan(),
+        discoveryReadiness: {
+          status: 'capped_incomplete',
+          progressPct: 42,
+          gaps: ['Need auth entrypoints'],
+        },
+      },
+      {
+        savedPlanPath: '.mitii/plans/example.md',
+      },
+    );
 
     expect(view).not.toBeNull();
     expect(view!.title).toContain('Add SSO');
@@ -81,6 +91,11 @@ describe('planViewFromArtifact', () => {
     expect(view!.openQuestions).toContain('Which OIDC provider?');
     expect(view!.verificationSummary).toContain('unit tests');
     expect(view!.savedPlanPath).toBe('.mitii/plans/example.md');
+    expect(view!.discoveryReadiness).toEqual({
+      status: 'capped_incomplete',
+      progressPct: 42,
+      gaps: ['Need auth entrypoints'],
+    });
   });
 
   it('returns null for missing plans', () => {

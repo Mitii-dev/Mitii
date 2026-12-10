@@ -108,7 +108,8 @@ describe("resolveCampaignSurface", () => {
     expect(build.showPlanStripContinue).toBe(false);
     expect(build.showContinueBar).toBe(false);
     expect(build.offer.kind).toBe("none");
-    expect(build.showPlanFollowReadonly).toBe(true);
+    // Idle Plan-ready: Build bar owns UX — no second follow strip.
+    expect(build.showPlanFollowReadonly).toBe(false);
 
     const busy = resolveCampaignSurface({
       mode: "plan",
@@ -117,6 +118,15 @@ describe("resolveCampaignSurface", () => {
     });
     expect(busy.showBuild).toBe(false);
     expect(busy.showPlanFollowReadonly).toBe(true);
+
+    const midRun = resolveCampaignSurface({
+      mode: "plan",
+      hasPendingPlan: true,
+      executionStarted: true,
+      busy: false,
+    });
+    expect(midRun.showBuild).toBe(false);
+    expect(midRun.showPlanFollowReadonly).toBe(true);
 
     const clarifying = resolveCampaignSurface({
       mode: "plan",
@@ -131,6 +141,7 @@ describe("resolveCampaignSurface", () => {
       suspensionKind: "plan_approval_required",
     });
     expect(gated.showBuild).toBe(false);
+    expect(gated.showPlanFollowReadonly).toBe(false);
   });
 
   it("agent: open checklist does not show Continue chips (typed continue only)", () => {

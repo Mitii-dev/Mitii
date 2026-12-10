@@ -14,12 +14,25 @@ import {
   resolveScaffoldPackageMapping,
 } from "./remapScaffoldChangeSurfaces";
 import { normalizeRepoPathText } from "../../repository-state";
+import { filterUserFacingEvidenceGaps } from "./digResearchGaps";
+import { shortPlanObjective } from "./draftPlanEvidence";
+import {
+  assessDraftAntiInvent,
+  collectObservedPathRoots,
+  filterInventedPackageTargets,
+  filterInventedVerificationCommands,
+  isLayoutCanonicalizeAsk,
+} from "./draftAntiInvent";
+import { materializeDraftPhases } from "./materializeDraftPhases";
 
 /**
  * Apply a `discover_and_plan` model draft onto the deterministic discovery
  * skeleton. Change+Verify steps are replaced (not index-overwritten) so the
  * model can add or drop rows. Discover phases are dropped — live research
  * already ran; never map draft Change rows onto Discover.
+ *
+ * When Change intents / flowMermaid name Phase 1–N, those become real plan
+ * phases instead of one flat Change bucket.
  */
 export function applyDiscoveredPlanDraft(params: {
   skeleton: PlanArtifact;
@@ -27,31 +40,149 @@ export function applyDiscoveredPlanDraft(params: {
   input: PlanningParsedInput;
 }): PlanArtifact {
   const allowlist = buildTargetAllowlist(params.input);
-  const grouped = groupByPhase(params.draft, allowlist, params.input);
-  const phases = params.skeleton.phases
-    .filter((phase) => phaseKind(phase) !== "discover")
-    .map((phase) =>
-      replacePhaseSteps({
-        phase,
-        entries: grouped.get(phaseKind(phase) as "change" | "verify") ?? [],
-      }),
-    );
+  const antiInvent = assessDraftAntiInvent({
+    draft: params.draft,
+    input: params.input,
+  });
+  const observedRoots = collectObservedPathRoots(params.input);
+  const sanitizedDraft = sanitizeDraft({
+    draft: params.draft,
+    inventedPackages: antiInvent.inventedPaths,
+    observedRoots,
+    query: params.input.query,
+  });
+  const grouped = groupByPhase(sanitizedDraft, allowlist, params.input);
+  const changeEntries = grouped.get("change") ?? [];
+  const verifyEntries = grouped.get("verify") ?? [];
+
+  const skeletonChange = params.skeleton.phases.find(
+    (phase) => phaseKind(phase) === "change",
+  );
+  const fallbackRisk = skeletonChange?.steps[0]?.riskLevel ?? "low";
+
+  const materialized = materializeDraftPhases({
+    changeSteps: changeEntries,
+    verifySteps: verifyEntries,
+    flowMermaid: sanitizedDraft.flowMermaid,
+    fallbackRisk,
+  });
+
+  const phases =
+    materialized?.phases ??
+    params.skeleton.phases
+      .filter((phase) => phaseKind(phase) !== "discover")
+      .map((phase) =>
+        replacePhaseSteps({
+          phase,
+          entries: grouped.get(phaseKind(phase) as "change" | "verify") ?? [],
+        }),
+      );
+
+  // Dig assessor gaps stay on discoveryReadiness — never promote research
+  // TODOs ("cases/ layout unread") into user-facing openQuestions / clarify.
+  const openQuestions = uniqueStrings([
+    ...params.skeleton.openQuestions,
+    ...(sanitizedDraft.openQuestions ?? []).map((question) => question.trim()),
+  ]).slice(0, 12);
+  const findings = uniqueStrings([
+    ...(params.skeleton.findings ?? []),
+    ...(sanitizedDraft.findings ?? []).map((item) => item.trim()),
+  ]).slice(0, 16);
+  const draftObjective = sanitizedDraft.objective?.trim();
+  const proposedStructure = sanitizedDraft.proposedStructure?.trim();
+  const flowMermaid = sanitizedDraft.flowMermaid?.trim();
+  const verificationCommands = resolveVerificationCommands({
+    draftCommands: sanitizedDraft.verificationCommands ?? [],
+    input: params.input,
+    inventedPackages: antiInvent.inventedPaths,
+  });
 
   return {
     ...params.skeleton,
     objective:
-      params.draft.objective && params.draft.objective.trim().length > 0
-        ? params.draft.objective.trim()
+      draftObjective && draftObjective.length > 0
+        ? shortPlanObjective(draftObjective, 200)
         : params.skeleton.objective,
-    openQuestions:
-      params.draft.openQuestions && params.draft.openQuestions.length > 0
-        ? uniqueStrings([
-            ...params.skeleton.openQuestions,
-            ...params.draft.openQuestions.map((question) => question.trim()),
-          ]).slice(0, 8)
-        : params.skeleton.openQuestions,
+    findings,
+    ...(proposedStructure
+      ? { proposedStructure: proposedStructure.slice(0, 4000) }
+      : {}),
+    ...(flowMermaid ? { flowMermaid: flowMermaid.slice(0, 4000) } : {}),
+    ...(verificationCommands.length > 0
+      ? {
+          verification: {
+            ...params.skeleton.verification,
+            commands: verificationCommands,
+          },
+        }
+      : {}),
+    openQuestions,
     phases,
+    ...(params.input.discoveryBrief?.readiness
+      ? {
+          discoveryReadiness: {
+            progressPct: params.input.discoveryBrief.readiness.progressPct,
+            status: params.input.discoveryBrief.readiness.status,
+            gaps: filterUserFacingEvidenceGaps(
+              params.input.discoveryBrief.readiness.gaps,
+            ),
+          },
+        }
+      : params.skeleton.discoveryReadiness
+        ? { discoveryReadiness: params.skeleton.discoveryReadiness }
+        : {}),
   };
+}
+
+function sanitizeDraft(params: {
+  draft: DiscoveredPlanDraft;
+  inventedPackages: readonly string[];
+  observedRoots: readonly string[];
+  query: string;
+}): DiscoveredPlanDraft {
+  const stripInvented = params.inventedPackages.length > 0;
+  const steps = params.draft.steps.map((step) => ({
+    ...step,
+    targetRefs: stripInvented
+      ? filterInventedPackageTargets(step.targetRefs, params.observedRoots)
+      : [...step.targetRefs],
+  }));
+
+  let proposedStructure = params.draft.proposedStructure;
+  if (
+    proposedStructure &&
+    stripInvented &&
+    isLayoutCanonicalizeAsk(params.query)
+  ) {
+    for (const pkg of params.inventedPackages) {
+      if (proposedStructure.toLowerCase().includes(pkg.toLowerCase())) {
+        proposedStructure = undefined;
+        break;
+      }
+    }
+  }
+
+  return {
+    ...params.draft,
+    steps,
+    proposedStructure,
+  };
+}
+
+function resolveVerificationCommands(params: {
+  draftCommands: readonly string[];
+  input: PlanningParsedInput;
+  inventedPackages: readonly string[];
+}): string[] {
+  const fromDraft = filterInventedVerificationCommands(
+    params.draftCommands.map((item) => item.trim()),
+    params.inventedPackages,
+  );
+  const fromHints = (params.input.discoveryBrief?.verificationHints ?? [])
+    .map((hint) => hint.command?.trim() ?? "")
+    .filter((value) => value.length > 0);
+
+  return uniqueStrings([...fromDraft, ...fromHints]).slice(0, 12);
 }
 
 function replacePhaseSteps(params: {
@@ -67,6 +198,7 @@ function replacePhaseSteps(params: {
     ? PLANNING_WORKING_SET_POLICY.maxBatchesOnPlan
     : DEFAULT_MAX_STEPS_PER_PHASE;
   const drafted: PlanStep[] = params.entries
+    .filter((entry) => !isDiscoveryEvidenceOnlyDraft(entry))
     .slice(0, limit)
     .map((entry, index) => ({
       id: `${params.phase.id}-draft-${index + 1}`.slice(0, 64),
@@ -76,6 +208,9 @@ function replacePhaseSteps(params: {
         entry.targetRefs.length > 0 ? entry.targetRefs : [...fallbackTargets],
       expectedOutcome: entry.expectedOutcome,
       riskLevel: fallbackRisk,
+      ...(typeof entry.retrySafe === "boolean"
+        ? { retrySafe: entry.retrySafe }
+        : {}),
     }));
   const coveredTargets = new Set(
     drafted.flatMap((step) => step.targetRefs.map(normalizePath)),
@@ -95,6 +230,18 @@ function replacePhaseSteps(params: {
 function isDiscoveryEvidenceOnlyStep(step: PlanStep): boolean {
   const blob = `${step.actionSummary} ${step.intent}`.toLowerCase();
   return (
+    blob.includes("discovery_tool_read") ||
+    blob.includes("discovery_root_peek") ||
+    blob.includes("discovery_root_glob") ||
+    blob.includes("situation_pack_surroundings")
+  );
+}
+
+function isDiscoveryEvidenceOnlyDraft(step: DiscoveredPlanStep): boolean {
+  const blob =
+    `${step.actionSummary} ${step.intent} ${step.expectedOutcome}`.toLowerCase();
+  return (
+    blob.includes("discovery_tool_read") ||
     blob.includes("discovery_root_peek") ||
     blob.includes("discovery_root_glob") ||
     blob.includes("situation_pack_surroundings")
@@ -108,12 +255,18 @@ function groupByPhase(
 ): Map<DiscoveredPlanStep["phaseHint"], DiscoveredPlanStep[]> {
   const grouped = new Map<DiscoveredPlanStep["phaseHint"], DiscoveredPlanStep[]>();
   for (const step of draft.steps) {
+    if (isDiscoveryEvidenceOnlyDraft(step)) {
+      continue;
+    }
     const entry: DiscoveredPlanStep = {
       phaseHint: step.phaseHint,
       intent: step.intent.trim(),
       actionSummary: step.actionSummary.trim(),
       targetRefs: filterTargetRefs(step.targetRefs, allowlist, input),
       expectedOutcome: step.expectedOutcome.trim(),
+      ...(typeof step.retrySafe === "boolean"
+        ? { retrySafe: step.retrySafe }
+        : {}),
     };
     const existing = grouped.get(step.phaseHint) ?? [];
     existing.push(entry);

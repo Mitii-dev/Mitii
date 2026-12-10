@@ -363,6 +363,7 @@ export async function createHostDesktopClient(
     taskListAutoAdvance: env.MITII_TASK_LIST_AUTO_ADVANCE !== '0',
     sandbox: { ...readSandboxOptionsFromEnv(env), prefer: 'auto' },
     ...(fuzzyMatchDefault ? { fuzzyMatchDefault: true } : {}),
+    openDatabase,
     mcp: bindHostMcp(
       getSharedMcpManager({ clientInfoName: 'mitii-desktop' }),
       readMcpSettingsFromDisk(cwd),

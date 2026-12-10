@@ -156,4 +156,25 @@ describe("serializeTaskList", () => {
     expect(guidance).toContain("Keep exactly one item active");
     expect(guidance).not.toContain("Discover:");
   });
+
+  it("plan mode guidance never instructs update_todos", () => {
+    const guidance = serializeTaskListGuidance(undefined, {
+      allowTodoTool: false,
+    });
+    expect(guidance).toContain("do not call update_todos");
+    expect(guidance).not.toContain("immediately call update_todos");
+
+    const prompt = serializeTaskListForPrompt(list, { allowTodoTool: false });
+    expect(prompt).toContain("Do not call update_todos");
+    expect(prompt).not.toContain("call update_todos type=replace");
+  });
+
+  it("carried plan softens empty-list update_todos pressure", () => {
+    const guidance = serializeTaskListGuidance(undefined, {
+      hasPlanArtifact: true,
+    });
+    expect(guidance).toContain("approved plan");
+    expect(guidance).toContain("Do not call update_todos to invent");
+    expect(guidance).not.toContain("immediately call update_todos");
+  });
 });

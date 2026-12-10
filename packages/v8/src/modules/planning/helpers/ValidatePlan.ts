@@ -15,6 +15,7 @@ import {
   isConcretePlanTargetRef,
   isConcretePlanVerification,
 } from "./concretePlanTargets";
+import { enforceEnterprisePlanBars } from "./enforceEnterprisePlanBars";
 import { PLANNING_WORKING_SET_POLICY } from "../rules";
 
 export interface ValidatePlanResult {
@@ -170,6 +171,23 @@ export function validatePlan(params: {
   warnings.push(...verifyGate.warnings);
   reasonCodes.push(...verifyGate.reasonCodes);
   if (!verifyGate.ok) {
+    return {
+      plan,
+      warnings,
+      reasonCodes: unique([...reasonCodes, "plan_blocked_invalid"]),
+      ok: false,
+    };
+  }
+
+  const enterprise = enforceEnterprisePlanBars({
+    plan,
+    input,
+    strategy: params.strategy,
+  });
+  plan = enterprise.plan;
+  warnings.push(...enterprise.warnings);
+  reasonCodes.push(...enterprise.reasonCodes);
+  if (!enterprise.ok) {
     return {
       plan,
       warnings,

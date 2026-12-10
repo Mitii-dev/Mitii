@@ -262,7 +262,7 @@ export {
   discoveryObservationSchema, planArtifactSchema, planStrategyDecisionSchema,
   explorationDepthSchema, PLANNING_SCHEMA_VERSION, PLANNING_WORKING_SET_POLICY,
   compileDiscoveryBrief, formatPlanAsAnswer, inferPlanStrategyFromArtifact,
-  serializePlanForPrompt, serializePlanText,
+  serializePlanForPrompt, serializePlanText, shortPlanTitle, buildPlanPhaseMermaid,
 } from "./modules/planning";
 export type {
   PlanningInput, PlanningResult, PlanningBuildEvidence,
@@ -544,8 +544,14 @@ export {
   advanceCampaignPhase,
   isCampaignState,
   syncCampaignStateOnStore,
+  PLAN_EXECUTION_PACK_SCHEMA_VERSION,
+  planExecutionPackSchema,
+  getPhase,
+  serializePlanExecutionPack,
   isWeakSeededTaskList,
   isPathDumpTitle,
+  resolvePlanBand,
+  PLAN_BANDS,
   isVerifyRepairDesk,
   allowsVerifyRepairSeal,
 } from "./runtime";
@@ -599,4 +605,8 @@ export type {
   CampaignUiMode,
   CampaignState,
   CampaignStore,
+  PlanExecutionPack,
+  GetPhaseSelector,
+  PlanBand,
+  ResolvePlanBandInput,
 } from "./runtime";

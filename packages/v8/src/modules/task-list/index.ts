@@ -90,6 +90,7 @@ export {
   taskItemPaths,
   taskPathsMatch,
 } from "./serialize";
+export type { TaskListSerializeOptions } from "./serialize";
 
 export {
   clipTaskTitle,

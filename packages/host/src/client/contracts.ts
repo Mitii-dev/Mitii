@@ -23,6 +23,7 @@ import type {
   SandboxReadiness,
   SandboxResources,
 } from '../sandbox/index.js';
+import type { OpenHostSqliteDatabase } from '../sqlite/types.js';
 
 export const HOST_CLIENT_REASON_CODES = [
   'invalid_workspace_id',
@@ -149,6 +150,12 @@ export interface CreateHostClientOptions {
   codeNavigation?: ToolPorts['codeNavigation'];
   /** Forwarded to the tool runtime (`apply_patch` fuzzy matching default). */
   fuzzyMatchDefault?: boolean;
+  /**
+   * SQLite opener for index FTS (`search_files`) + language services.
+   * When omitted, host tries better-sqlite3 so dig can use trigram/FTS when
+   * `.mitii` index DB exists.
+   */
+  openDatabase?: OpenHostSqliteDatabase;
 
   mcp?: HostMcpPort;
   /** Replace the default disk skills catalog, or disable workspace skills. */

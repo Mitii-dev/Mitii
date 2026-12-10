@@ -47,6 +47,24 @@ import {
   type HostMcpSnapshot,
   type HostSandboxOptions,
 } from './contracts.js';
+import type { OpenHostSqliteDatabase } from '../sqlite/types.js';
+
+function tryDefaultSqliteOpener(): OpenHostSqliteDatabase | undefined {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Database = require('better-sqlite3') as new (
+      path: string,
+      options?: { readonly?: boolean; fileMustExist?: boolean },
+    ) => ReturnType<OpenHostSqliteDatabase>;
+    return (filename, options) =>
+      new Database(filename, {
+        readonly: options?.readonly,
+        fileMustExist: options?.fileMustExist,
+      }) as ReturnType<OpenHostSqliteDatabase>;
+  } catch {
+    return undefined;
+  }
+}
 
 const SANDBOX_BACKENDS = new Set([
   'auto',
@@ -171,8 +189,11 @@ export async function createHostClient(
   if (root) {
     const fileSystem = new NodeWorkspaceFileSystemAdapter();
     git = createHostGitPort();
+    const openDatabase =
+      options.openDatabase ?? tryDefaultSqliteOpener();
     const workspaceTextSearch = new CompositeWorkspaceTextSearchAdapter(
       new RipgrepWorkspaceTextSearchAdapter(fileSystem),
+      openDatabase ? { openDatabase } : {},
     );
     const astGrep = new AstGrepWorkspaceAdapter();
     repoGraphs = createHostRepositoryGraphPort({
@@ -240,7 +261,10 @@ export async function createHostClient(
     });
     const language = options.codeNavigation
       ? undefined
-      : createHostLanguageServices({ workspaceRoot: root });
+      : createHostLanguageServices({
+          workspaceRoot: root,
+          ...(openDatabase ? { openDatabase } : {}),
+        });
     const codeNavigation = options.codeNavigation ?? language?.codeNavigation;
     const diagnostics = options.diagnostics ?? language?.diagnostics;
 

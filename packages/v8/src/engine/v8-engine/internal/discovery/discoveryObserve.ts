@@ -41,6 +41,7 @@ const DISCOVERY_TOOL_IDS = new Set<string>([
   "glob_files",
   "file_metadata",
   "search_files",
+  "structural_search",
   ...DIAGNOSTICS_TOOL_IDS,
   "read_git_status",
   ...CODE_INTELLIGENCE_TOOL_IDS,
@@ -49,7 +50,7 @@ const DISCOVERY_TOOL_IDS = new Set<string>([
 ]);
 
 const FILE_READ_TOOLS = new Set(["read_file", "read_many_files"]);
-const SEARCH_TOOLS = new Set(["search_files", "glob_files"]);
+const SEARCH_TOOLS = new Set(["search_files", "glob_files", "structural_search"]);
 const SYMBOL_TOOLS = new Set<string>([...CODE_INTELLIGENCE_TOOL_IDS]);
 
 export function createDiscoveryGrant(

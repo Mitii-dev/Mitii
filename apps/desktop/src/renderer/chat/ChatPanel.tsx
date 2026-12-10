@@ -18,6 +18,7 @@ export function ChatPanel({ m }: { m: AppModel }) {
     suspension,
     onApproveSuspension,
     onDenySuspension,
+    onChallengeSuspension,
     onClarifySuspension,
     onContinueSuspension,
     onStopSuspension,
@@ -56,6 +57,7 @@ export function ChatPanel({ m }: { m: AppModel }) {
           mode={mode}
           onApprove={onApproveSuspension}
           onDeny={onDenySuspension}
+          onChallenge={onChallengeSuspension}
           onClarify={onClarifySuspension}
           onContinue={onContinueSuspension}
           onStop={onStopSuspension}

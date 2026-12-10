@@ -52,6 +52,9 @@ describe("gatesAfterPlan", () => {
     expect(result?.kind).toBe("plan_approval_required");
     expect(result?.kind).not.toBe("clarification_required");
     expect(result?.payload?.clarifyOrigin).not.toBe("hollow_plan");
+    expect(result?.payload?.nextOnApprove).toBe("host_build");
+    expect(result?.payload?.planExitKind).toBe("complete_plan_ready");
+    expect(result?.reasonCodes).toContain("plan_exit_host_build_via_suspend");
   });
 
   it("plan mode never hollow-clarifies even when hollowCheck fails and artifact is thin", async () => {

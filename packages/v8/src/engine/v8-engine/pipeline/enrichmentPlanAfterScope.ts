@@ -162,13 +162,73 @@ export async function maybeSuspendAfterPlanScope(params: {
     };
   }
 
+  // W11 / C3 / D1 — plan mode finishes as SUSPEND Build CTA, not silent COMPLETE.
   if (envelope.mode === "plan") {
-    reasonCodes.push("plan_mode_completed", "answer_produced");
-    await runtime.safeUnpin(runId, shared.pinnedState);
+    const planApprovalVerdict = consultRuntimeGate("after_plan", {
+      runId,
+      mode: "plan",
+      route: "plan",
+      planningDepth: decision.planningDepth ?? "visible",
+      hasReadyPlan: true,
+    });
+    reasonCodes.push("plan_approval_suspended");
+    warnings.push("gates_hub:plan_mode_host_build");
+    const rationale =
+      "Plan is ready. Build to execute, or edit/reject the plan.";
+    const suspendKind = hubSuspendKind(
+      planApprovalVerdict,
+      "plan_approval_required",
+    ) as NonNullable<AgentRunResult["suspension"]>["kind"];
+    if (runtime.deps.checkpointStore) {
+      await saveSuspendedRun({
+        store: runtime.deps.checkpointStore,
+        checkpoint: {
+          runId,
+          requestId: shared.requestId,
+          suspensionKind: suspendKind,
+          input,
+          decision,
+          pinnedState: shared.pinnedState,
+          messages: [],
+          toolCacheEntries: [],
+          pendingApproval: undefined,
+          plan,
+          ...(planStrategy ? { planStrategy } : {}),
+          changedFiles: [],
+          mutationCheckpointIds: [],
+          reasonCodes,
+          warnings,
+          usage: budget.snapshot(),
+          startedAtMs: startedMs,
+          repoBuildStateBefore: shared.repoBuildStateBefore,
+          repoBuildStateAfter: shared.repoBuildStateAfter,
+          ...(taskListRef.current ? { taskList: taskListRef.current } : {}),
+          ...(taskListRef.completedPlanStepIds &&
+          taskListRef.completedPlanStepIds.length > 0
+            ? {
+                completedPlanStepIds: [...taskListRef.completedPlanStepIds],
+              }
+            : {}),
+          ...(shared.executionSeed
+            ? { executionSeed: shared.executionSeed }
+            : {}),
+          ...(shared.understanding
+            ? { understanding: shared.understanding }
+            : {}),
+        },
+      });
+    }
+    runtime.emit(bus, {
+      type: "suspended",
+      runId,
+      kind: suspendKind,
+      rationale,
+      at: runtime.isoNow(),
+    });
     return {
       kind: "terminal",
       result: finish({
-        status: "completed",
+        status: "suspended",
         route: decision.route,
         planningDepth: decision.planningDepth,
         plan,
@@ -177,6 +237,11 @@ export async function maybeSuspendAfterPlanScope(params: {
           nextPlanPhaseOffer: shared.nextPlanPhaseOffer,
           reasonCodes,
         }),
+        suspension: {
+          kind: suspendKind,
+          rationale,
+          plan,
+        },
         reasonCodes,
       }),
     };

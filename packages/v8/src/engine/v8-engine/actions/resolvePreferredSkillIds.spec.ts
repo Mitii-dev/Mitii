@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LARGE_PLANNING_SKILL_ID,
   MEDIUM_PLANNING_SKILL_ID,
   resolvePreferredSkillIdsForRun,
 } from "./resolvePreferredSkillIds";
@@ -21,7 +22,24 @@ describe("resolvePreferredSkillIdsForRun", () => {
     ).toEqual([MEDIUM_PLANNING_SKILL_ID]);
   });
 
-  it("does not prefer medium-planning for small or diagnose", () => {
+  it("soft-prefers L planning skill for large / very_big bands", () => {
+    expect(
+      resolvePreferredSkillIdsForRun({
+        taskSize: "large",
+        route: "execute",
+      }),
+    ).toEqual([LARGE_PLANNING_SKILL_ID]);
+    expect(
+      resolvePreferredSkillIdsForRun({
+        taskSize: "large",
+        scope: "multi_package",
+        primaryIntent: "architecture",
+        route: "plan",
+      }),
+    ).toEqual([LARGE_PLANNING_SKILL_ID]);
+  });
+
+  it("does not prefer planning skills for small or diagnose", () => {
     expect(
       resolvePreferredSkillIdsForRun({
         taskSize: "small",
@@ -32,12 +50,6 @@ describe("resolvePreferredSkillIdsForRun", () => {
       resolvePreferredSkillIdsForRun({
         taskSize: "medium",
         route: "diagnose",
-      }),
-    ).toEqual([]);
-    expect(
-      resolvePreferredSkillIdsForRun({
-        taskSize: "large",
-        route: "execute",
       }),
     ).toEqual([]);
   });

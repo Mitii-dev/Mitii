@@ -170,7 +170,24 @@ export function applyBootstrap(msg: HostToWebviewMessage, api: AppApi): void {
       setMemories(msg.memories);
       setCheckpoints(msg.checkpoints);
       postToHost({ type: 'refreshReviewDiff' });
-      if (modeRef.current === 'review') setMode('ask');
+      // G7 — composer starts from ui.defaultMode (ask|plan|agent).
+      const bootstrapMode =
+        nextUi.defaultMode === 'plan' || nextUi.defaultMode === 'agent'
+          ? nextUi.defaultMode
+          : 'ask';
+      modeRef.current = bootstrapMode;
+      setMode(bootstrapMode);
+      const bootstrapDefaults = modeDefaultsFromUi(nextUi, bootstrapMode);
+      const bootstrapIntensity = resolveRunIntensity({
+        intensityOverrides: nextUi.intensityOverrides === true,
+        thoroughness: bootstrapDefaults.thoroughness,
+        depth: bootstrapDefaults.depth,
+        effort: nextUi.effort,
+      });
+      setThoroughness(bootstrapIntensity.thoroughness);
+      setDepth(bootstrapIntensity.depth);
+      setEffort(bootstrapIntensity.effort);
+      setApprovalMode(normalizeApproval(bootstrapDefaults.approvalMode));
     }
   }
 }

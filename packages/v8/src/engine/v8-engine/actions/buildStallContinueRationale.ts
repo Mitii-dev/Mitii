@@ -9,6 +9,7 @@ import {
   buildBudgetWallResetMessage as runtimeBuildBudgetWallResetMessage,
   mapLegacyContinueReason,
   shouldOfferBudgetWallContinue as runtimeShouldOfferBudgetWallContinue,
+  shouldResetContinueOverrideCount as runtimeShouldResetContinueOverrideCount,
   CONTINUE_REASONS,
   type ContinueReason,
   LEGACY_CONTINUE_REASON_MAP,
@@ -64,6 +65,14 @@ export function shouldOfferBudgetWallContinue(params: {
   maxContinueOverrides?: number;
 }): boolean {
   return runtimeShouldOfferBudgetWallContinue(params);
+}
+
+export function shouldResetContinueOverrideCount(params: {
+  continueOverrideCount?: number;
+  batchHadSuccessfulMutation?: boolean;
+  batchHadSuccessfulGitWrite?: boolean;
+}): boolean {
+  return runtimeShouldResetContinueOverrideCount(params);
 }
 
 /** @deprecated Prefer {@link shouldOfferBudgetWallContinue}. */

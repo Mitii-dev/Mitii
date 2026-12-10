@@ -1,3 +1,4 @@
+import { extractConvergeOffer } from '@mitii/ui-core';
 import { resolveCampaignSurface, type AgentMode } from '@mitii/sdk';
 import {
   appendTurn,
@@ -21,6 +22,7 @@ import type { WebviewToHostMessage } from '../protocol.js';
 import { formatRunOffer } from '../runReport.js';
 import { saveTaskListToWorkspace } from '../taskStore.js';
 import type { SidebarContext } from './context.js';
+import { runOfferForWebview } from './runOfferView.js';
 import { resolvePendingFixFindings } from './reviewFindingsSync.js';
 import {
   formatDiagramCarryMarkdown,
@@ -190,6 +192,8 @@ export async function finalizeRun(
         ? null
         : undefined;
 
+  const convergeOffer = extractConvergeOffer(outcome.result);
+
   ctx.post({
     type: 'run.result',
     status: outcome.result.status,
@@ -201,6 +205,8 @@ export async function finalizeRun(
     ...(pendingPlanForUi !== undefined
       ? { pendingPlan: pendingPlanForUi }
       : {}),
+    ...(convergeOffer ? { converge: convergeOffer } : {}),
+    offer: runOfferForWebview(campaignSurface),
   });
 
   if (persistedFileChanges && runId && ctx.session.activeFileChangeSnapshot) {

@@ -1,16 +1,18 @@
 /** Composer dock: plan banner, review strip, input and controls. */
 
 import {
+  AskPlanHintBanner,
   ComposerControls,
+  ConvergeReportBanner,
   ModelQuickSelect,
   PendingPlanBanner,
+  VerifyRepairOffer,
   TokenMeter,
 } from '@mitii/ui-react';
 import { DatabaseModeBanner, isDatabaseMcpServer } from './DatabaseModeBanner.js';
 import { ComposerReviewStrip } from './ComposerReviewStrip.js';
 import { ContinueSliceBar } from './ContinueSliceBar.js';
 import { PlanFollowStrip } from './PlanFollowStrip.js';
-import { VerifyRepairOffer } from './VerifyRepairOffer.js';
 import { fetchCheckpoints, restoreCheckpoint, shortPath } from '../api.js';
 import { type CSSProperties } from 'react';
 import type { AppModel } from '../app/useAppModel.js';
@@ -18,13 +20,12 @@ import { SuggestMenu } from './SuggestMenu.js';
 
 export function ChatComposer({ m }: { m: AppModel }) {
   const {
-    pendingPlan,
     mode,
     suspension,
     busy,
     executePendingPlan,
-    dismissPendingPlan,
     continueNextSlice,
+    sendSelectedTodosToNewAgent,
     planFollowView,
     showPendingPlanBuild,
     followNeedsContinue,
@@ -96,14 +97,9 @@ export function ChatComposer({ m }: { m: AppModel }) {
           suspension?.kind !== 'continue_required'
         }
         busy={busy}
-        description={
-          mode === 'plan'
-            ? 'Type a follow-up to replan (e.g. “replan with tests first”), or switch to Agent to build.'
-            : 'Switch to Agent to implement it.'
-        }
+        description="Type changes in chat, or switch to Agent to build."
         primaryLabel="Switch to Agent"
         onExecuteInAgent={executePendingPlan}
-        onDismiss={dismissPendingPlan}
       />
       {planFollowView ? (
         <PlanFollowStrip
@@ -117,7 +113,9 @@ export function ChatComposer({ m }: { m: AppModel }) {
           onContinueNext={
             followNeedsContinue ? continueNextSlice : undefined
           }
-          onDismiss={pendingPlan ? dismissPendingPlan : undefined}
+          onSendSelectedToNewAgent={
+            busy ? undefined : sendSelectedTodosToNewAgent
+          }
         />
       ) : null}
       <DatabaseModeBanner
@@ -256,6 +254,27 @@ export function ChatComposer({ m }: { m: AppModel }) {
           busy={busy}
           onFix={m.continueVerifyRepair}
           onDismiss={m.dismissVerifyRepair}
+        />
+      ) : null}
+      {m.showConvergeOffer ? (
+        <ConvergeReportBanner
+          offer={m.pendingConverge}
+          busy={busy}
+          onContinueFromGaps={
+            m.pendingConverge?.status === 'gaps'
+              ? m.continueFromConvergeGaps
+              : undefined
+          }
+          onAdversarialReview={m.adversarialReviewFromConverge}
+          onDismiss={m.dismissConverge}
+        />
+      ) : null}
+      {m.showAskPlanHint ? (
+        <AskPlanHintBanner
+          visible
+          busy={busy}
+          onSwitchToPlan={m.acceptAskPlanHint}
+          onDismiss={m.dismissAskPlanHint}
         />
       ) : null}
       {m.showContinueSliceBar ? (

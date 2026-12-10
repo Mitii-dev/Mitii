@@ -62,6 +62,15 @@ export async function applyDiscoveryDraftStep(params: {
       }
       draftedFromDiscovery = true;
       draftReasonCodes.push("plan_drafted_from_discovery");
+      if (drafted.discoveryReadiness) {
+        draftReasonCodes.push("plan_discovery_progress_persisted");
+        if (drafted.discoveryReadiness.status === "capped_incomplete") {
+          draftReasonCodes.push("plan_discovery_capped_incomplete");
+        }
+      }
+      if (discovered.improvised) {
+        draftReasonCodes.push("plan_draft_improvised");
+      }
     } else {
       draftWarnings.push(discovered.warning);
       draftReasonCodes.push("plan_discovery_draft_failed_fallback");

@@ -3,10 +3,12 @@
  * Tools always ⊆ grant; falls back to packTurn-shaped sketch on PC failure.
  */
 
+import type { PlanArtifact } from "../../../modules/planning";
 import type { ContextBundle } from "../../contracts/enrich/ContextBundle";
 import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { RuntimePromptConstructionPort } from "../../ports/RuntimePromptConstructionPort";
 import type { TaskList } from "../../../modules/task-list";
+import type { CampaignState } from "../campaign";
 import { toModelToolSurface } from "../../tools/ToModelToolSurface";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { buildBriefcase, type BriefcaseSketch } from "./BuildBriefcase";
@@ -25,6 +27,8 @@ export interface BuildBriefcaseViaPCInput {
   contextWindowTokens?: number;
   promptCache?: PromptCacheCapability;
   supportsPromptCaching?: boolean;
+  planArtifact?: PlanArtifact;
+  campaignState?: CampaignState;
 }
 
 /**
@@ -42,6 +46,8 @@ export function buildBriefcaseViaPC(
       taskList: input.taskList,
       contextWindowTokens: input.contextWindowTokens,
       conversation: input.priorMessages,
+      ...(input.planArtifact ? { planArtifact: input.planArtifact } : {}),
+      ...(input.campaignState ? { campaignState: input.campaignState } : {}),
     });
     const result = input.promptConstruction.construct(pcInput);
     const request = result.request;
