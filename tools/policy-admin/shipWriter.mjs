@@ -6,11 +6,11 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const LOOP_REL =
-  'packages/v8/src/engine/v8-engine/legacy/policy/loopPolicyBands.ts';
+  'packages/v8/src/runtime/helpers/thresholds/loopPolicyBands.ts';
 export const WINDOW_REL =
-  'packages/v8/src/modules/window-budget/windowBudgetBands.ts';
+  'packages/v8/src/modules/window-budget/rules/bands.ts';
 export const V8_LOOP_REL =
-  'packages/v8/src/engine/v8-engine/policy/bands.ts';
+  'packages/v8/src/runtime/helpers/thresholds/V8EngineBands.ts';
 
 const BAND_META = {
   compact: {
@@ -94,7 +94,7 @@ export function renderLoopPolicyBandsSource(tables) {
     )
     .join('\n');
 
-  return `import type { AgentEngineThresholdsOverrides } from "../actions/resolveAgentEngineThresholds";
+  return `import type { AgentEngineThresholdsOverrides } from "./AgentEngineThresholds";
 
 /**
  * Window bands for shipped loop/stall standards.
@@ -192,7 +192,7 @@ export function renderWindowBudgetBandsSource(tables) {
     )
     .join('\n');
 
-  return `import type { WindowBudgetPolicyOverrides } from "./contracts";
+  return `import type { WindowBudgetPolicyOverrides } from "../contracts";
 
 /**
  * Window-budget bands keyed by the same context-window cutoffs as loop policy
@@ -295,8 +295,8 @@ export function renderV8EngineBandsSource(tables) {
     )
     .join('\n');
 
-  return `import type { V8EngineThresholdsOverrides } from "../policy";
-import { resolveV8EngineThresholds, type V8EngineThresholds } from "../policy";
+  return `import type { V8EngineThresholdsOverrides } from "./V8EngineThresholds";
+import { resolveV8EngineThresholds, type V8EngineThresholds } from "./V8EngineThresholds";
 
 /**
  * Window bands for shipped v8-engine knobs.

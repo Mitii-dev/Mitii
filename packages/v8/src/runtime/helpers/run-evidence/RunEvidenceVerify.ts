@@ -1,5 +1,5 @@
 import type { RepoBuildState, VerificationResult } from "../../../modules/verification";
-import type { RunEvidence } from "../../../engine/v8-engine/contracts";
+import type { RunEvidence } from "../../contracts/host";
 import type { VerificationGateDecision } from "../verify";
 import { clipEvidenceText, RUN_EVIDENCE_LIMITS } from "./ClampRunEvidence";
 import {

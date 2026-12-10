@@ -1,4 +1,4 @@
-import type { RunEvidence } from "../../../engine/v8-engine/contracts";
+import type { RunEvidence } from "../../contracts/host";
 
 /** Max lengths mirrored from `runEvidenceSchema`; keep in sync with RunEvidence.ts. */
 export const RUN_EVIDENCE_LIMITS = {

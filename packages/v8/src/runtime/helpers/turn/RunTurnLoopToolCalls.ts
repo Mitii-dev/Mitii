@@ -30,6 +30,8 @@ import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
 import { isGrantDenyReason } from "../../tools/GrantDenyReasons";
 import { applyLivingPlanReviseOnPathDeny } from "../plan/ApplyLivingPlanReviseOnStore";
 import type { TurnLoopSketch } from "../../flow/steps/10-TurnLoop";
+import { recordRuntimeRestorePoint } from "../restore/RecordRuntimeRestorePoint";
+import type { RestorePointWriter } from "../restore/RestorePointWriter";
 
 export type RunTurnLoopToolCallsInput = {
   toolCalls: RuntimeToolCall[];
@@ -50,6 +52,7 @@ export type RunTurnLoopToolCallsInput = {
   tools: RuntimeDependencies["tools"];
   enableExtendedGates: boolean;
   sink: RuntimeEventSink | undefined;
+  restorePoints?: RestorePointWriter;
 };
 
 export type RunTurnLoopToolCallsResult = {
@@ -231,6 +234,16 @@ export async function runTurnLoopToolCalls(
     journal = settled.journal;
     reasonCodes.push(...settled.reasonCodes);
     if (settled.denial) denials.push(settled.denial);
+    if (settled.status === "succeeded" && effect === "mutate") {
+      await recordRuntimeRestorePoint({
+        writer: input.restorePoints,
+        runId,
+        mode: input.mode,
+        output: input.toolCache.get(invocationId)?.output,
+        messages,
+        store: input.store,
+      });
+    }
 
     const cached =
       input.toolCache.get(invocationId) ??

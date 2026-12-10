@@ -1,4 +1,4 @@
-import type { RunEvent } from "../../../engine/v8-engine/contracts";
+import type { RunEvent } from "../../contracts/host";
 
 /**
  * Pushable async event stream — consumers can read while the pump still runs.

@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve } from "node:path";
 
-import type { WorkspaceFileSystemPort } from "../../../engine/tool-runtime";
+import type { WorkspaceFileSystemPort } from "../../../tool-runtime";
 
 import type { VerificationManifestReaderPort } from "../contracts";
 

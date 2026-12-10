@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   diffAgainstBaseline,
-  engineRoot,
   modulesRoot,
   PUBLIC_ROOTS,
   readBaseline,
@@ -55,7 +54,7 @@ describe('v8 public surface', () => {
       'ReviewPipeline',
       'reviewInputSchema',
       'reviewRecordSchema',
-      'AgentEnginePipeline',
+      'composeAgentEngine',
       'agentEngineStartInputSchema',
       'agentRunResultSchema',
       'runEventSchema',
@@ -86,10 +85,10 @@ describe('v8 public surface', () => {
     readonly private: readonly string[];
   }> = [
     {
-      label: 'v8-engine',
-      root: join(engineRoot, 'v8-engine'),
-      public: ['V8EnginePipeline', 'AgentEnginePipeline', 'agentRunResultSchema'],
-      private: ['assembleToolCalls', 'runModelToolLoop'],
+      label: 'runtime-host',
+      root: join(v8SrcRoot, 'runtime'),
+      public: ['RuntimePipeline'],
+      private: ['recordRuntimeRestorePoint'],
     },
     {
       label: 'verification',
@@ -107,7 +106,7 @@ describe('v8 public surface', () => {
     },
     {
       label: 'tool-runtime',
-      root: join(engineRoot, 'tool-runtime'),
+      root: join(v8SrcRoot, 'tool-runtime'),
       public: ['ToolRuntimePipeline', 'toolResultSchema'],
       private: ['validateToolAgainstGrant', 'executeReadFile'],
     },
@@ -164,9 +163,9 @@ describe('v8 public surface', () => {
     },
   );
 
-  it('keeps v8-engine from re-exporting its actions barrel', () => {
-    expect(readIndex(join(engineRoot, 'v8-engine'))).not.toContain(
-      'export * from "./actions"',
+  it('keeps runtime from re-exporting private helper barrels', () => {
+    expect(readIndex(join(v8SrcRoot, 'runtime'))).not.toContain(
+      'export * from "./helpers"',
     );
   });
 

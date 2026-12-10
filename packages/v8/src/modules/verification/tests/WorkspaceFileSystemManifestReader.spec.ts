@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 
 import { describe, expect, it } from "vitest";
 
-import { NodeWorkspaceFileSystemAdapter } from "../../../engine/tool-runtime";
+import { NodeWorkspaceFileSystemAdapter } from "../../../tool-runtime";
 
 import { WorkspaceFileSystemManifestReader } from "..";
 

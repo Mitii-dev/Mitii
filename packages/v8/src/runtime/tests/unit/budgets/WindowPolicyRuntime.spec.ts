@@ -4,7 +4,7 @@ import {
   WINDOW_BUDGET_SCHEMA_VERSION,
   deriveWindowPolicy,
 } from "../../../../modules/window-budget";
-import { agentRunBudgetSchema } from "../../../../engine/v8-engine/contracts";
+import { agentRunBudgetSchema } from "../../../contracts/host";
 import {
   applyExplorationSignal,
   calculateLoopInputBudgetTokens,

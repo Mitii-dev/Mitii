@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { serializeToolResultForModel } from "../../../helpers/tool-serialize";
-import type { ToolResult } from "../../../../engine/tool-runtime";
+import type { ToolResult } from "../../../../tool-runtime";
 
 function baseResult(overrides: Partial<ToolResult> = {}): ToolResult {
   return {

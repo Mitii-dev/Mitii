@@ -117,10 +117,8 @@ export interface CreateMitiiClientOptions {
  * Secrets (API keys) stay on injected LlmPort adapters — never on this options bag.
  */
 export class MitiiClient {
-  /** Runtime-shell wrap (V8 P8 bridge) — default start/resume path. */
+  /** Runtime-shell wrap — default start/resume/restore path. */
   private readonly shellEngine: MitiiAgentEngine;
-  /** Raw event-bus — restore only (`start`/`resume` sealed on product surface). */
-  private readonly eventBusEngine: MitiiAgentEngine;
   private readonly runtime: RuntimePipeline;
   private readonly engineImplementation: V8EngineImplementation;
   private readonly enableRuntimeShell: boolean;
@@ -178,7 +176,6 @@ export class MitiiClient {
       preferRuntimeShell: true,
     });
     this.shellEngine = composed.engine;
-    this.eventBusEngine = composed.eventBusEngine;
     this.runtime = composed.runtime;
     this.engineImplementation = composed.implementation;
     this.enableRuntimeShell = options.enableRuntimeShell !== false;
@@ -205,10 +202,7 @@ export class MitiiClient {
   start(input: MitiiStartInput): MitiiRun {
     try {
       const engineInput = toAgentEngineStartInput(input, this.defaults);
-      const surface = this.shouldUseRuntimeStart()
-        ? this.shellEngine
-        : this.eventBusEngine;
-      return new MitiiRun(surface.start(engineInput));
+      return new MitiiRun(this.shellEngine.start(engineInput));
     } catch (error) {
       throw mapToSdkError(error);
     }
@@ -256,10 +250,7 @@ export class MitiiClient {
   resume(input: MitiiResumeInput): MitiiRun {
     try {
       const parsed = mitiiResumeInputSchema.parse(input);
-      const surface = this.shouldUseRuntimeStart()
-        ? this.shellEngine
-        : this.eventBusEngine;
-      return new MitiiRun(surface.resume(parsed));
+      return new MitiiRun(this.shellEngine.resume(parsed));
     } catch (error) {
       throw mapToSdkError(error);
     }
@@ -271,7 +262,7 @@ export class MitiiClient {
    */
   async restore(input: MitiiRestoreInput) {
     try {
-      return await this.eventBusEngine.restore(input);
+      return await this.shellEngine.restore(input);
     } catch (error) {
       throw mapToSdkError(error);
     }
@@ -280,7 +271,7 @@ export class MitiiClient {
   /** List durable restore points for a run (oldest → newest). */
   async listRestorePoints(runId: string): Promise<import('@mitii/v8').RestorePointSummary[]> {
     try {
-      return await this.eventBusEngine.listRestorePoints(runId);
+      return await this.shellEngine.listRestorePoints(runId);
     } catch (error) {
       throw mapToSdkError(error);
     }

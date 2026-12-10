@@ -4,7 +4,7 @@ import {
   decideTruncationRecovery,
   truncationWarningMessage,
 } from "../../helpers/loop-rails/truncation/DecideTruncationRecovery";
-import { V8_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/policy";
+import { V8_ENGINE_THRESHOLDS } from "../../helpers/thresholds/V8EngineThresholds";
 
 describe("decideTruncationRecovery", () => {
   it("resets truncation counter when a complete tool turn lands", () => {

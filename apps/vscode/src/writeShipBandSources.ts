@@ -17,9 +17,9 @@ export interface WriteShipBandSourcesResult {
 }
 
 const LOOP_REL =
-  'packages/v8/src/engine/v8-engine/legacy/policy/loopPolicyBands.ts';
+  'packages/v8/src/runtime/helpers/thresholds/loopPolicyBands.ts';
 const WINDOW_REL =
-  'packages/v8/src/modules/window-budget/policy/bands.ts';
+  'packages/v8/src/modules/window-budget/rules/bands.ts';
 
 const BAND_META: Record<
   ShipBandId,
@@ -133,7 +133,7 @@ export function renderLoopPolicyBandsSource(tables: ShipBandTables): string {
 
   // Codegen target lives under agent-engine; avoid a host-source line that looks
   // like a deep actions import to architecture scanners.
-  const thresholdsTypeImport = `import type { AgentEngineThresholdsOverrides } from ${JSON.stringify("../actions/resolveAgentEngineThresholds")};`;
+  const thresholdsTypeImport = `import type { AgentEngineThresholdsOverrides } from ${JSON.stringify("./AgentEngineThresholds")};`;
 
   return `${thresholdsTypeImport}
 
@@ -234,7 +234,7 @@ export function renderWindowBudgetBandsSource(tables: ShipBandTables): string {
     )
     .join('\n');
 
-  return `import type { WindowBudgetPolicyOverrides } from "./contracts";
+  return `import type { WindowBudgetPolicyOverrides } from "../contracts";
 
 /**
  * Window-budget bands keyed by the same context-window cutoffs as loop policy

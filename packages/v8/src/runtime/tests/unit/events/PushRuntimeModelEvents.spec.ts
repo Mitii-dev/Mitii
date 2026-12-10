@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AGENT_ENGINE_SCHEMA_VERSION,
   type RunEvent,
-} from "../../../../engine/v8-engine/contracts";
+} from "../../../contracts/host";
 import {
   mergeRuntimeModelUsage,
   pushRuntimeModelStreamEvent,

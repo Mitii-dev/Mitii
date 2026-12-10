@@ -3,8 +3,8 @@ import type {
   MutationBudget,
   ToolGrant,
 } from "../../../modules/decision-policy";
-import type { AgentReasonCode } from "../../../engine/v8-engine/contracts";
-import type { AgentEngineThresholds } from "../../../engine/v8-engine/actions/resolveAgentEngineThresholds";
+import type { AgentReasonCode } from "../../contracts/host";
+import type { AgentEngineThresholds } from "../thresholds";
 
 export const LOOP_TURN_DISPOSITIONS = [
   "execute_tools",

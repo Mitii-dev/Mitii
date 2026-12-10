@@ -4,7 +4,7 @@ import { EchoLlmPort } from "../../../modules/model-gateway";
 import { completeViaLlmPort } from "../../adapters/model/CompleteViaLlmPort";
 import { composeRuntime } from "../../adapters/compose/ComposeRuntime";
 import { createAgentRunHandleFromRuntimeResult } from "../../adapters/bridge/AgentRunHandleFromRuntimeResult";
-import { runEventSchema } from "../../../engine/v8-engine/contracts";
+import { runEventSchema } from "../../contracts/host";
 
 describe("runtime verify sketch", () => {
   it("attaches verify sketch on completed ask path", async () => {

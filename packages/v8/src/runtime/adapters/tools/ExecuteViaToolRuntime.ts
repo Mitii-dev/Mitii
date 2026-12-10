@@ -1,5 +1,5 @@
-import type { ToolRuntimePipeline } from "../../../engine/tool-runtime";
-import { TOOL_RUNTIME_SCHEMA_VERSION } from "../../../engine/tool-runtime";
+import type { ToolRuntimePipeline } from "../../../tool-runtime";
+import { TOOL_RUNTIME_SCHEMA_VERSION } from "../../../tool-runtime";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
 import { checkToolAgainstGrant } from "../../tools/CheckToolAgainstGrant";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";

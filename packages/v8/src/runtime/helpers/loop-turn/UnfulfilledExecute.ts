@@ -5,8 +5,8 @@ import type {
 } from "../../../modules/decision-policy";
 import { EXECUTION_ROUTE } from "../../../modules/decision-policy";
 
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
-import type { AgentReasonCode } from "../../../engine/v8-engine/contracts";
+import { AGENT_ENGINE_THRESHOLDS } from "../thresholds/AgentEnginePolicy";
+import type { AgentReasonCode } from "../../contracts/host";
 
 import { isClearMutationBlocker } from "./IsClearMutationBlocker";
 import { shouldRecoverIncompleteAssistantTurn } from "./IsIncompleteAssistantTurn";

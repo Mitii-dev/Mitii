@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { EchoLlmPort } from "../../../modules/model-gateway";
-import { composeAgentEngine } from "../../../engine/v8-engine/adapters/composeAgentEngine";
+import { composeAgentEngine } from "../../adapters/compose/ComposeAgentEngine";
 import { composeRuntime } from "../../adapters/compose/ComposeRuntime";
 import { createLiveAgentRunHandleFromRuntimeStart } from "../../adapters/bridge/CreateLiveAgentRunHandle";
-import { runEventSchema } from "../../../engine/v8-engine/contracts";
+import { runEventSchema } from "../../contracts/host";
 
 describe("runtime live event streaming", () => {
   it("yields received stage before the run result resolves", async () => {

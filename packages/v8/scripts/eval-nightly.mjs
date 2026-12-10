@@ -21,7 +21,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, "..");
 const catalogPath = join(
   packageRoot,
-  "src/engine/v8-engine/tests/eval/curated-40.json",
+  "src/runtime/tests/eval/curated-40.json",
 );
 
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
@@ -46,7 +46,7 @@ for (const [bucket, n] of [...buckets.entries()].sort()) {
 
 const result = spawnSync(
   "npx",
-  ["vitest", "run", "src/engine/v8-engine", "--reporter=dot"],
+  ["vitest", "run", "src/runtime/tests", "--reporter=dot"],
   {
     cwd: packageRoot,
     stdio: "inherit",
@@ -72,7 +72,7 @@ const live = spawnSync(
   [
     "vitest",
     "run",
-    "src/engine/v8-engine/tests/eval/curated-40.live.spec.ts",
+    "src/runtime/tests/eval/curated-40.live.spec.ts",
     "--reporter=verbose",
   ],
   { cwd: packageRoot, stdio: "inherit", env: process.env },

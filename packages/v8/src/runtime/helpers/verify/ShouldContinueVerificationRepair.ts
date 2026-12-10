@@ -1,5 +1,5 @@
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
-import type { AgentEngineThresholds } from "../../../engine/v8-engine/actions/resolveAgentEngineThresholds";
+import { AGENT_ENGINE_THRESHOLDS } from "../thresholds/AgentEnginePolicy";
+import type { AgentEngineThresholds } from "../thresholds";
 
 export type VerificationRepairStopReason =
   | "continue"

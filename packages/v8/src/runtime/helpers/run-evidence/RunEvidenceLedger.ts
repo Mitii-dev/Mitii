@@ -1,6 +1,6 @@
 import type { VerificationResult } from "../../../modules/verification";
-import type { RunEvidence } from "../../../engine/v8-engine/contracts";
-import type { ToolResult } from "../../../engine/tool-runtime";
+import type { RunEvidence } from "../../contracts/host";
+import type { ToolResult } from "../../../tool-runtime";
 import { clipEvidenceText, RUN_EVIDENCE_LIMITS } from "./ClampRunEvidence";
 import { uniqueStrings } from "../plan-discovery/PlanningPathUtils";
 

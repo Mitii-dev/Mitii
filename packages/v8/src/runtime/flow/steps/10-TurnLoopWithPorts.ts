@@ -9,6 +9,7 @@ import {
   resolveBudgetHardWall,
 } from "../../helpers/turn";
 import { applyTurnLoopMutationResume } from "../../helpers/turn/ApplyTurnLoopMutationResume";
+import { completeWithAbort } from "../../helpers/turn/CompleteWithAbort";
 import { resolveMaxPortTurns } from "../../helpers/turn/ResolveMaxPortTurns";
 import { forceTurnLoopFinalAnswer } from "../../helpers/turn/ForceTurnLoopFinalAnswer";
 import { runTurnLoopToolCalls } from "../../helpers/turn/RunTurnLoopToolCalls";
@@ -192,26 +193,29 @@ export async function turnLoopWithPorts(
         }
       }
 
-      const response = await deps.model.complete(
-        {
-          messages,
-          tools: packed.tools,
-          systemPrefix: packed.systemPrefix,
-        },
-        {
-          abortSignal: ctx.abortSignal,
-          onEvent: (event) => {
-            if (!sink) return;
-            if (
-              event.type === "content_delta" ||
-              event.type === "reasoning_delta"
-            ) {
-              liveContentDeltas = true;
-            }
-            liveModelEvents = true;
-            pushRuntimeModelStreamEvent(sink, { runId, event });
+      const response = await completeWithAbort(
+        ctx.abortSignal,
+        deps.model.complete(
+          {
+            messages,
+            tools: packed.tools,
+            systemPrefix: packed.systemPrefix,
           },
-        },
+          {
+            abortSignal: ctx.abortSignal,
+            onEvent: (event) => {
+              if (!sink) return;
+              if (
+                event.type === "content_delta" ||
+                event.type === "reasoning_delta"
+              ) {
+                liveContentDeltas = true;
+              }
+              liveModelEvents = true;
+              pushRuntimeModelStreamEvent(sink, { runId, event });
+            },
+          },
+        ),
       );
       modelCallCount += 1;
       loopIterations += 1;
@@ -294,6 +298,7 @@ export async function turnLoopWithPorts(
         tools: deps.tools,
         enableExtendedGates: deps.enableExtendedGates === true,
         sink,
+        restorePoints: deps.restorePoints,
       });
       journal = batch.journal;
       messages = batch.messages;

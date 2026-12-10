@@ -5,7 +5,7 @@ import {
   forceFinalToolLoopMessage,
   softToolLoopNudgeMessage,
 } from "../../helpers/loop-rails/tool-loop-guard/ToolLoopGuard";
-import { V8_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/policy";
+import { V8_ENGINE_THRESHOLDS } from "../../helpers/thresholds/V8EngineThresholds";
 
 describe("ToolLoopGuard", () => {
   const call = { name: "read_file", arguments: { path: "a.ts" } };

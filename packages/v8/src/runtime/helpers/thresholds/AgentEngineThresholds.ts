@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
+import { AGENT_ENGINE_THRESHOLDS } from "./AgentEnginePolicy";
 
 const positiveIntSchema = z.number().int().positive();
 const nonnegativeIntSchema = z.number().int().nonnegative();

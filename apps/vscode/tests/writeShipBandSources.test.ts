@@ -29,16 +29,16 @@ describe('writeShipBandSources', () => {
     const root = mkdtempSync(join(tmpdir(), 'mitii-ship-bands-'));
     const loopDir = join(
       root,
-      'packages/v8/src/engine/v8-engine/legacy/policy',
+      'packages/v8/src/runtime/helpers/thresholds',
     );
     const windowDir = join(
       root,
-      'packages/v8/src/modules/window-budget',
+      'packages/v8/src/modules/window-budget/rules',
     );
     mkdirSync(loopDir, { recursive: true });
     mkdirSync(windowDir, { recursive: true });
     writeFileSync(join(loopDir, 'loopPolicyBands.ts'), '// old\n', 'utf8');
-    writeFileSync(join(windowDir, 'windowBudgetBands.ts'), '// old\n', 'utf8');
+    writeFileSync(join(windowDir, 'bands.ts'), '// old\n', 'utf8');
 
     expect(findMitiiMonorepoRoot([root])).toBe(root);
 

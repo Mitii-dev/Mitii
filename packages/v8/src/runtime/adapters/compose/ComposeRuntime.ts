@@ -4,7 +4,7 @@ import type {
   LlmPort,
   ModelToolDefinition,
 } from "../../../modules/model-gateway";
-import type { ToolRuntimePipeline } from "../../../engine/tool-runtime";
+import type { ToolRuntimePipeline } from "../../../tool-runtime";
 import { InMemoryRuntimeSessionStore } from "../../helpers/checkpoint/InMemoryRuntimeSessionStore";
 import type { RuntimeSessionStorePort } from "../../helpers/checkpoint/RuntimeSessionCarry";
 import { InMemoryGateCheckpointStore } from "../../helpers/gates/InMemoryGateCheckpointStore";
@@ -55,6 +55,8 @@ export type ComposeRuntimeOptions = {
   disablePromptConstruction?: boolean;
   /** Finish-time memory commit port (S11-MEM). */
   memoryCommit?: RuntimeDependencies["memoryCommit"];
+  /** Durable undo points written after successful mutations. */
+  restorePoints?: RuntimeDependencies["restorePoints"];
   /**
    * Full modules/verification pipeline — replaces inline runner when set
    * (with `verificationInput` factory).
@@ -131,6 +133,7 @@ export function composeRuntime(
     enrich: options.enrich,
     promptConstruction,
     memoryCommit: options.memoryCommit,
+    restorePoints: options.restorePoints,
   };
   return new RuntimePipeline(deps);
 }

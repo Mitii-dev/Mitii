@@ -33,5 +33,5 @@ Empty **Standard** overrides means “use base defaults” — intentional.
 
 - Module shares are of *usable input* and need not total 100%. Leftover is Free.
 - VS Code Developer Custom toggles are local-only; this tool owns permanent ship values.
-- Save writes `loopPolicyBands.ts`, `windowBudgetBands.ts`, and `v8-engine/policy/bands.ts`.
+- Save writes `runtime/helpers/thresholds/loopPolicyBands.ts`, `window-budget/rules/bands.ts`, and `runtime/helpers/thresholds/V8EngineBands.ts`.
 - Port: `POLICY_ADMIN_PORT` (default `8787`).

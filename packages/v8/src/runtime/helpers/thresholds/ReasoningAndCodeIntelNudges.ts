@@ -1,5 +1,5 @@
 import type { AgentEngineThresholds } from "./AgentEngineThresholds";
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
+import { AGENT_ENGINE_THRESHOLDS } from "./AgentEnginePolicy";
 
 export type ReasoningProgressBudget = {
   /** Soft cap for turns that may not stream a reasoning channel. */

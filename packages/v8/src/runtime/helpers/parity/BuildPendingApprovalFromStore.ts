@@ -1,4 +1,4 @@
-import { fingerprintToolCall } from "../../../engine/tool-runtime";
+import { fingerprintToolCall } from "../../../tool-runtime";
 import { summarizeToolCall } from "../../helpers/tool-recovery";
 import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
 

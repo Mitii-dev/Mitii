@@ -12,7 +12,7 @@ export default defineConfig({
     include: [
       'src/runtime/**/*.spec.ts',
       'tests/architecture/**/*.test.ts',
-      'src/engine/**/*.spec.ts',
+      'src/tool-runtime/**/*.spec.ts',
       'src/modules/decision-policy/**/*.spec.ts',
       'src/modules/request-intake/tests/**/*.spec.ts',
       'src/modules/request-understanding/tests/**/*.spec.ts',

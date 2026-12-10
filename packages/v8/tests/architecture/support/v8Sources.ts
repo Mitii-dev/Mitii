@@ -17,7 +17,8 @@ export const repoRoot = existsSync(join(cwd, 'packages/v8/src'))
 export const v8SrcRoot = join(v8PackageRoot, 'src');
 export const modulesRoot = join(v8SrcRoot, 'modules');
 export const engineRoot = join(v8SrcRoot, 'engine');
-/** Clubbed rewrite target (ENGINE_REWRITE_PLAN) — coexists with engine/ during cutover. */
+export const toolRuntimeRoot = join(v8SrcRoot, 'tool-runtime');
+/** Runtime is the orchestration owner. */
 export const runtimeRoot = join(v8SrcRoot, 'runtime');
 export const baselinesRoot = join(
   v8PackageRoot,
@@ -42,9 +43,10 @@ export const PUBLIC_MODULES = [
   'change-impact',
   'review',
   'window-budget',
+  'run-summary',
 ] as const;
 
-export const PUBLIC_ENGINE_COMPONENTS = ['v8-engine', 'tool-runtime'] as const;
+export const PUBLIC_ENGINE_COMPONENTS = ['tool-runtime'] as const;
 
 export interface PublicRoot {
   readonly name: string;
@@ -55,7 +57,7 @@ export const PUBLIC_ROOTS: readonly PublicRoot[] = [
   ...PUBLIC_MODULES.map((name) => ({ name, root: join(modulesRoot, name) })),
   ...PUBLIC_ENGINE_COMPONENTS.map((name) => ({
     name,
-    root: join(engineRoot, name),
+    root: join(v8SrcRoot, name),
   })),
 ];
 
@@ -77,7 +79,7 @@ export function listTypeScriptFiles(root: string): string[] {
 }
 
 export function listRuntimeTypeScriptFiles(): string[] {
-  return [modulesRoot, engineRoot, runtimeRoot].flatMap(listTypeScriptFiles);
+  return [modulesRoot, toolRuntimeRoot, runtimeRoot].flatMap(listTypeScriptFiles);
 }
 
 export function isTestFile(file: string): boolean {

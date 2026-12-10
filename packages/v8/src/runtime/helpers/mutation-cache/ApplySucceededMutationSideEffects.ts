@@ -1,4 +1,4 @@
-import type { AgentReasonCode } from "../../../engine/v8-engine/contracts";
+import type { AgentReasonCode } from "../../contracts/host";
 import {
   dropEstablishedFactsForPaths,
   type EstablishedFact,

@@ -1,8 +1,8 @@
-import { AGENT_ENGINE_SCHEMA_VERSION } from "../../../engine/v8-engine/legacy/constants";
+import { AGENT_ENGINE_SCHEMA_VERSION } from "../../contracts/host/constants";
 import type {
   AgentRunHandle,
   AgentRunResult,
-} from "../../../engine/v8-engine/contracts";
+} from "../../contracts/host";
 import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
 import {
   buildRuntimeBridgeEvents,
