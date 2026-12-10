@@ -33,6 +33,9 @@ import {
 } from "./PlanDiscoveryQuality";
 import { runDiscoveryModelLoop } from "./RunDiscoveryModelLoop";
 import { recordDiscoveryRead } from "./recordDiscoveryRead";
+import { followDiscoveryImports } from "./followDiscoveryImports";
+import { completeDiscoverySamples } from "./completeDiscoverySamples";
+import { navigateDiscoverySymbols } from "./navigateDiscoverySymbols";
 
 export interface RunDiscoveryPassInput {
   objective: string;
@@ -356,6 +359,41 @@ export async function runDiscoveryPass(
     digReadyToDraft = looped.readyToDraft;
     digGaps = looped.gaps;
     reasonCodes.push(...looped.reasonCodes);
+    if (input.tools) {
+      const followed = await followDiscoveryImports({
+        observation,
+        tools: input.tools,
+        grant,
+        toolCalls,
+        fileReads,
+        maxToolCalls: input.budget.maxToolCalls + 12,
+        maxFileReads: input.budget.maxFileReads + 12,
+      });
+      toolCalls = followed.toolCalls;
+      fileReads = followed.fileReads;
+      reasonCodes.push("discovery_imports_followed");
+      const sampled = await completeDiscoverySamples({
+        observation,
+        tools: input.tools,
+        grant,
+        toolCalls,
+        fileReads,
+        maxToolCalls: input.budget.maxToolCalls + 18,
+        maxFileReads: input.budget.maxFileReads + 18,
+      });
+      toolCalls = sampled.toolCalls;
+      fileReads = sampled.fileReads;
+      reasonCodes.push("discovery_samples_completed");
+      const navigated = await navigateDiscoverySymbols({
+        observation,
+        tools: input.tools,
+        grant,
+        toolCalls,
+        maxToolCalls: input.budget.maxToolCalls + 30,
+      });
+      toolCalls = navigated.toolCalls;
+      reasonCodes.push("discovery_symbols_navigated");
+    }
   } else if (preferLive && !input.llm) {
     reasonCodes.push("discovery_model_loop_skipped_no_llm");
   }

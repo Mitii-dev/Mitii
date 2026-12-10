@@ -130,6 +130,7 @@ export function pushRuntimeProgressEvents(
                   ?.allocatedTokens ?? 0) +
                 (budget.sections.find((s) => s.section === "memory")
                   ?.allocatedTokens ?? 0),
+              mcpTokens: budget.mcpTokens ?? 0,
             },
           }
         : {}),

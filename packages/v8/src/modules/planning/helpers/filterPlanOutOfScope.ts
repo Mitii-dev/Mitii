@@ -1,4 +1,5 @@
-const MODE_ONLY = /^implementing the planned changes\.?$/i;
+const MODE_ONLY =
+  /^implementing the .+(?: in this planning pass)?\.?$/i;
 
 /**
  * Out of scope names neighboring behavior, not the plan-mode instruction.

@@ -9,6 +9,8 @@ import {
 import { DISCOVERY_DIG_LOOP_READ_REASON } from "./PlanDiscoveryQuality";
 import { recordDiscoveryListing } from "./recordDiscoveryListing";
 import { recordDiscoveryRead } from "./recordDiscoveryRead";
+import { recordDiscoverySearchHits } from "./recordDiscoverySearchHits";
+import { recordDiscoveryPrecisionResult } from "./recordDiscoveryPrecisionResult";
 
 export type DiscoveryLoopCounters = {
   toolCalls: number;
@@ -82,13 +84,12 @@ export async function applyDiscoveryLoopResult(params: {
 
   if (executed.kind === "search") {
     counters.searches += 1;
-    const searchRef = executed.path ?? executed.queryRef;
-    if (searchRef) {
-      observation.searchHits = [
-        ...(observation.searchHits ?? []),
-        { path: searchRef, reason: "discovery_model_search" },
-      ].slice(0, 40);
-    }
+    recordDiscoverySearchHits(
+      observation,
+      executed.outputText,
+      executed.path ?? executed.queryRef,
+      "discovery_model_search",
+    );
     reasonCodes.push("discovery_model_loop_search_ok");
     return { counters, lastGaps };
   }
@@ -102,6 +103,17 @@ export async function applyDiscoveryLoopResult(params: {
       recordDiscoveryListing(observation, executed.path, executed.outputText);
     }
     reasonCodes.push("discovery_model_loop_list_ok");
+    return { counters, lastGaps };
+  }
+
+  if (executed.kind === "precision" && params.ok) {
+    recordDiscoveryPrecisionResult(
+      observation,
+      executed.toolId ?? "precision",
+      executed.path,
+      executed.outputText,
+    );
+    reasonCodes.push("discovery_precision_ok");
     return { counters, lastGaps };
   }
 

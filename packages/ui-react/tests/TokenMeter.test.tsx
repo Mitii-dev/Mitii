@@ -38,23 +38,22 @@ describe('TokenMeter', () => {
     const dialog = screen.getByRole('dialog', { name: 'Token usage details' });
     expect(dialog.textContent).toContain('Chat token summary');
     expect(dialog.textContent).toContain('Session');
-    expect(dialog.textContent).toContain('Total tokens');
-    expect(dialog.textContent).toContain(
-      'Context usage appears after the prompt is packed.',
-    );
+    expect(dialog.textContent).toContain('Total');
+    expect(dialog.textContent).toContain('Skills');
+    expect(dialog.textContent).toContain('MCP');
+    expect(dialog.textContent).toContain('Memory');
+    expect(screen.getByRole('meter', { name: 'Context window fill' })).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('uses the compact live layout by default and the full grid on request', () => {
+  it('keeps the compact totals while a run is live', () => {
     const live = { ...baseUsage, live: true };
-    const { rerender } = render(<TokenMeter usage={live} />);
+    render(<TokenMeter usage={live} liveStatsLayout="full" />);
     fireEvent.click(screen.getByRole('button', { name: 'Chat token usage' }));
-    expect(screen.getByText('Current run')).toBeTruthy();
+    expect(screen.getByText('Total')).toBeTruthy();
     expect(screen.queryByText('Duration')).toBeNull();
-
-    rerender(<TokenMeter usage={live} liveStatsLayout="full" />);
-    expect(screen.getByText('Duration')).toBeTruthy();
+    expect(screen.queryByText('Total tokens')).toBeNull();
   });
 
   it('renders the context usage bar and legend from the breakdown', () => {
@@ -91,6 +90,9 @@ describe('TokenMeter', () => {
     expect(screen.getByRole('meter', { name: 'Context window fill' })).toBeTruthy();
     expect(screen.getByText('Repository')).toBeTruthy();
     expect(screen.getByText('Conversation')).toBeTruthy();
+    expect(screen.getByText('Skills')).toBeTruthy();
+    expect(screen.getByText('Memory')).toBeTruthy();
+    expect(screen.getByText('MCP')).toBeTruthy();
     expect(screen.getByText('Budget')).toBeTruthy();
   });
 

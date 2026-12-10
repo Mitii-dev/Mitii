@@ -22,9 +22,38 @@ export const DISCOVERY_CORE_TOOLS = [
 /** Medium+ dig dry-run tool (non-mutating test/build/typecheck). */
 export const DISCOVERY_DRY_RUN_TOOL = "run_readonly_command" as const;
 
+/** Code navigation tools for symbol-level plan precision. */
+export const DISCOVERY_NAVIGATION_TOOLS = [
+  "goto_definition",
+  "find_type_definition",
+  "find_references",
+  "hover_symbol",
+  "document_symbol",
+  "workspace_symbol",
+  "find_implementation",
+  "call_hierarchy",
+] as const;
+
+/** Other readonly tools that pin commands, impact, git state, and memory. */
+export const DISCOVERY_PRECISION_TOOLS = [
+  ...DISCOVERY_NAVIGATION_TOOLS,
+  "read_diagnostics",
+  "analyze_change_impact",
+  "plan_check_change_impact",
+  "read_package_scripts",
+  "read_git_status",
+  "read_git_log",
+  "read_git_show",
+  "read_git_branches",
+  "describe_tool",
+  "memory_graph_search",
+  "memory_graph_open",
+] as const;
+
 /** Full default surface (includes dry-run tool) — used when band allows. */
 export const DISCOVERY_TOOLS = [
   ...DISCOVERY_CORE_TOOLS,
+  ...DISCOVERY_PRECISION_TOOLS,
   DISCOVERY_DRY_RUN_TOOL,
 ] as const;
 
@@ -57,7 +86,7 @@ export function buildReadonlyDiscoveryGrant(input?: {
     ? [...input.allowedTools]
     : allowDryRun
       ? [...DISCOVERY_TOOLS]
-      : [...DISCOVERY_CORE_TOOLS];
+      : [...DISCOVERY_CORE_TOOLS, ...DISCOVERY_PRECISION_TOOLS];
 
   return {
     allowedTools: tools,

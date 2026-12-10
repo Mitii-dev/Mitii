@@ -9,11 +9,10 @@ import type {
   ModelEvent,
   ModelTokenUsage,
 } from "../../../modules/model-gateway";
-import {
-  mergeRuntimeModelUsage,
-  pushRuntimeModelTurnEvent,
-} from "../../helpers/events/PushRuntimeModelEvents";
+import { pushRuntimeProgressEvents } from "../../helpers/events/PushRuntimeProgressEvents";
+import { pushRuntimeModelTurnEvent } from "../../helpers/events/PushRuntimeModelEvents";
 import type { RuntimeEventSink } from "../../helpers/events/RuntimeEventChannel";
+import { estimatePlanningPromptBudget } from "../../helpers/usage/estimatePlanningPromptBudget";
 import type { RuntimeModelUsage } from "../../ports/RuntimeModelPort";
 
 export type InstrumentLlmPortForModelTurnsOptions = {
@@ -24,6 +23,8 @@ export type InstrumentLlmPortForModelTurnsOptions = {
   nextTurnIndex?: () => number;
   /** Optional accumulator for RuntimeRunResult usage sketch. */
   onUsage?: (usage: RuntimeModelUsage) => void;
+  /** Context window used when planning calls emit a prompt budget. */
+  contextWindowTokens?: number;
 };
 
 export function instrumentLlmPortForModelTurns(
@@ -42,6 +43,17 @@ export function instrumentLlmPortForModelTurns(
     id: llm.id,
     capabilities: llm.capabilities,
     complete(request, completeOptions) {
+      const windowTokens =
+        options.contextWindowTokens ??
+        llm.capabilities.contextWindowTokens ??
+        250_000;
+      pushRuntimeProgressEvents(options.sink, {
+        runId: options.getRunId(),
+        at: new Date().toISOString(),
+        phase: "prompt_ready",
+        promptBudget: estimatePlanningPromptBudget(request, windowTokens),
+        promptStatus: "complete",
+      });
       const inner = llm.complete(request, completeOptions);
       return emitModelTurnsFromStream(inner, {
         sink: options.sink,
@@ -76,13 +88,13 @@ async function* emitModelTurnsFromStream(
   for await (const event of events) {
     yield event;
     if (event.type === "usage" && event.usage) {
-      usage = mergeRuntimeModelUsage(usage ?? {}, toRuntimeUsage(event.usage));
+      usage = keepLatestUsage(usage, toRuntimeUsage(event.usage));
       continue;
     }
     if (event.type === "completed") {
       finishReason = event.finishReason;
       if (event.usage) {
-        usage = mergeRuntimeModelUsage(usage ?? {}, toRuntimeUsage(event.usage));
+        usage = keepLatestUsage(usage, toRuntimeUsage(event.usage));
       }
       pushTurn(options, usage, finishReason);
       emitted = true;
@@ -131,5 +143,19 @@ function toRuntimeUsage(usage: ModelTokenUsage): RuntimeModelUsage {
     ...(typeof usage.cacheMissTokens === "number"
       ? { cacheMissTokens: usage.cacheMissTokens }
       : {}),
+  };
+}
+
+/** Provider usage events are snapshots of the same call, so keep the latest. */
+function keepLatestUsage(
+  prior: RuntimeModelUsage | undefined,
+  next: RuntimeModelUsage,
+): RuntimeModelUsage {
+  if (!prior) return next;
+  return {
+    inputTokens: next.inputTokens ?? prior.inputTokens,
+    outputTokens: next.outputTokens ?? prior.outputTokens,
+    cacheHitTokens: next.cacheHitTokens ?? prior.cacheHitTokens,
+    cacheMissTokens: next.cacheMissTokens ?? prior.cacheMissTokens,
   };
 }

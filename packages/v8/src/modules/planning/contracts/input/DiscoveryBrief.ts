@@ -34,7 +34,7 @@ export const DISCOVERY_OBSERVATION_LIMITS = {
   maxNotes: 16,
   maxListings: 12,
   maxListingEntries: 40,
-  maxObservedFacts: 24,
+  maxObservedFacts: 40,
   maxExcerptChars: 4_000,
 } as const;
 

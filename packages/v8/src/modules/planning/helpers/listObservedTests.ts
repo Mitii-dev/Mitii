@@ -7,6 +7,7 @@ const TEST_PATH =
 export function listObservedTests(params: {
   filesRead: readonly { path: string }[];
   listings?: readonly { path: string; entries: readonly string[] }[];
+  searchHits?: readonly { path: string }[];
 }): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
@@ -19,6 +20,7 @@ export function listObservedTests(params: {
     found.push(normalized);
   };
   for (const file of params.filesRead) add(file.path);
+  for (const hit of params.searchHits ?? []) add(hit.path);
   for (const listing of params.listings ?? []) {
     const dir = listing.path.replace(/\\/g, "/").replace(/\/+$/, "");
     for (const entry of listing.entries) {

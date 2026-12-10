@@ -93,7 +93,7 @@ describe('formatPlanAsMarkdown', () => {
     };
     const md = formatPlanAsMarkdown(plan);
     expect(md).toContain('| Tests | `pnpm test` |');
-    expect(md).toContain('| Validate | `pnpm case:validate` |');
+    expect(md).toContain('| Schema validation | `pnpm case:validate` |');
     expect(md).not.toContain('| Verification |');
   });
 });

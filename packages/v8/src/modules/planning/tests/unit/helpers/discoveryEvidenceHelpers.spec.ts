@@ -184,11 +184,21 @@ describe("discovery evidence helpers", () => {
       ).map((item) => item.path),
     ).toEqual(["src/cli.js", "packages/mui-builder/src/index.ts"]);
 
-    const plan = fillStepMustRead(samplePlan(), [
+    const named = samplePlan();
+    named.phases[0]!.steps[0]!.actionSummary = "Add JSON output using catalog.js";
+    const plan = fillStepMustRead(named, [
       { path: "src/cli.js" },
       { path: "src/catalog.js" },
     ]);
     expect(plan.phases[0]?.steps[0]?.mustRead).toContain("src/catalog.js");
+    const unnamed = fillStepMustRead(samplePlan(), [
+      { path: "src/cli.js" },
+      { path: "src/catalog.js" },
+      { path: "src/version.js" },
+    ]);
+    expect(unnamed.phases[0]?.steps[0]?.mustRead ?? []).not.toContain(
+      "src/version.js",
+    );
   });
 
   it("prefers declared scripts and revises grounded dimensions", () => {

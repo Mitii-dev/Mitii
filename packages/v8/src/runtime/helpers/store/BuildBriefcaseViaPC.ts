@@ -12,6 +12,7 @@ import type { CampaignState } from "../campaign";
 import { toModelToolSurface } from "../../tools/ToModelToolSurface";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { buildBriefcase, type BriefcaseSketch } from "./BuildBriefcase";
+import { estimateMcpToolTokens } from "../usage/estimatePlanningPromptBudget";
 import { mapSketchToPromptConstructionInput } from "./MapSketchToPromptConstructionInput";
 import type { PromptCacheCapability } from "./PromptCacheCapability";
 
@@ -80,6 +81,9 @@ export function buildBriefcaseViaPC(
         totalOmittedTokens: budget.totalOmittedTokens,
         totalTruncatedTokens: budget.totalTruncatedTokens,
         withinLimits: budget.withinLimits,
+        mcpTokens: estimateMcpToolTokens(
+          (request.tools ?? []).filter((tool) => grantTools.has(tool.name)),
+        ),
         sections: budget.sections.slice(0, 16).map((section) => ({
           section: section.section,
           allocatedTokens: section.allocatedTokens,

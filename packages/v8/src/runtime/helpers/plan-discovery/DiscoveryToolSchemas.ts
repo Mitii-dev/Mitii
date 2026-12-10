@@ -4,6 +4,7 @@
 
 import type { ModelToolDefinition } from "../../../modules/model-gateway";
 import { DISCOVERY_TOOLS } from "./BuildReadonlyDiscoveryGrant";
+import { DISCOVERY_PRECISION_SCHEMAS } from "./DiscoveryPrecisionToolSchemas";
 import { planningDiscoveryHelperDefinitions } from "./planningDiscoveryHelperTools";
 
 const PATH_PROP = { type: "string", minLength: 1 } as const;
@@ -100,6 +101,7 @@ const SCHEMAS: Record<string, ModelToolDefinition> = {
       additionalProperties: false,
     },
   },
+  ...DISCOVERY_PRECISION_SCHEMAS,
   run_readonly_command: {
     name: "run_readonly_command",
     description:

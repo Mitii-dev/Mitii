@@ -1,7 +1,8 @@
 import { PLANNING_SCHEMA_VERSION } from "../../../modules/planning/constants";
-import type {
-  DiscoveryBrief,
-  PlanningInput,
+import {
+  impactReportsFromImports,
+  type DiscoveryBrief,
+  type PlanningInput,
 } from "../../../modules/planning";
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
@@ -16,6 +17,9 @@ export function buildPlanningInputFromRuntime(params: {
   decision: RuntimeDecisionSketch;
   mode: "ask" | "plan" | "agent";
   discoveryBrief?: DiscoveryBrief;
+  recalledFacts?: readonly string[];
+  contextNotes?: readonly string[];
+  impactReports?: PlanningInput["impactReports"];
   /**
    * W6 — when dig already ran in runtime, skip Planning's Discover phase
    * (mirrors former engine enrichment `skipDiscover: true`).
@@ -24,6 +28,10 @@ export function buildPlanningInputFromRuntime(params: {
 }): PlanningInput {
   const { pack, assessment, decision, mode } = params;
   const query = pack?.request?.text ?? pack?.requestText ?? "";
+  const impactReports =
+    params.impactReports && params.impactReports.length > 0
+      ? params.impactReports
+      : impactReportsFromImports(params.discoveryBrief?.filesRead ?? []);
   const focus = pack?.scope.focusPaths ?? [];
 
   const route =
@@ -75,6 +83,15 @@ export function buildPlanningInputFromRuntime(params: {
     })),
     ...(params.discoveryBrief
       ? { discoveryBrief: params.discoveryBrief }
+      : {}),
+    ...(params.recalledFacts && params.recalledFacts.length > 0
+      ? { recalledFacts: [...params.recalledFacts].slice(0, 16) }
+      : {}),
+    ...(params.contextNotes && params.contextNotes.length > 0
+      ? { contextNotes: [...params.contextNotes].slice(0, 12) }
+      : {}),
+    ...(impactReports.length > 0
+      ? { impactReports: impactReports.slice(0, 40) }
       : {}),
     ...(params.skipDiscover || params.discoveryBrief
       ? {

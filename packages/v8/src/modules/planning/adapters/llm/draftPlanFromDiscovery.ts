@@ -20,6 +20,7 @@ import {
 } from "./modelJson";
 import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
 import { isDiscoveredPlanDraftReady } from "../../helpers/discoveredPlanDraftReady";
+import { renderGroundingRetryPrompt } from "../../helpers/renderGroundingRetryPrompt";
 import { DISCOVERED_PLAN_POLICY } from "../../rules";
 
 export type DraftPlanFromDiscoveryResult =
@@ -208,7 +209,10 @@ export async function draftPlanFromDiscovery(params: {
       if (!ready.ok && planMode) {
         const qualityRetry = await tryCollectPartial({
           llm: params.llm,
-          request: buildRequest(QUALITY_RETRY_SYSTEM),
+          request: buildRequest(
+            QUALITY_RETRY_SYSTEM,
+            renderGroundingRetryPrompt(userContent, workingDraft, params.input),
+          ),
         });
         const qualityDraft = tryParseDraft(qualityRetry.text);
         if (

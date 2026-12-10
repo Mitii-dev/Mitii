@@ -41,6 +41,7 @@ const SECTION_LABELS: Record<string, string> = {
   rules: 'Rules',
   memory: 'Memory',
   tools: 'Tool definitions',
+  mcp: 'MCP',
   output: 'Output reserve',
   output_reserve: 'Output reserve',
 };
@@ -302,12 +303,39 @@ export function breakdownFromPromptReady(
 
   const tree: ContextUsageNode[] = [outputNode, toolsNode, usableNode];
 
-  const slices: ContextUsageSlice[] = sections.map((s) => ({
-    id: s.section,
-    label: SECTION_LABELS[s.section] ?? s.section,
-    tokens: s.usedTokens,
-    active: s.usedTokens > 0 || s.allocatedTokens > 0,
-  }));
+  const mcpTokens =
+    typeof window?.mcpTokens === "number" ? window.mcpTokens : 0;
+  const displayOrder = [
+    "system",
+    "rules",
+    "skills",
+    "memory",
+    "mcp",
+    "tools",
+    "repository",
+    "conversation",
+    "plan",
+  ];
+  const slices: ContextUsageSlice[] = displayOrder.map((id) => {
+    if (id === "mcp") {
+      return {
+        id,
+        label: SECTION_LABELS.mcp ?? "MCP",
+        tokens: mcpTokens,
+        active: true,
+      };
+    }
+    const section = sectionUsed(sections, id);
+    const used = section?.usedTokens ?? 0;
+    const tokens =
+      id === "tools" ? Math.max(0, used - mcpTokens) : used;
+    return {
+      id,
+      label: SECTION_LABELS[id] ?? id,
+      tokens,
+      active: true,
+    };
+  });
 
   return {
     slices,

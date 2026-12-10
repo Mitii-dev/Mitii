@@ -178,10 +178,13 @@ export function TokenMeter({
               <strong>{headerTag}</strong>
             </div>
 
-            <ContextBudgetPanel
+            <UsageStats
+              usage={usage}
+              sessionTotal={sessionTotal}
+              latestCall={latestCall}
               breakdown={breakdown}
               windowTokens={windowTokens}
-              live={usage.live}
+              liveStatsLayout={liveStatsLayout}
             />
 
             {showCost && estimate ? (
@@ -191,13 +194,10 @@ export function TokenMeter({
               </div>
             ) : null}
 
-            <UsageStats
-              usage={usage}
-              sessionTotal={sessionTotal}
-              latestCall={latestCall}
+            <ContextBudgetPanel
               breakdown={breakdown}
               windowTokens={windowTokens}
-              liveStatsLayout={liveStatsLayout}
+              live={usage.live}
             />
           </div>
         ) : null}

@@ -32,6 +32,15 @@ import { filterPlanOutOfScope } from "./filterPlanOutOfScope";
 import { preferDeclaredVerificationCommands } from "./preferDeclaredVerificationCommands";
 import { reviseGroundedDimensions } from "./reviseGroundedDimensions";
 import { fillStepMustRead } from "./fillStepMustRead";
+import { groundOutputShape } from "./groundOutputShape";
+import { filterStepWriteTargets } from "./filterStepWriteTargets";
+import { attachStepSymbols } from "./attachStepSymbols";
+import { cleanVerificationCommands } from "./cleanVerificationCommands";
+import { dropInventedFlagCommands } from "./dropInventedFlagCommands";
+import { isGenericRisk, isGenericRollback } from "./planMarkdownFormat";
+import { attachPlanEvidenceFindings } from "./attachPlanEvidenceFindings";
+import { filterPlanVerificationCommands } from "./filterPlanVerificationCommands";
+import { selectPlanVerificationChecks } from "./selectPlanVerificationChecks";
 
 /**
  * Apply a `discover_and_plan` model draft onto the deterministic discovery
@@ -104,7 +113,10 @@ export function applyDiscoveredPlanDraft(params: {
   const rules = uniqueStrings(
     (sanitizedDraft.rules ?? []).map((item) => item.trim()),
   ).slice(0, 16);
-  const outputShape = sanitizedDraft.outputShape?.trim();
+  const outputShape = groundOutputShape(
+    sanitizedDraft.outputShape?.trim(),
+    params.input.discoveryBrief?.filesRead ?? [],
+  );
   const outOfScope = filterPlanOutOfScope(
     uniqueStrings(
       (sanitizedDraft.outOfScope ?? []).map((item) => item.trim()),
@@ -131,16 +143,38 @@ export function applyDiscoveredPlanDraft(params: {
     ...(outputShape ? { outputShape: outputShape.slice(0, 4000) } : {}),
     ...(outOfScope.length > 0 ? { outOfScope } : {}),
     ...(flowMermaid ? { flowMermaid: flowMermaid.slice(0, 4000) } : {}),
-    ...(verificationCommands.length > 0
-      ? {
-          verification: {
-            ...params.skeleton.verification,
-            commands: verificationCommands,
-          },
-        }
-      : {}),
+    verification: {
+      ...params.skeleton.verification,
+      checks: uniqueStrings([
+        ...params.skeleton.verification.checks,
+        ...selectPlanVerificationChecks(params.input.discoveryBrief),
+      ]).slice(0, 20),
+      ...(outputShape && params.skeleton.verification.manualQa.length === 0
+        ? {
+            manualQa: [
+              "Confirm an empty match returns an empty result.",
+            ],
+          }
+        : {}),
+      ...(verificationCommands.length > 0
+        ? { commands: verificationCommands }
+        : {}),
+    },
     openQuestions,
-    phases,
+    phases: phases.map((phase) => ({
+      ...phase,
+      steps: phase.steps.map((step) => ({
+        ...step,
+        targetRefs: filterStepWriteTargets(
+          step.targetRefs,
+          `${step.intent} ${step.actionSummary}`,
+        ),
+      })),
+    })),
+    risks: params.skeleton.risks.filter((risk) => !isGenericRisk(risk.summary)),
+    ...(params.skeleton.rollback && !isGenericRollback(params.skeleton.rollback)
+      ? { rollback: params.skeleton.rollback }
+      : {}),
     ...(params.input.discoveryBrief?.readiness
       ? {
           discoveryReadiness: {
@@ -156,9 +190,19 @@ export function applyDiscoveredPlanDraft(params: {
         : {}),
   };
 
-  return fillStepMustRead(
-    reviseGroundedDimensions(applied, params.input),
-    params.input.discoveryBrief?.filesRead ?? [],
+  if (applied.rollback && isGenericRollback(applied.rollback)) {
+    delete applied.rollback;
+  }
+
+  return attachPlanEvidenceFindings(
+    attachStepSymbols(
+      fillStepMustRead(
+        reviseGroundedDimensions(applied, params.input),
+        params.input.discoveryBrief?.filesRead ?? [],
+      ),
+      params.input.discoveryBrief?.filesRead ?? [],
+    ),
+    params.input.discoveryBrief,
   );
 }
 
@@ -203,7 +247,7 @@ function resolveVerificationCommands(params: {
   inventedPackages: readonly string[];
 }): string[] {
   const fromDraft = filterInventedVerificationCommands(
-    params.draftCommands.map((item) => item.trim()),
+    cleanVerificationCommands(params.draftCommands.map((item) => item.trim())),
     params.inventedPackages,
   );
   const fromHints = (params.input.discoveryBrief?.verificationHints ?? [])
@@ -220,9 +264,15 @@ function resolveVerificationCommands(params: {
       return !/^(node --check|git diff --check)\b/.test(command);
     })
     .slice(0, 12);
-  return preferDeclaredVerificationCommands(
-    filtered,
-    params.input.discoveryBrief,
+  return filterPlanVerificationCommands(
+    dropInventedFlagCommands(
+      preferDeclaredVerificationCommands(
+        filtered,
+        params.input.discoveryBrief,
+      ),
+      params.input.discoveryBrief,
+    ),
+    params.input.query,
   );
 }
 

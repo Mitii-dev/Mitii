@@ -1,6 +1,6 @@
 {
   "name": "@mitii/sandbox",
-  "version": "2.12.2",
+  "version": "2.12.3",
   "description": "Mitii OS process sandbox: seatbelt / bubblewrap / docker|podman, session lifecycle, grant→OS projection. Host-neutral; contracts-first.",
   "license": "AGPL-3.0-or-later",
   "type": "module",

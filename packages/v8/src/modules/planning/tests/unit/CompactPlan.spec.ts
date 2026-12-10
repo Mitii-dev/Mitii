@@ -150,7 +150,7 @@ describe("serializePlanText", () => {
     expect(text).toContain("cases/{ecosystem}/atomic/{category}/{slug}/");
     expect(text).toContain("## Verification matrix");
     expect(text).toContain("| Concern | Command |");
-    expect(text).toContain("| Validate | `pnpm case:validate` |");
+    expect(text).toContain("| Schema validation | `pnpm case:validate` |");
     expect(text).toContain("| Tests | `pnpm test` |");
     expect(text).not.toContain("| Verification |");
     expect(text).toContain("`pnpm case:validate`");

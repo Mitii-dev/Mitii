@@ -288,6 +288,7 @@ export const runEventSchema = z.discriminatedUnion("type", [
           planUsedTokens: z.number().int().nonnegative().optional(),
           skillsTokens: z.number().int().nonnegative(),
           systemTokens: z.number().int().nonnegative(),
+          mcpTokens: z.number().int().nonnegative().optional(),
         })
         .strict()
         .optional(),

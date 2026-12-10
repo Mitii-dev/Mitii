@@ -10,9 +10,10 @@ const GENERIC_ASSUMPTION =
   /existing behavior outside the stated targets|explicit targets in the request are the primary change surface/i;
 const GENERIC_ALTERNATIVE =
   /ship a narrower change limited to the highest-confidence targets first/i;
-const GENERIC_RISK = /changes may expand beyond intended targets/i;
+const GENERIC_RISK =
+  /changes may expand beyond intended|data or schema changes may be hard to reverse|required constraints may regress/i;
 const GENERIC_ROLLBACK =
-  /revert code\/config changes, restore prior data\/schema if touched/i;
+  /revert code\/config changes, restore prior data\/schema if touched|revert the change set and re-run verification/i;
 
 export function stripPhaseIntentPrefix(intent: string): string {
   const trimmed = intent.trim();
@@ -62,6 +63,10 @@ export function isGenericRollback(text: string | undefined): boolean {
 
 export function verificationConcernLabel(command: string): string {
   const cmd = command.trim().toLowerCase();
+  if (/\bcatalog\b/.test(cmd)) return "Catalog records";
+  if (/\bvalidate\b/.test(cmd)) return "Schema validation";
+  if (/\b--json\b/.test(cmd)) return "JSON inventory";
+  if (/\bcases\b/.test(cmd)) return "Case listing";
   if (/\binstall\b/.test(cmd)) return "Install";
   if (/\b(tsc|typecheck)\b/.test(cmd)) return "Typecheck";
   if (/\bdry-?run\b/.test(cmd)) return "Dry run";

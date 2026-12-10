@@ -11,6 +11,7 @@ import {
   isPlanningDiscoveryHelper,
   runPlanningDiscoveryHelper,
 } from "./planningDiscoveryHelperTools";
+import { DISCOVERY_PRECISION_TOOLS } from "./BuildReadonlyDiscoveryGrant";
 
 export type DiscoveryToolKind =
   | "read"
@@ -18,6 +19,7 @@ export type DiscoveryToolKind =
   | "list"
   | "check"
   | "helper"
+  | "precision"
   | "other";
 
 export type DiscoveryToolExecution = {
@@ -25,6 +27,7 @@ export type DiscoveryToolExecution = {
   path?: string;
   queryRef?: string;
   command?: string;
+  toolId?: string;
   outputText: string;
 };
 
@@ -119,6 +122,9 @@ export async function executeDiscoveryTool(params: {
   }
   if (params.call.name === "run_readonly_command") {
     return { kind: "check", command, outputText };
+  }
+  if ((DISCOVERY_PRECISION_TOOLS as readonly string[]).includes(params.call.name)) {
+    return { kind: "precision", path, toolId: params.call.name, outputText };
   }
   return { kind: "other", path, outputText };
 }

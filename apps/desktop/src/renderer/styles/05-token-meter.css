@@ -300,10 +300,10 @@
 }
 
 .token-popover__panel--wide {
-  width: min(420px, calc(100vw - 32px));
-  max-height: min(78vh, 640px);
+  width: min(280px, calc(100vw - 32px));
+  max-height: min(70vh, 460px);
   overflow: auto;
-  padding: 14px;
+  padding: 10px;
   scrollbar-width: thin;
 }
 
@@ -330,6 +330,21 @@
 .token-popover__stats--primary {
   grid-template-columns: 1fr 1fr 1fr;
   margin-bottom: 12px;
+}
+
+.token-popover__stats--compact {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.token-popover__stats--compact div {
+  padding: 6px 8px;
+}
+
+.token-popover__stats--compact dd,
+.token-popover__stats--compact strong {
+  font-size: 13px;
 }
 
 .token-popover__stats--tiny {
@@ -431,8 +446,8 @@
 }
 
 .token-source-panel {
-  margin-top: 2px;
-  padding: 10px 0 2px;
+  margin-top: 6px;
+  padding: 6px 0 0;
   border-top: 1px solid color-mix(in srgb, var(--mitii-border) 70%, transparent);
 }
 
@@ -567,11 +582,11 @@
 
 .token-context-slices {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .token-context-slices--tree {

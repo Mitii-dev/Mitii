@@ -20,6 +20,11 @@ export const planExecutionPackSchema = z
         objective: z.string().min(1).max(1_000),
         constraints: z.array(z.string()).max(20),
         risks: z.array(z.string()).max(12),
+        findings: z.array(z.string()).max(16).optional(),
+        rules: z.array(z.string()).max(16).optional(),
+        proposedStructure: z.string().max(4_000).optional(),
+        outputShape: z.string().max(4_000).optional(),
+        outOfScope: z.array(z.string()).max(12).optional(),
         rollback: z.string().max(1_000).optional(),
         readiness: z
           .object({
@@ -41,6 +46,8 @@ export const planExecutionPackSchema = z
               intent: z.string(),
               actionSummary: z.string(),
               targetRefs: z.array(z.string()),
+              mustRead: z.array(z.string()).max(8).optional(),
+              symbols: z.array(z.string()).max(8).optional(),
               expectedOutcome: z.string(),
               riskLevel: z.string(),
             })
@@ -160,6 +167,19 @@ export function getPhase(params: {
       objective: params.plan.objective,
       constraints: [...params.plan.constraints],
       risks: params.plan.risks.slice(0, 8).map((risk) => risk.summary),
+      ...(params.plan.findings && params.plan.findings.length > 0
+        ? { findings: params.plan.findings.slice(0, 16) }
+        : {}),
+      ...(params.plan.rules && params.plan.rules.length > 0
+        ? { rules: params.plan.rules.slice(0, 16) }
+        : {}),
+      ...(params.plan.proposedStructure
+        ? { proposedStructure: params.plan.proposedStructure }
+        : {}),
+      ...(params.plan.outputShape ? { outputShape: params.plan.outputShape } : {}),
+      ...(params.plan.outOfScope && params.plan.outOfScope.length > 0
+        ? { outOfScope: params.plan.outOfScope.slice(0, 12) }
+        : {}),
       ...(params.plan.rollback ? { rollback: params.plan.rollback } : {}),
       ...(params.plan.discoveryReadiness
         ? {
@@ -199,6 +219,25 @@ export function serializePlanExecutionPack(pack: PlanExecutionPack): string {
   if (pack.common.risks.length > 0) {
     lines.push(`Risks: ${pack.common.risks.join("; ")}`);
   }
+  if (pack.common.findings && pack.common.findings.length > 0) {
+    lines.push("Findings:");
+    for (const finding of pack.common.findings) lines.push(`- ${finding}`);
+  }
+  if (pack.common.rules && pack.common.rules.length > 0) {
+    lines.push("Rules:");
+    for (const rule of pack.common.rules) lines.push(`- ${rule}`);
+  }
+  if (pack.common.proposedStructure) {
+    lines.push("Proposed structure:");
+    lines.push(pack.common.proposedStructure);
+  }
+  if (pack.common.outputShape) {
+    lines.push("Output shape:");
+    lines.push(pack.common.outputShape);
+  }
+  if (pack.common.outOfScope && pack.common.outOfScope.length > 0) {
+    lines.push(`Out of scope: ${pack.common.outOfScope.join("; ")}`);
+  }
   if (pack.common.rollback) {
     lines.push(`Rollback: ${pack.common.rollback}`);
   }
@@ -229,6 +268,12 @@ export function serializePlanExecutionPack(pack: PlanExecutionPack): string {
     );
     if (step.targetRefs.length > 0) {
       lines.push(`   write: ${step.targetRefs.join(", ")}`);
+    }
+    if (step.mustRead && step.mustRead.length > 0) {
+      lines.push(`   read: ${step.mustRead.join(", ")}`);
+    }
+    if (step.symbols && step.symbols.length > 0) {
+      lines.push(`   symbols: ${step.symbols.join(", ")}`);
     }
     lines.push(`   Done when: ${step.expectedOutcome}`);
   }
@@ -303,6 +348,12 @@ function compactStep(step: PlanStep) {
     intent: step.intent,
     actionSummary: step.actionSummary,
     targetRefs: [...step.targetRefs],
+    ...(step.mustRead && step.mustRead.length > 0
+      ? { mustRead: [...step.mustRead] }
+      : {}),
+    ...(step.symbols && step.symbols.length > 0
+      ? { symbols: [...step.symbols] }
+      : {}),
     expectedOutcome: step.expectedOutcome,
     riskLevel: step.riskLevel,
   };
