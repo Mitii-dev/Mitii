@@ -110,7 +110,9 @@ export function draftPlan(
       discoveryBrief?.filesRead.map((file) => ({
         kind: "file" as const,
         ref: file.path,
-        note: file.reason,
+        note: file.excerpt
+          ? `${file.reason}; excerpt captured`.slice(0, 500)
+          : file.reason,
       })),
     ),
     constraints: uniqueStrings([

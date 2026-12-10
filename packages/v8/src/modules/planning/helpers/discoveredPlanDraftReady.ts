@@ -8,6 +8,7 @@ import type {
   PlanningParsedInput,
 } from "../contracts";
 import { assessDraftAntiInvent } from "./draftAntiInvent";
+import { assessPlanGrounding } from "./assessPlanGrounding";
 
 const EVIDENCE_ONLY =
   /discovery_tool_read|discovery_root_peek|discovery_root_glob|situation_pack_surroundings|discovery_model_search/i;
@@ -60,6 +61,10 @@ export function isDiscoveredPlanDraftReady(
   if (input) {
     const antiInvent = assessDraftAntiInvent({ draft, input });
     for (const code of antiInvent.reasonCodes) {
+      reasonCodes.push(code);
+    }
+    const grounding = assessPlanGrounding(draft, input.discoveryBrief);
+    for (const code of grounding.reasonCodes) {
       reasonCodes.push(code);
     }
   }

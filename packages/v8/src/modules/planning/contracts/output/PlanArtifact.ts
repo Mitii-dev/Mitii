@@ -142,6 +142,12 @@ export const planArtifactSchema = z
      * Shown as ## Proposed target structure in plan MD.
      */
     proposedStructure: z.string().min(1).max(4_000).optional(),
+    /** Invariants the change must preserve or enforce. */
+    rules: z.array(z.string().min(1).max(500)).max(16).optional(),
+    /** Structured output / record shape when the change has a data contract. */
+    outputShape: z.string().min(1).max(4_000).optional(),
+    /** Neighboring behavior the plan leaves unchanged. */
+    outOfScope: z.array(z.string().min(1).max(300)).max(12).optional(),
     /**
      * Optional Mermaid flowchart body (no fences) — load path or migration
      * phases. Preferred over the trivial Change→Verify fallback.

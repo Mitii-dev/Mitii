@@ -27,6 +27,11 @@ import {
   normalizeDiscoveryPath,
   discoveryOverflowNotes,
 } from "./discoverySupport";
+import {
+  captureEngineDiscoveryExcerpt,
+  mergeEngineDiscoveryExcerpt,
+} from "./captureEngineDiscoveryExcerpt";
+import { recordCollectorListing } from "./recordCollectorListing";
 import type { DiscoveryPassBudget } from "../../modules/plan-discovery/discoveryBudgets";
 import { DEFAULT_DISCOVERY_PASS_BUDGET } from "../../modules/plan-discovery/discoveryBudgets";
 
@@ -97,6 +102,7 @@ export function createDiscoveryObservationCollector(
 ): DiscoveryObservationCollector {
   return {
     filesRead: [],
+    listings: [],
     searchHits: [],
     verificationHints: [],
     fileReads: 0,
@@ -134,10 +140,22 @@ export function recordDiscoveryToolUse(params: {
 
   if (FILE_READ_TOOLS.has(toolName)) {
     collector.fileReads += paths.length || 1;
+    const captured = captureEngineDiscoveryExcerpt(params.resultOutput);
     for (const path of paths) {
+      const existingIndex = collector.filesRead.findIndex(
+        (file) => file.path === path,
+      );
+      if (existingIndex >= 0) {
+        const existing = collector.filesRead[existingIndex]!;
+        collector.filesRead[existingIndex] = {
+          ...existing,
+          ...mergeEngineDiscoveryExcerpt(existing, captured),
+        };
+        continue;
+      }
       pushCappedUniqueByPath(
         collector.filesRead,
-        { path, reason },
+        { path, reason, ...captured },
         DISCOVERY_OBSERVATION_LIMITS.maxFilesRead,
         () => {
           collector.omittedFilesRead += 1;
@@ -199,6 +217,7 @@ export function recordDiscoveryToolUse(params: {
     return;
   }
   if (toolName === "list_directory" || toolName === "directory_tree") {
+    recordCollectorListing(collector, argumentPaths[0] ?? structuredPaths[0], params.resultOutput);
     for (const path of structuredPaths) {
       pushCappedUniqueByPath(
         collector.searchHits,
@@ -309,6 +328,9 @@ export function toDiscoveryObservation(params: {
     schemaVersion: 1,
     objective: params.objective,
     filesRead: params.collector.filesRead,
+    ...(params.collector.listings && params.collector.listings.length > 0
+      ? { listings: params.collector.listings }
+      : {}),
     searchHits: params.collector.searchHits,
     explicitTargets: params.explicitTargets.slice(
       0,

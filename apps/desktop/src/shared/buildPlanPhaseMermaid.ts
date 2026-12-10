@@ -15,11 +15,12 @@ export function buildDesktopPlanPhaseMermaid(plan: {
 }): string | undefined {
   const authored = plan.flowMermaid?.trim();
   if (authored) {
-    return fenceMermaid(stripMermaidFences(authored));
+    const body = stripMermaidFences(authored);
+    return mermaidIsBranched(body) ? fenceMermaid(body) : undefined;
   }
 
   const fromSteps = buildMermaidFromChangeSteps(plan);
-  if (fromSteps) return fromSteps;
+  if (fromSteps) return undefined;
 
   const phases = plan.phases.slice(0, 12);
   if (phases.length === 0) return undefined;
@@ -58,7 +59,18 @@ export function buildDesktopPlanPhaseMermaid(plan: {
     }
   }
 
-  return fenceMermaid(lines.join('\n'));
+  const body = lines.join('\n');
+  return mermaidIsBranched(body) ? fenceMermaid(body) : undefined;
+}
+
+function mermaidIsBranched(body: string): boolean {
+  if (/\{/.test(body) || /\|\|/.test(body)) return true;
+  const outgoing = new Map<string, number>();
+  for (const match of body.matchAll(/([A-Za-z][\w]*)\s*--/g)) {
+    const id = match[1]!;
+    outgoing.set(id, (outgoing.get(id) ?? 0) + 1);
+  }
+  return [...outgoing.values()].some((count) => count > 1);
 }
 
 function buildMermaidFromChangeSteps(plan: {

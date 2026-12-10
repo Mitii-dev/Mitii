@@ -10,8 +10,10 @@ The planner: it turns evidence into a clear, step-by-step `PlanArtifact` when a 
 - Optionally uses one LLM call to draft Change + Verify steps, or to write clarify options (with a deterministic fallback).
 - Checks concreteness, applies working sets, and (agent/internal only) compacts the plan to a soft prompt budget.
 - Plan mode keeps the durable `.mitii/plans` MD full-fidelity — soft window budgets do not truncate step prose.
-- Saved MD uses a short title, Overview / Findings / **Proposed target structure** / **Phases**, a Mermaid **Flow** (authored `flowMermaid` or step-derived migration nodes — never bare Change→Verify), and a **Verification matrix** of concrete commands.
+- Saved MD uses a short title, Overview / Findings / **Rules** / **Proposed target structure** / **Output shape** / **Phases** / **Out of scope**, a Mermaid **Flow** only when the diagram branches, and a **Verification matrix** whose concern labels name what each command proves. Discovery progress stays off the finished plan.
 - Research/migration drafts prefer observed on-disk layout + existing packages; `findings[]` / `proposedStructure` / `verificationCommands` come from dig evidence — no invented `packages/*` or `cases/<id>/` trees.
+- Discovery briefs keep bounded file excerpts, directory listings, and observed facts (scripts, commands, flags, emitted fields, nearby tests). Drafts cite those excerpts. Grounding rejects deferred decisions and contracts that omit observed identity fields when excerpts exist.
+- Planning helpers exposed for discovery: `retainDiscoveryExcerpt`, `collectObservedFacts`, `inspectPackageScripts`, `listObservedTests`.
 - Draft readiness requires concrete Change + Verify with real commands; layout/canonicalize asks never scaffold-remap into a new `packages/*` tree. Phase-prefixed Change intents (or mermaid Phase N labels) materialize as Phase 1–N + Verify instead of one flat Change bucket.
 
 ## Contract

@@ -55,7 +55,7 @@ export const layoutCorpusDiscoveryProfile = createShapedDiscoveryProfile({
   ],
   maxSearchQueries: 2,
   minSeedScore: 40,
-  maxSeeds: 6,
+  maxSeeds: 12,
   preferredPathsLabel:
     "Preferred layout/corpus paths (observed cases/starters/catalog first):",
   discoverySystemHint:

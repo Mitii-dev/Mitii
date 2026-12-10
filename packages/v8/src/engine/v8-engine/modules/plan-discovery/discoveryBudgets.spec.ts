@@ -27,8 +27,8 @@ describe("resolveDiscoveryPassBudget", () => {
       maxFileReads: 8,
     });
     expect(resolveDiscoveryPassBudget("large", "compact")).toMatchObject({
-      maxModelTurns: 7,
-      maxFileReads: 14,
+      maxModelTurns: 9,
+      maxFileReads: 20,
     });
   });
 
@@ -41,9 +41,9 @@ describe("resolveDiscoveryPassBudget", () => {
   it("keeps search/tool caps proportional without unbounded explore", () => {
     const medium = resolveDiscoveryPassBudget("medium", "standard");
     expect(medium.maxSearches).toBeGreaterThanOrEqual(6);
-    expect(medium.maxSearches).toBeLessThanOrEqual(24);
+    expect(medium.maxSearches).toBeLessThanOrEqual(48);
     expect(medium.maxToolCalls).toBeGreaterThanOrEqual(medium.maxFileReads);
-    expect(medium.maxToolCalls).toBeLessThanOrEqual(36);
+    expect(medium.maxToolCalls).toBeLessThanOrEqual(64);
   });
 
   it("defaults unknown size to small standard-shaped envelope", () => {

@@ -1,4 +1,5 @@
 import { applyPlanWorkingSets } from "../../helpers/ApplyPlanWorkingSets";
+import { fillStepMustRead } from "../../helpers/fillStepMustRead";
 import type { PlanFlowState } from "../types";
 
 export function applyWorkingSetsStep(
@@ -10,7 +11,10 @@ export function applyWorkingSetsStep(
     strategy: state.strategyDecision,
   });
   return {
-    drafted: annotated.plan,
+    drafted: fillStepMustRead(
+      annotated.plan,
+      state.parsed.discoveryBrief?.filesRead ?? [],
+    ),
     draftReasonCodes: [...state.draftReasonCodes, ...annotated.reasonCodes],
   };
 }

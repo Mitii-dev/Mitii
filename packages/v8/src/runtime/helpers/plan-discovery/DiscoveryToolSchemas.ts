@@ -4,6 +4,7 @@
 
 import type { ModelToolDefinition } from "../../../modules/model-gateway";
 import { DISCOVERY_TOOLS } from "./BuildReadonlyDiscoveryGrant";
+import { planningDiscoveryHelperDefinitions } from "./planningDiscoveryHelperTools";
 
 const PATH_PROP = { type: "string", minLength: 1 } as const;
 
@@ -13,7 +14,10 @@ const SCHEMAS: Record<string, ModelToolDefinition> = {
     description: "Read a workspace file (readonly).",
     inputSchema: {
       type: "object",
-      properties: { path: PATH_PROP },
+      properties: {
+        path: PATH_PROP,
+        startLine: { type: "integer", minimum: 1 },
+      },
       required: ["path"],
       additionalProperties: false,
     },
@@ -118,5 +122,6 @@ export function discoveryToolDefinitions(
     const schema = SCHEMAS[name];
     if (schema) out.push(schema);
   }
+  out.push(...planningDiscoveryHelperDefinitions());
   return out;
 }

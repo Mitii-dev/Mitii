@@ -39,6 +39,7 @@ export { shortPlanObjective } from "./draftPlanEvidence";
 export type { CompactPlanResult } from "./CompactPlan";
 export {
   buildPlanPhaseMermaid,
+  mermaidIsBranched,
   sanitizeMermaidPhaseLabel,
 } from "./BuildPlanPhaseMermaid";
 export type { PlanPhaseMermaidInput } from "./BuildPlanPhaseMermaid";

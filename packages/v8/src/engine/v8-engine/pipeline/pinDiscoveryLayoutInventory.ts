@@ -123,14 +123,14 @@ export async function runDiscoveryLayoutInventory(params: {
         pinnedState: params.pinnedState,
         windowPolicy: params.windowPolicy,
         toolName: "glob_files",
-        argumentsValue: { pattern, maxResults: 8 },
+        argumentsValue: { pattern, maxResults: 80 },
       });
       if (globbed?.status !== "succeeded") continue;
       params.reasonCodes.push("discovery_layout_glob_ok");
-      for (const path of globMatches(globbed.output).slice(0, 8)) {
+      for (const path of globMatches(globbed.output).slice(0, 48)) {
         pushSeed(path);
       }
-      if (layoutSeedPaths.length >= 12) break;
+      if (layoutSeedPaths.length >= 48) break;
     }
   }
 

@@ -24,6 +24,14 @@ import {
   isLayoutCanonicalizeAsk,
 } from "./draftAntiInvent";
 import { materializeDraftPhases } from "./materializeDraftPhases";
+import {
+  discoveryIsGrounded,
+  filterGenericOpenQuestions,
+} from "./filterGenericOpenQuestions";
+import { filterPlanOutOfScope } from "./filterPlanOutOfScope";
+import { preferDeclaredVerificationCommands } from "./preferDeclaredVerificationCommands";
+import { reviseGroundedDimensions } from "./reviseGroundedDimensions";
+import { fillStepMustRead } from "./fillStepMustRead";
 
 /**
  * Apply a `discover_and_plan` model draft onto the deterministic discovery
@@ -80,16 +88,28 @@ export function applyDiscoveredPlanDraft(params: {
 
   // Dig assessor gaps stay on discoveryReadiness — never promote research
   // TODOs ("cases/ layout unread") into user-facing openQuestions / clarify.
-  const openQuestions = uniqueStrings([
-    ...params.skeleton.openQuestions,
-    ...(sanitizedDraft.openQuestions ?? []).map((question) => question.trim()),
-  ]).slice(0, 12);
+  const openQuestions = filterGenericOpenQuestions(
+    uniqueStrings([
+      ...params.skeleton.openQuestions,
+      ...(sanitizedDraft.openQuestions ?? []).map((question) => question.trim()),
+    ]),
+    discoveryIsGrounded(params.input.discoveryBrief),
+  ).slice(0, 12);
   const findings = uniqueStrings([
     ...(params.skeleton.findings ?? []),
     ...(sanitizedDraft.findings ?? []).map((item) => item.trim()),
   ]).slice(0, 16);
   const draftObjective = sanitizedDraft.objective?.trim();
   const proposedStructure = sanitizedDraft.proposedStructure?.trim();
+  const rules = uniqueStrings(
+    (sanitizedDraft.rules ?? []).map((item) => item.trim()),
+  ).slice(0, 16);
+  const outputShape = sanitizedDraft.outputShape?.trim();
+  const outOfScope = filterPlanOutOfScope(
+    uniqueStrings(
+      (sanitizedDraft.outOfScope ?? []).map((item) => item.trim()),
+    ),
+  ).slice(0, 12);
   const flowMermaid = sanitizedDraft.flowMermaid?.trim();
   const verificationCommands = resolveVerificationCommands({
     draftCommands: sanitizedDraft.verificationCommands ?? [],
@@ -97,7 +117,7 @@ export function applyDiscoveredPlanDraft(params: {
     inventedPackages: antiInvent.inventedPaths,
   });
 
-  return {
+  const applied: PlanArtifact = {
     ...params.skeleton,
     objective:
       draftObjective && draftObjective.length > 0
@@ -107,6 +127,9 @@ export function applyDiscoveredPlanDraft(params: {
     ...(proposedStructure
       ? { proposedStructure: proposedStructure.slice(0, 4000) }
       : {}),
+    ...(rules.length > 0 ? { rules } : {}),
+    ...(outputShape ? { outputShape: outputShape.slice(0, 4000) } : {}),
+    ...(outOfScope.length > 0 ? { outOfScope } : {}),
     ...(flowMermaid ? { flowMermaid: flowMermaid.slice(0, 4000) } : {}),
     ...(verificationCommands.length > 0
       ? {
@@ -132,6 +155,11 @@ export function applyDiscoveredPlanDraft(params: {
         ? { discoveryReadiness: params.skeleton.discoveryReadiness }
         : {}),
   };
+
+  return fillStepMustRead(
+    reviseGroundedDimensions(applied, params.input),
+    params.input.discoveryBrief?.filesRead ?? [],
+  );
 }
 
 function sanitizeDraft(params: {
@@ -182,7 +210,20 @@ function resolveVerificationCommands(params: {
     .map((hint) => hint.command?.trim() ?? "")
     .filter((value) => value.length > 0);
 
-  return uniqueStrings([...fromDraft, ...fromHints]).slice(0, 12);
+  const merged = uniqueStrings([...fromDraft, ...fromHints]);
+  const hasRepoScript = merged.some((command) =>
+    /^(pnpm|npm|yarn|bun)\b/.test(command),
+  );
+  const filtered = merged
+    .filter((command) => {
+      if (!hasRepoScript) return true;
+      return !/^(node --check|git diff --check)\b/.test(command);
+    })
+    .slice(0, 12);
+  return preferDeclaredVerificationCommands(
+    filtered,
+    params.input.discoveryBrief,
+  );
 }
 
 function replacePhaseSteps(params: {

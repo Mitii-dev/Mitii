@@ -37,9 +37,9 @@ const DISCOVERY_BUDGET_TABLE: Record<
     wide: { maxModelTurns: 8, maxFileReads: 16 },
   },
   large: {
-    compact: { maxModelTurns: 7, maxFileReads: 14 },
-    standard: { maxModelTurns: 9, maxFileReads: 18 },
-    wide: { maxModelTurns: 12, maxFileReads: 24 },
+    compact: { maxModelTurns: 9, maxFileReads: 20 },
+    standard: { maxModelTurns: 12, maxFileReads: 28 },
+    wide: { maxModelTurns: 16, maxFileReads: 36 },
   },
 };
 
@@ -68,10 +68,10 @@ export function resolveDiscoveryPassBudget(
   const cell = DISCOVERY_BUDGET_TABLE[size][band];
   const maxFileReads = cell.maxFileReads;
   const maxModelTurns = cell.maxModelTurns;
-  const maxSearches = Math.min(24, Math.max(6, maxFileReads + 2));
+  const maxSearches = Math.min(48, Math.max(8, maxFileReads + 4));
   const maxToolCalls = Math.min(
-    36,
-    Math.max(10, maxFileReads + maxModelTurns + 4),
+    64,
+    Math.max(12, maxFileReads + maxModelTurns + 6),
   );
   return {
     maxModelTurns,
@@ -111,9 +111,9 @@ export function amplifyDiscoveryPassBudget(
   const f = Math.min(4, Math.max(1, factor));
   return {
     maxModelTurns: Math.min(24, Math.ceil(budget.maxModelTurns * f)),
-    maxFileReads: Math.min(48, Math.ceil(budget.maxFileReads * f)),
-    maxSearches: Math.min(48, Math.ceil(budget.maxSearches * f)),
-    maxToolCalls: Math.min(72, Math.ceil(budget.maxToolCalls * f)),
+    maxFileReads: Math.min(72, Math.ceil(budget.maxFileReads * f)),
+    maxSearches: Math.min(72, Math.ceil(budget.maxSearches * f)),
+    maxToolCalls: Math.min(96, Math.ceil(budget.maxToolCalls * f)),
   };
 }
 

@@ -8,11 +8,17 @@ import {
   filterExecutableSkillPhaseHints,
 } from "../../helpers/draftSkillHints";
 import { PLANNING_WORKING_SET_POLICY } from "../../rules";
+import { inspectPackageScripts } from "../../helpers/inspectPackageScripts";
+import { listObservedTests } from "../../helpers/listObservedTests";
+import { selectDraftExcerpts } from "../../helpers/selectDraftExcerpts";
 
 export const DISCOVERED_PLAN_SYSTEM = [
   "You already looked at the repository through a bounded read-only discovery pass.",
   "Emit only Change and Verify steps from what you found — no Discover phase, discovery already ran.",
-  "Ground every step in the discovery evidence (files read, proposed change surfaces).",
+  "Ground every step in the discovery evidence (files read, excerpts, observed facts, proposed change surfaces).",
+  "Decide contracts from excerpts. Do not defer field names, command names, or current behavior that excerpts already show.",
+  "Name the command exactly as the repository invokes it, including the subcommand and declared script.",
+  "When the change adds machine-readable output, name a test file beside observed tests and assert the observed fields.",
   "Do not invent files or targets that discovery did not surface.",
   "Prefer allowedTargets and proposedChangeSurfaces over README or package.json unless they appear there.",
   "When allowedTargets are under a new/target package, write Change steps there — template filesRead are evidence only.",
@@ -22,9 +28,12 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "The draft IS the plan — never emit a Change step whose only job is to 'write/produce a migration plan'.",
   "objective = one short title line (e.g. Goal text only). Never paste the full multi-bullet research prompt into objective.",
   "findings = 3–8 concrete current-state bullets from dig (inconsistencies, dual paths, ownership). Required for research/migration/layout asks.",
-  "proposedStructure = indented target tree / naming rules from the OBSERVED layout (existing folders). Required for layout/migration asks. Never invent packages/* or cases/<id>/ shapes dig did not show.",
-  "flowMermaid = mermaid flowchart body WITHOUT fences (e.g. discover→load→grade→persist OR Phase1→Phase2→Phase3→Phase4). NEVER emit only Change→Verify — that diagram is useless.",
-  "verificationCommands = concrete shell commands from dig (pnpm test, pnpm case:validate, …). Prefer real scripts over generic lint/typecheck/tests labels. Put the same commands in Verify step actionSummary in backticks.",
+  "proposedStructure = indented target tree / naming rules from the OBSERVED layout (existing folders). Required for layout/migration asks. Never invent packages/* shapes dig did not show. For a CLI, validation, or data-contract ask, omit a file list and put the contract in outputShape.",
+  "rules = invariants the change must keep or enforce: identity, default behavior, compatibility, naming. Omit when none are specific.",
+  "outputShape = example structured output or record shape derived from fields the code already emits. Required when the ask adds or changes JSON, catalog records, config, or another structured contract.",
+  "outOfScope = neighboring behavior this plan leaves unchanged.",
+  "flowMermaid = optional mermaid body WITHOUT fences, and only when the flow branches, merges, or runs in parallel. Omit linear Phase 1→Phase 2 diagrams.",
+  "verificationCommands = commands from scripts the repo already declares, plus existing test commands. Include the real invocation and, in Verify expectedOutcome, the result that proves the change. Do not use node --check, git diff --check, or a generic typecheck when the repo has its own scripts.",
   "For layout/migration asks: canonicalize the observed on-disk tree and tooling — do NOT invent a new packages/* package, do NOT invent a new cases/<id>/ shape, do NOT mass-move stable case IDs/folders unless dig proved they must move.",
   "Prefer fixing writers/loaders/docs/shims in existing packages (runner/schema/checks) over creating parallel packages.",
   "Never put dig research leftovers (unread paths, layout inventory) into openQuestions — those are for dig tools, not the user.",
@@ -32,7 +41,7 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "Prefer idempotent / retry-safe Change wording (safe to re-run without double-applying).",
   "Set retrySafe:true on Change steps that are safe to re-run on resume/re-Build; omit when unsure; false when re-run would double-apply.",
   "When a skill_planning_outline is provided, follow its Discover·Change·Verify shape without dumping playbook essays.",
-  'Return ONLY raw JSON: {"objective":"...","findings":["..."],"proposedStructure":"...","flowMermaid":"flowchart TD\\n  ...","verificationCommands":["pnpm …"],"steps":[{...},...]} (or a top-level step array).',
+  'Return ONLY raw JSON: {"objective":"...","findings":["..."],"rules":["..."],"proposedStructure":"...","outputShape":"...","outOfScope":["..."],"flowMermaid":"flowchart TD\\n  ...","verificationCommands":["pnpm …"],"steps":[{...},...]} (or a top-level step array).',
   'Each step: phaseHint must be exactly "change" or "verify" (not a Phase title), plus intent, actionSummary, targetRefs, expectedOutcome, optional retrySafe.',
   'For multi-phase work, prefix Change intents as "Phase N — short label" (e.g. "Phase 1 — Freeze inventory") so the plan materializes Phase 1–N + Verify — never collapse Phase 1–4 into one Change bucket.',
   "Do not put Change/Verify in the intent field — that belongs in phaseHint. No markdown fences around the JSON.",
@@ -62,6 +71,7 @@ export function renderDiscoveredPlanUserPrompt(params: {
     ...(mapping ? [mapping.targetPrefix] : []),
     ...(input.contextReviewed ?? []).map((ref) => ref.ref),
   ])
+    .filter((path) => !/[*?]/.test(path))
     .filter((path) => {
       if (!mapping) return true;
       return (
@@ -71,7 +81,7 @@ export function renderDiscoveredPlanUserPrompt(params: {
           path !== mapping.sourcePrefix)
       );
     })
-    .slice(0, 24);
+    .slice(0, 40);
 
   const skillOutline = renderSkillPlanningOutline(input);
 
@@ -83,7 +93,20 @@ export function renderDiscoveredPlanUserPrompt(params: {
         objective: discoveryBrief.objective,
         confidence: discoveryBrief.confidence,
         allowedTargets,
-        filesRead: discoveryBrief.filesRead.slice(0, 20),
+        filesRead: discoveryBrief.filesRead.slice(0, 40).map((file) => ({
+          path: file.path,
+          reason: file.reason,
+          ...(file.symbols ? { symbols: file.symbols } : {}),
+          ...(file.truncated ? { truncated: true } : {}),
+        })),
+        excerpts: selectDraftExcerpts(discoveryBrief.filesRead),
+        observedFacts: (discoveryBrief.observedFacts ?? []).slice(0, 24),
+        declaredScripts: inspectPackageScripts(discoveryBrief.filesRead),
+        observedTests: listObservedTests({
+          filesRead: discoveryBrief.filesRead,
+          listings: discoveryBrief.listings,
+        }),
+        listings: (discoveryBrief.listings ?? []).slice(0, 12),
         ...(mapping
           ? {
               scaffoldMapping: {

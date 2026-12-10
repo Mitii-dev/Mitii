@@ -14,19 +14,16 @@ describe("buildPlanPhaseMermaid", () => {
     expect(buildPlanPhaseMermaid({ phases: [] })).toBeUndefined();
   });
 
-  it("draws a linear flowchart when dependencies are empty", () => {
-    const block = buildPlanPhaseMermaid({
-      phases: [
-        { id: "p1", name: "Discover", dependencies: [] },
-        { id: "p2", name: "Change", dependencies: [] },
-        { id: "p3", name: "Verify", dependencies: [] },
-      ],
-    });
-    expect(block).toContain("```mermaid");
-    expect(block).toContain("flowchart TD");
-    expect(block).toContain("P1[Discover]");
-    expect(block).toContain("P1 --> P2");
-    expect(block).toContain("P2 --> P3");
+  it("omits a linear flowchart when dependencies are empty", () => {
+    expect(
+      buildPlanPhaseMermaid({
+        phases: [
+          { id: "p1", name: "Discover", dependencies: [] },
+          { id: "p2", name: "Change", dependencies: [] },
+          { id: "p3", name: "Verify", dependencies: [] },
+        ],
+      }),
+    ).toBeUndefined();
   });
 
   it("honors explicit phase dependencies over linear edges", () => {
@@ -67,17 +64,26 @@ describe("buildPlanPhaseMermaid", () => {
     ).toBeUndefined();
   });
 
-  it("prefers authored flowMermaid over phase names", () => {
+  it("prefers authored branched flowMermaid over phase names", () => {
     const block = buildPlanPhaseMermaid({
-      flowMermaid: "flowchart LR\n  A[discover] --> B[load]",
+      flowMermaid: "flowchart TD\n  A[discover] --> B{ready}\n  B --> C[load]\n  B --> D[fail]",
       phases: [
         { id: "phase-change", name: "Change", dependencies: [] },
         { id: "phase-verify", name: "Verify", dependencies: [] },
       ],
     });
     expect(block).toContain("A[discover]");
-    expect(block).toContain("B[load]");
+    expect(block).toContain("B{ready}");
     expect(block).not.toContain("P1[Change]");
+  });
+
+  it("omits authored linear flowMermaid", () => {
+    expect(
+      buildPlanPhaseMermaid({
+        flowMermaid: "flowchart LR\n  A[discover] --> B[load]",
+        phases: [{ id: "phase-change", name: "Change", dependencies: [] }],
+      }),
+    ).toBeUndefined();
   });
 
   it("derives migration nodes from numbered Change step intents", () => {
@@ -97,9 +103,6 @@ describe("buildPlanPhaseMermaid", () => {
         { id: "phase-verify", name: "Verify", dependencies: [] },
       ],
     });
-    expect(block).toContain("M1[Phase 1: Freeze inventory]");
-    expect(block).toContain("M2[Phase 2: Encode path rules]");
-    expect(block).toContain("M5[Verify]");
-    expect(block).toContain("M1 --> M2");
+    expect(block).toBeUndefined();
   });
 });

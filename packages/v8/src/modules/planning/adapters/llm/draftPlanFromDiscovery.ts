@@ -44,7 +44,7 @@ Return ONLY raw JSON matching the schema (no markdown fences).`;
 
 const QUALITY_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
 
-QUALITY FIX: Prior draft was not ready (missing concrete Change targets, Verify commands, and/or invented packages).
+QUALITY FIX: Prior draft was not ready (missing concrete Change targets, Verify commands, invented packages, deferred decisions, or commands that omit a declared subcommand).
 Emit multiple Change steps with real targetRefs from allowedTargets/proposedChangeSurfaces only.
 Prefix multi-phase intents as "Phase N — …" so phases materialize (not one flat Change).
 Include at least one Verify step whose actionSummary has a real shell command in backticks.
@@ -180,8 +180,8 @@ export async function draftPlanFromDiscovery(params: {
         stream: false,
         toolChoice: "none",
         reasoning: {
-          enabled: false,
-          effort: "low",
+          enabled: planMode,
+          effort: planMode ? "medium" : "low",
           includeInResponse: false,
         },
         ...(useStructured
@@ -323,6 +323,17 @@ const DISCOVERED_PLAN_JSON_SCHEMA = {
       items: { type: "string", minLength: 1, maxLength: 500 },
     },
     proposedStructure: { type: "string", minLength: 1, maxLength: 4_000 },
+    rules: {
+      type: "array",
+      maxItems: 16,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+    },
+    outputShape: { type: "string", minLength: 1, maxLength: 4_000 },
+    outOfScope: {
+      type: "array",
+      maxItems: 12,
+      items: { type: "string", minLength: 1, maxLength: 300 },
+    },
     flowMermaid: { type: "string", minLength: 1, maxLength: 4_000 },
     verificationCommands: {
       type: "array",

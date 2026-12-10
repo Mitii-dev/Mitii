@@ -113,11 +113,18 @@ describe("serializePlanText", () => {
       '  discover["discoverTasks"] --> load["loadTaskDir"]',
       '  load --> grade["runCheckSuite"]',
     ].join("\n");
+    expect(serializePlanText(plan)).not.toContain("## Flow");
+
+    plan.flowMermaid = [
+      "flowchart TD",
+      "  A[load] --> B{valid?}",
+      "  B -->|yes| C[grade]",
+      "  B -->|no| D[fail]",
+    ].join("\n");
     const text = serializePlanText(plan);
     expect(text).toContain("## Flow");
     expect(text).toContain("```mermaid");
-    expect(text).toContain("discoverTasks");
-    expect(text).toContain("loadTaskDir");
+    expect(text).toContain("valid?");
     expect(text).not.toContain("P1[Change]");
   });
 
@@ -143,6 +150,9 @@ describe("serializePlanText", () => {
     expect(text).toContain("cases/{ecosystem}/atomic/{category}/{slug}/");
     expect(text).toContain("## Verification matrix");
     expect(text).toContain("| Concern | Command |");
+    expect(text).toContain("| Validate | `pnpm case:validate` |");
+    expect(text).toContain("| Tests | `pnpm test` |");
+    expect(text).not.toContain("| Verification |");
     expect(text).toContain("`pnpm case:validate`");
     expect(text).not.toMatch(/## Verification\n- lint/);
   });
@@ -196,7 +206,7 @@ describe("serializePlanText", () => {
     expect(text).toContain("## Phases");
   });
 
-  it("emits Discovery readiness with progress, status, and gaps", () => {
+  it("keeps discovery progress off the finished plan", () => {
     const plan = planWithTargets();
     plan.discoveryReadiness = {
       progressPct: 62,
@@ -204,10 +214,23 @@ describe("serializePlanText", () => {
       gaps: ["cases/ layout not fully inventoried"],
     };
     const text = serializePlanText(plan);
-    expect(text).toContain("## Discovery readiness");
-    expect(text).toContain("- Progress: 62%");
-    expect(text).toContain("- Status: capped_incomplete");
-    expect(text).toContain("cases/ layout not fully inventoried");
+    expect(text).not.toContain("## Discovery readiness");
+    expect(text).not.toContain("Progress: 62%");
+  });
+
+  it("emits rules, output shape, and out of scope", () => {
+    const plan = planWithTargets();
+    plan.rules = ["Keep existing case IDs"];
+    plan.outputShape = '{\n  "count": 0,\n  "tasks": []\n}';
+    plan.outOfScope = ["Starter folder layout"];
+    const text = serializePlanText(plan);
+    expect(text).toContain("## Rules");
+    expect(text).toContain("Keep existing case IDs");
+    expect(text).toContain("## Output shape");
+    expect(text).toContain('"count": 0');
+    expect(text).toContain("## Out of scope");
+    expect(text).toContain("Starter folder layout");
+    expect(text).not.toContain("## Constraints");
   });
 
   it("drops duplicate phase purpose, Phase-N intent prefixes, and boilerplate", () => {

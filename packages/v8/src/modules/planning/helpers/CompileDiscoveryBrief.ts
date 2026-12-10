@@ -15,6 +15,9 @@ import {
   remapScaffoldChangeSurfaces,
   resolveScaffoldPackageMapping,
 } from "./remapScaffoldChangeSurfaces";
+import { collectObservedFacts } from "./collectObservedFacts";
+import { filterDiscoveryChangeSurfaces } from "./filterDiscoveryChangeSurfaces";
+import { retainDiscoveryExcerpt } from "./retainDiscoveryExcerpt";
 
 const FILE_LIKE = /\.\w{1,16}$/;
 const TEST_LIKE = /(?:\.test|\.spec|\/tests?\/|\/__tests__\/)/i;
@@ -73,12 +76,15 @@ export function compileDiscoveryBrief(
     searchFiles,
     explicitTargets: parsed.explicitTargets,
   });
-  const proposedChangeSurfaces = remapScaffoldChangeSurfaces({
-    objective: parsed.objective,
-    surfaces: inferredSurfaces,
-    explicitTargets: parsed.explicitTargets,
+  const proposedChangeSurfaces = filterDiscoveryChangeSurfaces(
+    remapScaffoldChangeSurfaces({
+      objective: parsed.objective,
+      surfaces: inferredSurfaces,
+      explicitTargets: parsed.explicitTargets,
+      filesRead,
+    }),
     filesRead,
-  });
+  );
   const verificationHints = uniqueHints([
     ...parsed.verificationHints,
     ...inferVerificationHints(filesRead),
@@ -93,6 +99,8 @@ export function compileDiscoveryBrief(
     surfaces: proposedChangeSurfaces,
     targets,
   });
+  const listings = (parsed.listings ?? []).slice(0, 12);
+  const observedFacts = collectObservedFacts({ filesRead, listings });
 
   return discoveryBriefSchema.parse({
     schemaVersion: PLANNING_SCHEMA_VERSION,
@@ -104,6 +112,8 @@ export function compileDiscoveryBrief(
     verificationHints,
     openQuestions,
     confidence,
+    ...(listings.length > 0 ? { listings } : {}),
+    ...(observedFacts.length > 0 ? { observedFacts } : {}),
   });
 }
 
@@ -301,11 +311,20 @@ function uniqueFiles(files: readonly DiscoveryFileRef[]): DiscoveryFileRef[] {
     const path = normalizePath(file.path);
     if (!path || seen.has(path)) continue;
     seen.add(path);
+    const excerpt = file.excerpt
+      ? retainDiscoveryExcerpt(undefined, file.excerpt)
+      : "";
     result.push({
       path,
       reason: file.reason,
       ...(file.symbols && file.symbols.length > 0
         ? { symbols: uniqueStrings(file.symbols).slice(0, 16) }
+        : {}),
+      ...(excerpt ? { excerpt } : {}),
+      ...(typeof file.truncated === "boolean" ? { truncated: file.truncated } : {}),
+      ...(typeof file.eof === "boolean" ? { eof: file.eof } : {}),
+      ...(typeof file.nextStartLine === "number"
+        ? { nextStartLine: file.nextStartLine }
         : {}),
     });
     if (result.length >= 40) break;

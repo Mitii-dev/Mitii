@@ -97,6 +97,27 @@ export function mergePlanArtifacts(params: {
       : prior.proposedStructure?.trim()
         ? { proposedStructure: prior.proposedStructure.trim() }
         : {}),
+    ...((next.rules?.length ?? 0) > 0 || (prior.rules?.length ?? 0) > 0
+      ? {
+          rules: uniqueStrings([
+            ...(prior.rules ?? []),
+            ...(next.rules ?? []),
+          ]).slice(0, 16),
+        }
+      : {}),
+    ...(next.outputShape?.trim()
+      ? { outputShape: next.outputShape.trim().slice(0, 4_000) }
+      : prior.outputShape?.trim()
+        ? { outputShape: prior.outputShape.trim() }
+        : {}),
+    ...((next.outOfScope?.length ?? 0) > 0 || (prior.outOfScope?.length ?? 0) > 0
+      ? {
+          outOfScope: uniqueStrings([
+            ...(prior.outOfScope ?? []),
+            ...(next.outOfScope ?? []),
+          ]).slice(0, 12),
+        }
+      : {}),
     ...(next.flowMermaid?.trim()
       ? { flowMermaid: next.flowMermaid.trim().slice(0, 4_000) }
       : prior.flowMermaid?.trim()
