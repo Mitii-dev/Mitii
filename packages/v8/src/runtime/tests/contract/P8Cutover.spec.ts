@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
 
-import { composeAgentEngine } from "../../../engine/v8-engine/adapters/composeAgentEngine";
+import { composeAgentEngine } from "../../adapters/compose/ComposeAgentEngine";
 import { EchoLlmPort } from "../../../modules/model-gateway";
 import { composeRuntime, checkToolAgainstGrant } from "../../index";
 
@@ -22,7 +22,7 @@ describe("P8 cutover seams", () => {
 
   it("ValidateGrant imports runtime checkToolAgainstGrant", () => {
     const text = readFileSync(
-      join(v8SrcRoot, "engine/tool-runtime/actions/ValidateGrant.ts"),
+      join(v8SrcRoot, "tool-runtime/actions/ValidateGrant.ts"),
       "utf8",
     );
     expect(text).toContain("checkToolAgainstGrant");
@@ -34,15 +34,12 @@ describe("P8 cutover seams", () => {
     ).toBe(true);
   });
 
-  it("discoveryBudgets is a window-budget shim", () => {
+  it("plan pipeline reads discovery budgets from window-budget", () => {
     const text = readFileSync(
-      join(
-        v8SrcRoot,
-        "engine/v8-engine/modules/plan-discovery/discoveryBudgets.ts",
-      ),
+      join(v8SrcRoot, "runtime/flow/steps/7-PlanPipeline.ts"),
       "utf8",
     );
-    expect(text).toContain("window-budget");
+    expect(text).toContain("resolveDiscoveryPassBudget");
   });
 
   it("runtime.start is the shell twin of engine.start", async () => {
@@ -68,7 +65,7 @@ describe("P8 cutover seams", () => {
       runLlm: llm,
       enablePlanning: false,
     });
-    expect(engine).not.toBe(eventBusEngine);
+    expect(engine).toBe(eventBusEngine);
 
     const result = await engine.start({
       schemaVersion: 1,

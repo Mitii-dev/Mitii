@@ -12,8 +12,4 @@ Non-suspending mid-turn nudges (§10 soft rails). Hard suspend/complete stays in
 
 ## Does not own
 - Hard gates / checkpoints / suspend kinds
-- Progressive tool filtering (engine actions shim)
-
-## Engine
-`engine/v8-engine/modules/{tool-loop-guard,truncation,mutate-readiness,mutation-critic,mutation-nudge}`
-and `actions/{isExplorationRereadHeavy,evaluateMutationCritic}` re-export this folder.
+- Progressive tool filtering

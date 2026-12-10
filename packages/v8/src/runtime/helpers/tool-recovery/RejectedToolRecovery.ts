@@ -1,8 +1,8 @@
 import type { ModelToolCall } from "../../../modules/model-gateway";
-import { isPatchTargetedDiscoveryReason } from "../../../engine/tool-runtime";
-import type { ToolResult } from "../../../engine/tool-runtime";
+import { isPatchTargetedDiscoveryReason } from "../../../tool-runtime";
+import type { ToolResult } from "../../../tool-runtime";
 
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
+import { AGENT_ENGINE_THRESHOLDS } from "../thresholds/AgentEnginePolicy";
 
 const TARGETED_REJECTED_MUTATION_DISCOVERY_TOOLS = new Set([
   "analyze_change_impact",

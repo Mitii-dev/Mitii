@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { AGENT_ENGINE_SCHEMA_VERSION } from "../../../engine/v8-engine/legacy/constants";
+import { AGENT_ENGINE_SCHEMA_VERSION } from "../../contracts/host/constants";
 import { EchoLlmPort } from "../../../modules/model-gateway";
-import { composeAgentEngine } from "../../../engine/v8-engine/adapters/composeAgentEngine";
+import { composeAgentEngine } from "../../adapters/compose/ComposeAgentEngine";
 import {
   createAgentRunHandleFromRuntimeResult,
   mapRuntimeGateToSuspensionKind,

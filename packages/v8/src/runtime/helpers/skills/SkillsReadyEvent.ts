@@ -1,5 +1,5 @@
 import type { SkillsSelectResult } from "../../../modules/skills";
-import type { RunEvent } from "../../../engine/v8-engine/contracts";
+import type { RunEvent } from "../../contracts/host";
 
 export function buildSkillsReadyEvent(params: {
   runId: string;

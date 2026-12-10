@@ -8,7 +8,7 @@ import type { DiagnosticSummary, RequestUnderstandingResult } from "../../../mod
 import type { RepoBuildState, VerificationInput } from "../../../modules/verification";
 import { VERIFICATION_SCHEMA_VERSION } from "../../../modules/verification";
 
-import type { AgentEngineStartInput } from "../../../engine/v8-engine/contracts";
+import type { AgentEngineStartInput } from "../../contracts/host";
 import {
   inferLanguageFromPaths,
   isSafeRelativePlanningPath,

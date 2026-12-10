@@ -10,7 +10,7 @@ import {
   readonlyThrashPartialAnswer,
   changeImpactRetryPatchMessage,
 } from "../../helpers/loop-rails/mutation-nudge";
-import { createDecision, createReadOnlyGrant } from "../../../engine/v8-engine/tests/fixtures/stubs";
+import { createDecision, createReadOnlyGrant } from "../fixtures/stubs";
 
 describe("mutationNudge", () => {
   it("detects execute+write as requiring mutation", () => {

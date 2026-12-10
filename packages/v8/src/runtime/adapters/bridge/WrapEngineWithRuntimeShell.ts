@@ -5,7 +5,7 @@ import type {
   AgentEngineStartInput,
   AgentRunHandle,
   RestorePointSummary,
-} from "../../../engine/v8-engine/contracts";
+} from "../../contracts/host";
 import { adaptHostStartToRuntime } from "../../helpers/adapt/AdaptHostStartToRuntime";
 import type { RuntimePipeline } from "../../flow/Pipeline";
 import { adaptEngineResumeToRuntime } from "./AdaptEngineResumeToRuntime";

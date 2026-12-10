@@ -2,9 +2,9 @@ import type { ModelRequest } from "../../../modules/model-gateway";
 import type { TokenEstimatorPort } from "../../../modules/prompt-construction";
 import type { WindowPolicy } from "../../../modules/window-budget";
 
-import type { AgentReasonCode } from "../../../engine/v8-engine/contracts";
-import { agentRunBudgetSchema } from "../../../engine/v8-engine/contracts";
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
+import type { AgentReasonCode } from "../../contracts/host";
+import { agentRunBudgetSchema } from "../../contracts/host";
+import { AGENT_ENGINE_THRESHOLDS } from "../thresholds/AgentEnginePolicy";
 import {
   isExplorationRereadHeavy,
   type ExplorationRereadThresholds,

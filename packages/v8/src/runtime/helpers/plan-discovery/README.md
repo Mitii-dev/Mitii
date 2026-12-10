@@ -38,6 +38,5 @@ Each dig turn runs a short LLM progress assessor (`progressPct` 0–100, `readyT
 - Plan strategy / clarify draft content builders (→ `modules/planning`)
 - Scope-fork suspend (→ `runtime/helpers/gates`)
 
-## Engine
-`engine/v8-engine/modules/plan-discovery/*` is thin re-exports of this folder +
-window-budget.
+## Owner
+Plan discovery lives in this folder. Discovery budgets stay in `modules/window-budget`.

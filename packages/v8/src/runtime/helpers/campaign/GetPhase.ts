@@ -296,15 +296,16 @@ function resolvePhase(
   campaign: CampaignState | null | undefined,
   n: GetPhaseSelector,
 ): PlanPhase | undefined {
+  const phases = Array.isArray(plan.phases) ? plan.phases : [];
   if (n === "active") {
     const id = campaign?.activePhaseId;
-    if (id) return plan.phases.find((phase) => phase.id === id);
-    return plan.phases[0];
+    if (id) return phases.find((phase) => phase.id === id);
+    return phases[0];
   }
   if (typeof n === "number") {
-    return plan.phases[n - 1];
+    return phases[n - 1];
   }
-  return plan.phases.find((phase) => phase.id === n);
+  return phases.find((phase) => phase.id === n);
 }
 
 function buildPreviousContext(params: {

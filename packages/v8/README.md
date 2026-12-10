@@ -27,9 +27,8 @@ Hosts inject the environment-specific pieces through ports: filesystem, process 
 ```text
 packages/v8/
   src/
-    engine/
-      agent-engine/        Full run orchestration and resume/checkpoint flow
-      tool-runtime/        Granted tool execution and audit records
+    runtime/               Run loop, restore, host contracts, and checkpoints
+    tool-runtime/          Granted tool execution and audit records
     modules/
       request-intake/      Raw request -> UserRequestEnvelope
       request-understanding/

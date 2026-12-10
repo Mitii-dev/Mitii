@@ -1,7 +1,8 @@
 # Mitii Runtime
 
-Clubbed **v8-engine + tool-runtime** pump. Thin orchestration only — domain
-logic stays in `modules/*`.
+Runtime is the orchestration owner for start, resume, restore, and the turn loop.
+Tool execution lives in `../tool-runtime/`. Domain logic stays in `modules/*`.
+Edit `runtime/` for the loop and `tool-runtime/` for tool execution.
 
 **Laws:** `ENGINE_REWRITE_PLAN.md` §0.1 / §0.2 / §17.
 

@@ -8,6 +8,7 @@ import type { RuntimeModelPort } from "./RuntimeModelPort";
 import type { RuntimePromptConstructionPort } from "./RuntimePromptConstructionPort";
 import type { RuntimeToolExecutorPort } from "./RuntimeToolExecutorPort";
 import type { RuntimeVerificationRunnerPort } from "./RuntimeVerificationRunnerPort";
+import type { RestorePointWriter } from "../helpers/restore/RestorePointWriter";
 
 /** Optional injected adapters for composeRuntime / turn loop. */
 export interface RuntimeDependencies {
@@ -47,6 +48,8 @@ export interface RuntimeDependencies {
   enableExtendedGates?: boolean;
   /** Finish-time memory commit via modules/memory (S11-MEM). */
   memoryCommit?: RuntimeMemoryCommitPort;
+  /** Durable undo points written after successful mutations. */
+  restorePoints?: RestorePointWriter;
   /**
    * Live event sink for progressive MitiiRun streaming while the pump runs.
    * Prefer per-start override via ExecuteRuntimeStartInput.eventSink.

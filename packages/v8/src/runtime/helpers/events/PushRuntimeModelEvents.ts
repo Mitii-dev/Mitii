@@ -3,7 +3,7 @@
  * Preview lengths match the RunEvent contract (model_delta.preview ≤ 500).
  */
 
-import type { RunEvent } from "../../../engine/v8-engine/contracts";
+import type { RunEvent } from "../../contracts/host";
 import type {
   RuntimeModelStreamEvent,
   RuntimeModelUsage,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { runEvidenceSchema } from "../../../../engine/v8-engine/contracts";
+import { runEvidenceSchema } from "../../../contracts/host";
 import {
   clampRunEvidence,
   createInitialRunEvidence,

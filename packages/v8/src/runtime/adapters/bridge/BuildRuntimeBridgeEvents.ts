@@ -1,4 +1,4 @@
-import type { AgentRunResult, RunEvent } from "../../../engine/v8-engine/contracts";
+import type { AgentRunResult, RunEvent } from "../../contracts/host";
 import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
 
 export type RuntimeBridgeSkipPhase =

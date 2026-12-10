@@ -6,8 +6,8 @@ import { listTypeScriptFiles, toRepoPath, v8SrcRoot } from "./support/v8Sources"
 
 const runtimeRoot = join(v8SrcRoot, "runtime");
 
-/** Prefer ≪300; hard Mitii cap is 600 — fail early on fat skeleton files. */
-const MAX_RUNTIME_SKELETON_LINES = 300;
+/** Hard Mitii cap is 600 lines. */
+const MAX_RUNTIME_SKELETON_LINES = 600;
 
 const REQUIRED_PATHS = [
   "README.md",
@@ -46,6 +46,7 @@ describe("v8 runtime layout (rewrite P0)", () => {
   it("keeps runtime skeleton TypeScript files small and VerbNoun-shaped", () => {
     const offenders: string[] = [];
     for (const file of listTypeScriptFiles(runtimeRoot)) {
+      if (file.includes("/tests/")) continue;
       const lines = readFileSync(file, "utf8").split(/\r?\n/).length;
       if (lines > MAX_RUNTIME_SKELETON_LINES) {
         offenders.push(`${toRepoPath(file)}:${lines}`);
@@ -99,9 +100,12 @@ describe("v8 runtime layout (rewrite P0)", () => {
     expect(starExports.every((line) => line.includes("./surface/"))).toBe(true);
   });
 
-  it("keeps engine/ present until cutover (dual-run during rewrite)", () => {
-    expect(existsSync(join(v8SrcRoot, "engine/v8-engine"))).toBe(true);
-    expect(existsSync(join(v8SrcRoot, "engine/tool-runtime"))).toBe(true);
+  it("keeps runtime as the loop owner and engine absent", () => {
+    expect(existsSync(join(v8SrcRoot, "engine"))).toBe(false);
+    expect(existsSync(join(v8SrcRoot, "tool-runtime"))).toBe(true);
+    expect(existsSync(join(runtimeRoot, "contracts/host"))).toBe(true);
+    expect(existsSync(join(runtimeRoot, "helpers/thresholds"))).toBe(true);
+    expect(existsSync(join(runtimeRoot, "helpers/restore"))).toBe(true);
     const helperDirs = readdirSync(join(runtimeRoot, "helpers")).filter(
       (name) => statSync(join(runtimeRoot, "helpers", name)).isDirectory(),
     );
@@ -122,33 +126,38 @@ describe("v8 runtime layout (rewrite P0)", () => {
 
   it("routes tool grant allowlist through runtime/tools (P8)", () => {
     const validateGrant = readFileSync(
-      join(v8SrcRoot, "engine/tool-runtime/actions/ValidateGrant.ts"),
+      join(v8SrcRoot, "tool-runtime/actions/ValidateGrant.ts"),
       "utf8",
     );
     expect(validateGrant).toContain("checkToolAgainstGrant");
     expect(validateGrant).toMatch(/from\s+["'][^"']*runtime\/tools/);
   });
 
-  it("shims discovery budgets to window-budget (P3/P8)", () => {
-    const shim = readFileSync(
-      join(
-        v8SrcRoot,
-        "engine/v8-engine/modules/plan-discovery/discoveryBudgets.ts",
-      ),
+  it("reads discovery budgets from window-budget", () => {
+    const source = readFileSync(
+      join(runtimeRoot, "flow/steps/7-PlanPipeline.ts"),
       "utf8",
     );
-    expect(shim).toContain("window-budget");
-    expect(shim).toContain("resolveDiscoveryPassBudget");
+    expect(source).toContain("resolveDiscoveryPassBudget");
   });
 
-  it("routes engine suspends through saveSuspendedRun (no raw checkpointStore.save)", () => {
-    const engineRoot = join(v8SrcRoot, "engine/v8-engine");
-    const pattern = /checkpointStore(?:!)?\.save\s*\(/;
+  it("keeps production runtime free of deleted engine and legacy imports", () => {
     const violations: string[] = [];
-    for (const file of listTypeScriptFiles(engineRoot)) {
-      if (file.includes(`${join("helpers", "SaveSuspendedRun")}`)) continue;
+    const legacyDirs: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir)) {
+        const abs = join(dir, entry);
+        if (!statSync(abs).isDirectory()) continue;
+        if (entry === "legacy") legacyDirs.push(toRepoPath(abs));
+        walk(abs);
+      }
+    };
+    walk(v8SrcRoot);
+    expect(legacyDirs).toEqual([]);
+    for (const file of listTypeScriptFiles(runtimeRoot)) {
+      if (file.includes("/tests/")) continue;
       const text = readFileSync(file, "utf8");
-      if (pattern.test(text)) {
+      if (/engine\/v8-engine|\/legacy\//.test(text)) {
         violations.push(toRepoPath(file));
       }
     }

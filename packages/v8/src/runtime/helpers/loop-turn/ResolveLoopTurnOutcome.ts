@@ -1,4 +1,4 @@
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
+import { AGENT_ENGINE_THRESHOLDS } from "../thresholds/AgentEnginePolicy";
 import { shouldRecoverIncompleteAssistantTurn } from "./IsIncompleteAssistantTurn";
 import {
   isUnfulfilledExecute,

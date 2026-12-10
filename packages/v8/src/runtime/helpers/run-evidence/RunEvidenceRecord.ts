@@ -3,7 +3,7 @@ import type {
   AgentReasonCode,
   AgentRunStatus,
   RunEvidence,
-} from "../../../engine/v8-engine/contracts";
+} from "../../contracts/host";
 import {
   clampRunEvidence,
   clipEvidenceText,

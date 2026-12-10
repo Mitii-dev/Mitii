@@ -5,7 +5,7 @@ import { completeViaLlmPort } from "../../adapters/model/CompleteViaLlmPort";
 import { composeRuntime } from "../../adapters/compose/ComposeRuntime";
 import { createAgentRunHandleFromRuntimeResult } from "../../adapters/bridge/AgentRunHandleFromRuntimeResult";
 import { checkPlanFreshness, buildPlanFingerprint } from "../../helpers/build/CheckPlanFreshness";
-import { runEventSchema } from "../../../engine/v8-engine/contracts";
+import { runEventSchema } from "../../contracts/host";
 
 describe("runtime parity seams (mcp / handoff / freshness / context)", () => {
   it("stamps mcp ids and emits handoff on clarify suspend", async () => {

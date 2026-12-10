@@ -40,8 +40,8 @@ Legacy engine strings (`exploration_stall`, `unfulfilled_execute`, …) map via
 
 - Hub API live (P1)
 - `shouldSuspendForPlanScopeFork` owned here; engine re-exports
-- Engine suspends go through `engine/v8-engine/helpers/SaveSuspendedRun.ts`
-  (normalizes hub kinds → store wire kinds). No raw `checkpointStore.save` left.
+- Suspended runs are saved through the runtime gate helpers, which normalize hub
+  kinds to store wire kinds.
 - Hollow post-plan task-list suspend consults `evaluateGates("after_plan", { hollowPlan })`
   before `saveSuspendedRun` (S10-EVAC partial).
 - Engine call sites consult via `ConsultRuntimeGate`: early clarify, scope fork,

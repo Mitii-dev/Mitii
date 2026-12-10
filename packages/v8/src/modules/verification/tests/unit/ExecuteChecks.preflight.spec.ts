@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { TOOL_RUNTIME_SCHEMA_VERSION } from "../../../../engine/tool-runtime";
+import { TOOL_RUNTIME_SCHEMA_VERSION } from "../../../../tool-runtime";
 import type { DiscoveredCheckCandidate } from "../../helpers/discovery";
 import { createVerificationGrant } from "../fixtures/grants";
 import { executeChecks } from "../../flow/steps/4-execute-checks";

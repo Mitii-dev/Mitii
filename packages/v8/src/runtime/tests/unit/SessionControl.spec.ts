@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CharacterTokenEstimator } from "../../../modules/prompt-construction";
 import type { ModelMessage } from "../../../modules/model-gateway";
-import { compactModelLoopMessages } from "../../../engine/v8-engine/actions/compactModelLoopMessages";
+import { compactModelLoopMessages } from "../../helpers/compaction";
 
 import {
   forceCompactConversation,

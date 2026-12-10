@@ -15,6 +15,10 @@ import { maybeSaveHeartbeatCheckpoint } from "../helpers/heartbeat/SaveHeartbeat
 import { assembleRuntimeParityFields } from "../helpers/parity/AssembleRuntimeParityFields";
 import { assembleRuntimeStartResult } from "../helpers/parity/AssembleRuntimeStartResult";
 import { instrumentLlmPortForModelTurns } from "../adapters/model/InstrumentLlmPortForModelTurns";
+import {
+  bindAbortToLlmPort,
+  bindAbortToModelPort,
+} from "../adapters/model/BindAbortToModelPorts";
 import { pushRuntimeProgressEvents } from "../helpers/events/PushRuntimeProgressEvents";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import { mergeRuntimeModelUsage } from "../helpers/events/PushRuntimeModelEvents";
@@ -113,6 +117,18 @@ export async function executeRuntimeStart(
           );
         },
       }),
+    };
+  }
+
+  if (input.abortSignal && deps) {
+    deps = {
+      ...deps,
+      ...(deps.planningLlm
+        ? { planningLlm: bindAbortToLlmPort(deps.planningLlm, input.abortSignal) }
+        : {}),
+      ...(deps.model
+        ? { model: bindAbortToModelPort(deps.model, input.abortSignal) }
+        : {}),
     };
   }
 

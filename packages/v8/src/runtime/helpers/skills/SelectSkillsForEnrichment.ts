@@ -20,7 +20,7 @@ import {
 import type { WindowPolicy } from "../../../modules/window-budget";
 import { resolveWindowBudgetBand } from "../../../modules/window-budget";
 
-import type { AgentEngineStartInput, AgentReasonCode, RunEvent } from "../../../engine/v8-engine/contracts";
+import type { AgentEngineStartInput, AgentReasonCode, RunEvent } from "../../contracts/host";
 
 import { buildSkillsReadyEvent } from "./SkillsReadyEvent";
 import { resolvePreferredSkillIdsForRun } from "./PreferredSkillIds";

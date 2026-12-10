@@ -1,10 +1,10 @@
-import { AGENT_ENGINE_THRESHOLDS } from "../../../engine/v8-engine/legacy/policy";
+import { AGENT_ENGINE_THRESHOLDS } from "./AgentEnginePolicy";
 import {
   loopPolicyWindowBandDefinition,
   resolveLoopPolicyWindowBand,
   type LoopPolicyWindowBand,
   type LoopPolicyWindowBandDefinition,
-} from "../../../engine/v8-engine/legacy/policy/loopPolicyBands";
+} from "./loopPolicyBands";
 import {
   agentEngineThresholdsOverridesSchema,
   resolveAgentEngineThresholds,

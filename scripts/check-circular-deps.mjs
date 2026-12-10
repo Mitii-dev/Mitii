@@ -6,7 +6,7 @@
  * `packages/v8/tests/architecture/v8-module-cycles.test.ts`.
  * File-level cycles use a shrinking allowlist
  * (`scripts/circular-deps-allowlist.json`).
- * `packages/v8/src/engine` is excluded until engine layout debt is cleared.
+ * Runtime and tool-runtime live beside modules under `packages/v8/src/`.
  */
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';

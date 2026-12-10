@@ -126,7 +126,7 @@ export type {
   OpenAiCompatibleLlmPortConfig, OpenAiCompatibleAuthHeader, AnthropicLlmPortConfig,
   GeminiLlmPortConfig, ModelGatewayPipelineDependencies,
 } from "./modules/model-gateway";
-export { ToolRuntimePipeline } from "./engine/tool-runtime";
+export { ToolRuntimePipeline } from "./tool-runtime";
 export {
   toolInvocationInputSchema, toolResultSchema, READ_ONLY_TOOL_IDS,
   NETWORK_TOOL_IDS, MUTATION_TOOL_IDS, OPT_IN_MUTATION_TOOL_IDS,
@@ -141,12 +141,12 @@ export {
   appendPathsAfterDoubleDash, GIT_PORCELAIN_MAX_FILES, parseAheadBehind,
   parseGitPorcelain, parsePorcelainWorkingTree, flattenPorcelainFiles,
   gitStatusPathsFromPorcelain, porcelainToReviewEntries,
-} from "./engine/tool-runtime";
+} from "./tool-runtime";
 export type {
   ShadowAuthorizeDecision, ShadowAuthorizeResult, ShadowGrantAuthorizer,
   AdversaryDecision, AdversaryEvaluateInput, AdversaryEvaluateResult,
   AdversaryFailMode, ToolAdversaryPort,
-} from "./engine/tool-runtime";
+} from "./tool-runtime";
 export type {
   ToolInvocationInput, ToolResult, ToolRuntimePorts,
   ToolCapabilityDescriptor, RegisteredTool, ToolExecutionContext,
@@ -162,12 +162,12 @@ export type {
   AstGrepSearchResult,
   GitPorcelainChangeGroup, GitPorcelainFile, GitPorcelainParseResult,
   GitPorcelainReviewStatus, GitPorcelainReviewEntry,
-} from "./engine/tool-runtime";
+} from "./tool-runtime";
 export {
   InMemoryToolOutputSpillAdapter,
   boundToolOutput,
   isMitiiBoundedToolOutput,
-} from "./engine/tool-runtime";
+} from "./tool-runtime";
 export { VerificationPipeline } from "./modules/verification";
 export {
   verificationInputSchema, verificationResultSchema, repoBuildStateSchema,
@@ -310,8 +310,6 @@ export type {
   WindowBudgetStageTrace, ModuleLoggerPort,
 } from "./modules/window-budget";
 export {
-  AgentEnginePipeline,
-  V8EnginePipeline,
   composeV8Engine,
   composeAgentEngine,
   composeReadOnlyAgentEngine,
@@ -405,7 +403,7 @@ export {
   FULL_SCHEMA_TOOL_IDS,
   resolveShapedDiscoveryProfile,
   SHAPED_DISCOVERY_PROFILES,
-} from "./engine/v8-engine";
+} from "./runtime/publicHostSurface";
 export type {
   AgentEngineStartInput,
   AgentEngineResumeInput,
@@ -451,7 +449,6 @@ export type {
   MitiiAgentEngine,
   CompareEngineImplementationsResult,
   EngineComparePair,
-  V8EnginePipelineDependencies,
   V8EngineImplementation,
   V8EngineReasonCode,
   V8EngineThresholds,
@@ -462,9 +459,8 @@ export type {
   ResolvedV8LoopPolicy,
   V8MutationCriticDecision,
   ShapedDiscoveryProfile,
-} from "./engine/v8-engine";
-
-/** New clubbed runtime (rewrite P0+) — dual-run with engine/ until P8 cutover. */
+} from "./runtime/publicHostSurface";
+/** Runtime orchestration surface. */
 export {
   RUNTIME_SCHEMA_VERSION,
   RUNTIME_REASON_CODES,

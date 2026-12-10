@@ -53,14 +53,16 @@ const result = await run.result;
 | `client.start(input)` | Intake → run handle. Default `startPath: 'auto'`: all modes → runtime shell |
 | `client.startRuntimeShell(input)` | Explicit runtime pump 1–11 (`RuntimeRunResult`); requires `enableRuntimeShell` (default true) |
 | `client.getRuntime()` | Dual-run `RuntimePipeline` |
-| `client.resolveStartPath(mode?)` | `'engine' \| 'runtime'` for current settings |
+| `client.resolveStartPath(mode?)` | `'runtime'` for the live start path |
+| `client.restore(input)` | Restore workspace files to a runtime restore point |
+| `client.listRestorePoints(runId)` | List restore points written by runtime mutations |
 | `run.events` | Async iterable of V8 `RunEvent` |
 | `run.result` | Terminal `AgentRunResult` |
 | `run.cancel()` | Cancel in-flight model/tool work |
-| `client.resume(input)` | Resume after suspend — runtime if the run started on the shell; else engine |
+| `client.resume(input)` | Resume after suspend on the runtime shell |
 | `client.publishRepositoryState(input)` | Optional; calls V8 Repository State facade |
 
-`startPath`: `'auto'` (default, all modes → runtime shell wrap) · `'runtime'` · `'engine'` (**deprecated** event-bus escape). Opt out with `enableRuntimeShell: false`.
+`startPath`: `'auto'` (default, all modes → runtime shell) · `'runtime'`. The `legacy` implementation setting resolves to `v8`.
 
 Filesystem checkpoints, skills catalogs, search, and indexing live in **`@mitii/host`** (or your own port implementations). The SDK stays host-neutral.
 

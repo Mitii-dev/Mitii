@@ -1,7 +1,7 @@
 import type {
   AgentRunHandle,
   AgentRunResult,
-} from "../../../engine/v8-engine/contracts";
+} from "../../contracts/host";
 import type { RuntimePipeline } from "../../flow/Pipeline";
 import type { RuntimeStartInput } from "../../contracts/input/RuntimeStartInput";
 import type { RuntimeResumeInput } from "../../contracts/input/RuntimeResumeInput";

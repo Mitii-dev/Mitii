@@ -6,7 +6,7 @@ import { composeRuntime } from "../../adapters/compose/ComposeRuntime";
 import { createAgentRunHandleFromRuntimeResult } from "../../adapters/bridge/AgentRunHandleFromRuntimeResult";
 import { commitRuntimeMemory } from "../../helpers/memory/CommitRuntimeMemory";
 import { createInlineVerificationRunner } from "../../ports/RuntimeVerificationRunnerPort";
-import { runEventSchema } from "../../../engine/v8-engine/contracts";
+import { runEventSchema } from "../../contracts/host";
 
 describe("memory commit + verification runner", () => {
   it("commitRuntimeMemory only on agent execute success", () => {

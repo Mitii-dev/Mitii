@@ -1,4 +1,4 @@
-import type { AgentEngineResumeInput } from "../../../engine/v8-engine/contracts";
+import type { AgentEngineResumeInput } from "../../contracts/host";
 
 /** Shape accepted by RuntimePipeline.resume. */
 export interface AdaptedEngineResume {

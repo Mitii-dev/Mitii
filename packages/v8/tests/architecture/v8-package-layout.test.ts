@@ -18,7 +18,9 @@ describe('v8 package layout', () => {
   it('places live V8 under packages/v8 with no parallel src/v8 tree', () => {
     expect(existsSync(v8PackageRoot)).toBe(true);
     expect(existsSync(modulesRoot)).toBe(true);
-    expect(existsSync(engineRoot)).toBe(true);
+    expect(existsSync(engineRoot)).toBe(false);
+    expect(existsSync(join(v8SrcRoot, 'runtime'))).toBe(true);
+    expect(existsSync(join(v8SrcRoot, 'tool-runtime'))).toBe(true);
     expect(existsSync(join(v8PackageRoot, 'package.json'))).toBe(true);
     expect(existsSync(join(repoRoot, 'src/v8'))).toBe(false);
     expect(existsSync(join(modulesRoot, 'agent-engine'))).toBe(false);
@@ -60,11 +62,10 @@ describe('v8 package layout', () => {
     expect(dirs.sort()).toEqual([...PUBLIC_MODULES].sort());
   });
 
-  it('registers all expected public engine folders', () => {
-    const dirs = readdirSync(engineRoot).filter((entry) =>
-      statSync(join(engineRoot, entry)).isDirectory(),
-    );
-    expect(dirs.sort()).toEqual([...PUBLIC_ENGINE_COMPONENTS].sort());
+  it('registers tool-runtime beside modules and keeps engine absent', () => {
+    expect(existsSync(engineRoot)).toBe(false);
+    expect(existsSync(join(v8SrcRoot, 'tool-runtime', 'index.ts'))).toBe(true);
+    expect([...PUBLIC_ENGINE_COMPONENTS]).toEqual(['tool-runtime']);
   });
 
   it('gives every public module and engine root an index.ts', () => {

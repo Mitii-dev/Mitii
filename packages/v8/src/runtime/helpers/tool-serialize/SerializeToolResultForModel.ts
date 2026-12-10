@@ -1,7 +1,7 @@
 import {
   isChangeImpactToolOutput,
 } from "../../../modules/change-impact";
-import type { ToolResult } from "../../../engine/tool-runtime";
+import type { ToolResult } from "../../../tool-runtime";
 import { extractCompilerErrorQueue } from "../established-facts";
 import { budgetChangeImpactOutput } from "./BudgetChangeImpactOutput";
 import {
