@@ -48,6 +48,7 @@ describe('extractSuspension', () => {
     });
     expect(suspension?.plan).toMatchObject({
       objective: 'Ship the wedding site',
+      phaseCount: 1,
       steps: [
         {
           id: 's1',

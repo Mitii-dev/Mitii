@@ -2,17 +2,19 @@ import { embedMemoryTexts } from "../../helpers/embeddingCache";
 import {
   diversifyMemory,
   type ScoredMemory,
-} from "../../helpers/diversity";
+} from "../../helpers/rank/diversity";
 import type {
   MemoryEmbeddingPort,
   MemoryFact,
 } from "../../contracts";
-import { MemoryBm25Index } from "../../helpers/bm25Index";
-import { extractEntitiesFromQuery } from "../../helpers/extractEntities";
-import { rankFactsByFileTargets } from "../../helpers/fileMatch";
-import { fuseRankedStreams } from "../../helpers/hybridFuse";
+import { MemoryBm25Index } from "../../helpers/rank/bm25Index";
+import { extractEntitiesFromQuery } from "../../helpers/extract/extractEntities";
+import { rankFactsByFileTargets } from "../../helpers/rank/fileMatch";
+import { fuseRankedStreams } from "../../helpers/rank/hybridFuse";
 import { scoreMemoryRetention } from "../../helpers/retention";
-import { MemoryVectorIndex } from "../../helpers/vectorIndex";
+import { boostHopNeighbors } from "../../helpers/rank/hopNeighbors";
+import { boostEntityLinks } from "../../helpers/rank/boostEntityLinks";
+import { MemoryVectorIndex } from "../../helpers/rank/vectorIndex";
 import { MEMORY_MESSAGES } from "../../constants";
 import { MEMORY_THRESHOLDS } from "../../rules";
 
@@ -93,9 +95,10 @@ export async function scoreMemoryRelevance(params: {
     const mixed =
       hit.score * (1 - MEMORY_THRESHOLDS.retentionMix) +
       retention * MEMORY_THRESHOLDS.retentionMix;
+    const usage = Math.min(0.15, fact.accessCount * 0.01);
     scored.push({
       fact,
-      score: mixed,
+      score: mixed + usage,
       streams: hit.streams,
     });
   }
@@ -111,7 +114,10 @@ export async function scoreMemoryRelevance(params: {
   });
 
   return {
-    scored: diversifyMemory(scored, retrieveDepth),
+    scored: diversifyMemory(
+      boostHopNeighbors(boostEntityLinks(scored, params.query, fileTargets)),
+      retrieveDepth,
+    ),
     fileBoosted: scored.some((entry) => entry.streams.includes("file")),
     hybrid: scored.some((entry) => entry.streams.includes("vector")),
     embeddingWarning: vector.warning,

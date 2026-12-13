@@ -37,6 +37,9 @@ export function createAgentRunHandleFromRuntimeResult(
     runId: runtime.runId,
     requestId: runtime.runId,
     status,
+    ...(runtime.status === "partially_completed"
+      ? { completion: "partial" as const }
+      : {}),
     route,
     planningDepth: mapPlanningDepth(runtime.planningDepth),
     answer:
@@ -111,6 +114,30 @@ export function createAgentRunHandleFromRuntimeResult(
         : {}),
     },
     durationMs: 0,
+    ...(runtime.sessionControl
+      ? {
+          sessionControl: {
+            command: runtime.sessionControl.command,
+            lifecycle: runtime.sessionControl
+              .lifecycle as NonNullable<
+              AgentRunResult["sessionControl"]
+            >["lifecycle"],
+            answer: runtime.sessionControl.answer,
+            ...(runtime.sessionControl.sessionAction
+              ? { sessionAction: runtime.sessionControl.sessionAction }
+              : {}),
+            ...(runtime.sessionControl.compactedConversation
+              ? {
+                  compactedConversation:
+                    runtime.sessionControl.compactedConversation,
+                }
+              : {}),
+            ...(runtime.sessionControl.compactStats
+              ? { compactStats: runtime.sessionControl.compactStats }
+              : {}),
+          },
+        }
+      : {}),
   };
 
   const events = buildRuntimeBridgeEvents({
@@ -144,6 +171,9 @@ function mapStatus(
       return "cancelled";
     case "failed":
       return "failed";
+    case "partially_completed":
+      // Public status stays `completed`; `completion: "partial"` carries the truth.
+      return "completed";
     default:
       return "completed";
   }

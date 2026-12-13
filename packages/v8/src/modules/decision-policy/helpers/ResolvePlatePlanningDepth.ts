@@ -1,7 +1,6 @@
 /**
- * D8 — plate-side planning depth for Agent seal (visible-class only).
- * Hint alone is not authority: large/arch/long seal; medium stays internal;
- * small/known-path stays none (no plan MD).
+ * D8 — plate-side planning depth for Agent seal.
+ * Medium and large agent work seals a visible plan. Small work stays none.
  */
 
 import type { PlanningDepth } from "../contracts";
@@ -77,20 +76,26 @@ export function resolvePlatePlanningDepth(
     return { planningDepth: "visible", reasonCodes };
   }
 
-  if (
-    hint === "medium" ||
-    hint === "short" ||
-    band === "medium" ||
-    difficulty === "moderate" ||
-    difficulty === "complex" ||
-    scope === "multi_file" ||
-    scope === "package"
-  ) {
+  if (hint === "medium" || band === "medium") {
     reasonCodes.push(
-      hint === "medium" || hint === "short"
-        ? `planning_hint_to_internal`
-        : "plate_medium_internal",
+      band === "medium" ? "plate_task_band_medium_visible" : "planning_hint_to_visible",
     );
+    return { planningDepth: "visible", reasonCodes };
+  }
+
+  if (
+    band !== "small" &&
+    (difficulty === "moderate" ||
+      difficulty === "complex" ||
+      scope === "multi_file" ||
+      scope === "package")
+  ) {
+    reasonCodes.push("plate_task_band_medium_visible");
+    return { planningDepth: "visible", reasonCodes };
+  }
+
+  if (hint === "short" && band !== "small") {
+    reasonCodes.push("planning_hint_to_internal");
     return { planningDepth: "internal", reasonCodes };
   }
 
@@ -111,7 +116,12 @@ function isVisibleClass(params: {
   if (params.primary === "migrate" || params.primary === "scaffold") {
     return true;
   }
-  if (params.scope === "repository" || params.scope === "workspace") {
+  // Breadth is not size: a small, trivial/simple, no-plan-hint ask (e.g. a
+  // repo-wide git index operation) stays small even though its scope is wide.
+  if (
+    (params.scope === "repository" || params.scope === "workspace") &&
+    !isOfficerSmall(params)
+  ) {
     return true;
   }
   if (params.difficulty === "very_complex") return true;
@@ -121,6 +131,19 @@ function isVisibleClass(params: {
   if (looksLikeArchitectureAsk(params.message)) return true;
   if (isLongMultiOutcomeBrief(params.message)) return true;
   return false;
+}
+
+/** The officer judged the work small on every size axis it owns. */
+function isOfficerSmall(params: {
+  band: PlateTaskBand;
+  hint: PlatePlanningHint;
+  difficulty: PlateDifficulty;
+}): boolean {
+  return (
+    params.band === "small" &&
+    params.hint === "none" &&
+    (params.difficulty === "trivial" || params.difficulty === "simple")
+  );
 }
 
 function looksLikeArchitectureAsk(message: string): boolean {

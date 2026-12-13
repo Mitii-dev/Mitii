@@ -86,10 +86,16 @@ export function nextCliSessionCarry(options: {
     return { conversation };
   }
   if (options.result.taskList) {
-    if (
-      surface.offer.kind === 'none' ||
-      isWeakSeededTaskList(options.result.taskList)
-    ) {
+    if (isWeakSeededTaskList(options.result.taskList)) {
+      return { conversation };
+    }
+    const stillOpen = options.result.taskList.items.some(
+      (item: TaskList['items'][number]) =>
+        item.status === 'pending' ||
+        item.status === 'active' ||
+        item.status === 'blocked',
+    );
+    if (!stillOpen && surface.offer.kind === 'none') {
       return { conversation };
     }
     return { conversation, taskList: options.result.taskList };

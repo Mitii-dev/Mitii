@@ -420,6 +420,8 @@ export const modelCapabilitiesSchema =
       z.boolean(),
     supportsForcedToolChoice:
       z.boolean().optional(),
+    reasoningOffBody:
+      z.record(z.unknown()).optional(),
     agenticTier:
       z.enum([
         "basic",

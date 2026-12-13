@@ -6,5 +6,7 @@ export const FLOW_ORDER = [
   "4-refill-from-plan",
   "5-serialize",
   "6-task-item-paths",
+  "7-build-task-brief",
+  "8-seed-agent-brief",
 ] as const;
 export type FlowStepId = (typeof FLOW_ORDER)[number];

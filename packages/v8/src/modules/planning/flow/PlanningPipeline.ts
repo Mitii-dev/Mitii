@@ -24,6 +24,7 @@ import {
   type ModuleLoggerPort,
 } from "../ports/ModuleLoggerPort";
 import type { PlanningLlmPort } from "../ports/PlanningLlmPort";
+import type { PlanningWriteTargetPort } from "../ports/PlanningWriteTargetPort";
 import { resolveStrategyStep } from "./steps/1-resolve-strategy";
 import { draftSkeletonStep } from "./steps/2-draft-skeleton";
 import { applyDiscoveryDraftStep } from "./steps/3-apply-discovery-draft";
@@ -44,6 +45,8 @@ export interface PlanStrategyResolution {
 export type PlanningPipelineDependencies = {
   llm?: PlanningLlmPort;
   log?: ModuleLoggerPort;
+  /** Keeps generated / ignored workspace output out of step write lists. */
+  writeTargets?: PlanningWriteTargetPort;
 };
 
 /**
@@ -60,10 +63,12 @@ export type PlanningPipelineDependencies = {
 export class PlanningPipeline {
   private readonly llm: PlanningLlmPort | undefined;
   private readonly log: ModuleLoggerPort;
+  private readonly writeTargets: PlanningWriteTargetPort | undefined;
 
   constructor(deps: PlanningPipelineDependencies = {}) {
     this.llm = deps.llm;
     this.log = deps.log ?? noopModuleLogger;
+    this.writeTargets = deps.writeTargets;
   }
 
   /**
@@ -245,7 +250,13 @@ export class PlanningPipeline {
     }
 
     stageStartedMs = Date.now();
-    state = { ...state, ...applyWorkingSetsStep(state) };
+    state = {
+      ...state,
+      ...(await applyWorkingSetsStep({
+        state,
+        ...(this.writeTargets ? { writeTargets: this.writeTargets } : {}),
+      })),
+    };
     this.log.stage({
       module: "planning",
       stage: PLANNING_STAGES.applyWorkingSets,

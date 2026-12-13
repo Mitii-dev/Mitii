@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { taskListToFollowView } from '../src/renderer/chat/planFollowView.js';
 
 describe('taskListToFollowView', () => {
-  it('maps execution checklist into follow strip steps', () => {
+  it('does not map execution checklist titles onto the plan surface', () => {
     const view = taskListToFollowView({
       schemaVersion: 1,
       source: 'agent',
@@ -14,10 +14,7 @@ describe('taskListToFollowView', () => {
         { id: 's2', title: 'React cases', status: 'pending' },
       ],
     });
-    expect(view?.steps).toHaveLength(2);
-    expect(view?.steps?.[0]?.status).toBe('done');
-    expect(view?.steps?.[1]?.status).toBe('pending');
-    expect(view?.title).toContain('Campaign');
+    expect(view).toBeNull();
   });
 
   it('ignores discovery lists', () => {

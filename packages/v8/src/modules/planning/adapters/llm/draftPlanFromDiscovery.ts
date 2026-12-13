@@ -140,10 +140,13 @@ function renderImproviseUserPrompt(params: {
   ].join("\n");
 }
 
+/** Default thinking effort for plan-mode drafts; callers may lower it. */
+export const PLAN_DRAFT_REASONING_EFFORT = "medium" as const;
+
 /**
- * The single model call for `discover_and_plan`: turn already-gathered
- * discovery evidence into Change+Verify steps. Runs at most once per plan —
- * this is not a generic enrichment layer, it is strategy-specific drafting.
+ * The model call for `discover_and_plan`: turn already-gathered
+ * discovery evidence into Change+Verify steps: one draft plus at most one
+ * corrective call (quality, extend, or improvise) — never a third pass.
  *
  * Plan mode uses a large output budget and one extend retry on truncation
  * (continue the draft — do not compact it). When dig readiness is incomplete
@@ -153,8 +156,14 @@ export async function draftPlanFromDiscovery(params: {
   input: PlanningParsedInput;
   discoveryBrief: DiscoveryBrief;
   llm: LlmPort;
+  /** Plan-mode thinking effort for the draft call (default: medium). */
+  reasoningEffort?: "low" | "medium" | "high";
 }): Promise<DraftPlanFromDiscoveryResult> {
-  const planMode = params.input.mode === "plan";
+  // Agent-visible plans and route=plan use the same full draft as Plan mode.
+  const planMode =
+    params.input.mode === "plan" ||
+    params.input.route === "plan" ||
+    params.input.planningDepth === "visible";
   const maximumOutputTokens = planMode
     ? PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS
     : AGENT_DRAFT_MAX_OUTPUT_TOKENS;
@@ -182,7 +191,9 @@ export async function draftPlanFromDiscovery(params: {
         toolChoice: "none",
         reasoning: {
           enabled: planMode,
-          effort: planMode ? "medium" : "low",
+          effort: planMode
+            ? (params.reasoningEffort ?? PLAN_DRAFT_REASONING_EFFORT)
+            : "low",
           includeInResponse: false,
         },
         ...(useStructured
@@ -203,10 +214,14 @@ export async function draftPlanFromDiscovery(params: {
     });
     let workingDraft = tryParseDraft(first.text);
     let truncated = first.truncated;
+    // Corrective calls already spent. A plan gets at most one: a draft that
+    // survived a quality/extend retry is not sent for a third pass.
+    let correctiveCalls = 0;
 
     if (workingDraft && !truncated) {
       const ready = isDiscoveredPlanDraftReady(workingDraft, params.input);
       if (!ready.ok && planMode) {
+        correctiveCalls += 1;
         const qualityRetry = await tryCollectPartial({
           llm: params.llm,
           request: buildRequest(
@@ -233,6 +248,7 @@ export async function draftPlanFromDiscovery(params: {
           "Discovery plan draft model call was truncated; rejected the partial draft.",
       };
     } else if (planMode && (truncated || !workingDraft)) {
+      correctiveCalls += 1;
       const retry = await tryCollectPartial({
         llm: params.llm,
         request: buildRequest(
@@ -273,6 +289,7 @@ export async function draftPlanFromDiscovery(params: {
       params.input,
     ).ok;
     if (
+      correctiveCalls === 0 &&
       shouldImproviseDraft({
         planMode,
         draftReady,
@@ -369,6 +386,16 @@ const DISCOVERED_PLAN_JSON_SCHEMA = {
           targetRefs: {
             type: "array",
             maxItems: 16,
+            items: { type: "string", minLength: 1, maxLength: 500 },
+          },
+          write: {
+            type: "array",
+            maxItems: 16,
+            items: { type: "string", minLength: 1, maxLength: 500 },
+          },
+          mustRead: {
+            type: "array",
+            maxItems: 8,
             items: { type: "string", minLength: 1, maxLength: 500 },
           },
           expectedOutcome: { type: "string", minLength: 1, maxLength: 2_000 },

@@ -49,7 +49,10 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "Set retrySafe:true on Change steps that are safe to re-run on resume/re-Build; omit when unsure; false when re-run would double-apply.",
   "When a skill_planning_outline is provided, follow its Discover·Change·Verify shape without dumping playbook essays.",
   'Return ONLY raw JSON: {"objective":"...","findings":["..."],"rules":["..."],"proposedStructure":"...","outputShape":"...","outOfScope":["..."],"flowMermaid":"flowchart TD\\n  ...","verificationCommands":["pnpm …"],"steps":[{...},...]} (or a top-level step array).',
-  'Each step: phaseHint must be exactly "change" or "verify" (not a Phase title), plus intent, actionSummary, targetRefs, expectedOutcome, optional retrySafe.',
+  'Each step: phaseHint must be exactly "change" or "verify" (not a Phase title), plus intent, actionSummary, targetRefs, expectedOutcome, optional write, mustRead, retrySafe.',
+  "Change steps: put paths the agent must mutate (patch/move/delete) in write. Put read-only audit/context paths in mustRead — never in write.",
+  "targetRefs may list broader scope for grounding; settlement uses write (or targetRefs minus mustRead when write is omitted).",
+  "Move steps: list source directories (and destinations when known) in write — successful move_file evidence settles those paths.",
   'For multi-phase work, prefix Change intents as "Phase N — short label" (e.g. "Phase 1 — Freeze inventory") so the plan materializes Phase 1–N + Verify — never collapse Phase 1–4 into one Change bucket.',
   "Do not put Change/Verify in the intent field — that belongs in phaseHint. No markdown fences around the JSON.",
 ].join("\n");

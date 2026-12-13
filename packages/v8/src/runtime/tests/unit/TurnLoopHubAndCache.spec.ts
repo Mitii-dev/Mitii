@@ -81,7 +81,7 @@ describe("S11-LOOP / S11-CACHE-TOOL / S13-CHECKPOINT", () => {
   it("simulated mutate still suspends via hub gate kind", async () => {
     const result = await runThroughTurnLoop({
       start: {
-        message: "refactor packages/v8/src/runtime helpers for clarity",
+        message: "update src/a.ts",
         approvalMode: "every_mutation",
       },
       mode: "agent",

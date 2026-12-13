@@ -16,6 +16,15 @@ export const MEMORY_FACT_TYPES = [
   "fact",
 ] as const;
 
+export const MEMORY_LANES = [
+  "semantic",
+  "episodic",
+  "procedural",
+  "entity",
+  "working",
+  "repository",
+] as const;
+
 export const MEMORY_RETRIEVAL_STATUSES = [
   "retrieved",
   "empty",
@@ -57,6 +66,8 @@ export const MEMORY_REASON_CODES = [
   "memory_reinforced",
   "memory_layered",
   "memory_consolidated",
+  "memory_forgotten",
+  "memory_operating_map",
 ] as const;
 
 export type MemoryReasonCodeConst = (typeof MEMORY_REASON_CODES)[number];
@@ -80,6 +91,8 @@ export const MEMORY_REASON = {
   reinforced: "memory_reinforced",
   layered: "memory_layered",
   consolidated: "memory_consolidated",
+  forgotten: "memory_forgotten",
+  operatingMap: "memory_operating_map",
 } as const satisfies Record<string, MemoryReasonCodeConst>;
 
 export const MEMORY_ERROR_CODES = [
@@ -92,6 +105,7 @@ export const MEMORY_MESSAGES = {
   retrieveInputInvalid: "Memory retrieve input failed schema validation.",
   commitInputInvalid: "Memory commit input failed schema validation.",
   consolidateInputInvalid: "Invalid memory consolidation input.",
+  forgetInputInvalid: "Memory forget input failed schema validation.",
   storeRequired: "MemoryPipeline requires a store port.",
   storeQueryFailed: "Memory store query failed.",
   storeCommitFailed: "Memory store commit failed.",
@@ -114,6 +128,8 @@ export const MEMORY_STAGES = {
   prepareCommit: "4-prepare-commit",
   commitAndConsolidate: "5-commit-and-consolidate",
   buildSyntheticDraft: "6-build-synthetic-draft",
+  selectLanes: "7-select-lanes",
+  forgetFacts: "8-forget-facts",
 } as const;
 
 export type MemoryStageName =

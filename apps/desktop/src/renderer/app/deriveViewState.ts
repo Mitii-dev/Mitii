@@ -11,6 +11,7 @@ import { resolveCampaignSurface } from '../../shared/hostOffer.js';
 export function deriveViewState(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'history' | 'pendingPlan' | 'pendingPlanPath' | 'busy' | 'pendingTaskList' | 'completedPlanStepIds'
+    | 'pendingPlanProgress'
     | 'messages' | 'reviewDismissed' | 'reviewFindings' | 'pendingNextActionPrompt'
     | 'pendingConverge' | 'pendingAskPlanHint' | 'suspension'
   > &
@@ -33,6 +34,7 @@ export function deriveViewState(deps: Pick<
     busy,
     pendingTaskList,
     completedPlanStepIds,
+    pendingPlanProgress,
     messages,
     reviewDismissed,
     reviewFindings,
@@ -115,16 +117,22 @@ export function deriveViewState(deps: Pick<
       : null,
     completedPlanStepIds,
     pendingPlanPath,
+    pendingPlanProgress,
   );
 
   // Plan mode: readonly follow only while executing. Agent: strip when busy /
   // Continue needed. Repair owns Fix — hide strip that would disagree.
+  const followPausedOrBlocked = Boolean(
+    rawPlanFollowView?.steps?.some(
+      (step) => step.status === 'paused' || step.status === 'blocked',
+    ),
+  );
   let planFollowView =
     verifyRepairDesk || !rawPlanFollowView
       ? null
       : surface.showPlanFollowReadonly
         ? rawPlanFollowView
-        : busy || planFollowNeedsContinue(rawPlanFollowView, false)
+        : busy || followPausedOrBlocked
           ? rawPlanFollowView
           : null;
 

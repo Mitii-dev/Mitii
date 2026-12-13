@@ -21,6 +21,30 @@ export type AgentVerifyEvidence = {
   scope: "selective" | "broad";
 };
 
+/** True when the latest result of any test command still exited non-zero. */
+export function agentTestChecksFailed(
+  journal: readonly {
+    toolName?: string;
+    toolId?: string;
+    status?: string;
+    output?: unknown;
+    outputPreview?: string;
+    summary?: string;
+    exitCode?: number;
+  }[],
+): boolean {
+  const latest = new Map<string, number>();
+  for (const entry of journal) {
+    const evidence = evidenceFromJournalEntry(entry);
+    if (!evidence || typeof evidence.exitCode !== "number") continue;
+    if (!/\btest\b|--test|vitest|pytest/.test(evidence.command.toLowerCase())) {
+      continue;
+    }
+    latest.set(evidence.command, evidence.exitCode);
+  }
+  return [...latest.values()].some((code) => code !== 0);
+}
+
 export function summarizeAgentVerifyEvidence(
   journal: readonly {
     toolName?: string;

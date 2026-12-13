@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  agentTestChecksFailed,
   extractAgentVerifyEvidence,
   summarizeAgentVerifyEvidence,
 } from "../../helpers/task/SummarizeAgentVerifyEvidence";
@@ -139,5 +140,48 @@ describe("summarizeAgentVerifyEvidence", () => {
     expect(evidence?.outcome).toBe("failed");
     expect(evidence?.hint).toBeUndefined();
     expect(evidence?.note).not.toMatch(/✔/);
+  });
+
+  it("treats a test command as failed until that same command later passes", () => {
+    expect(
+      agentTestChecksFailed([
+        {
+          toolId: "run_readonly_command",
+          status: "succeeded",
+          outputPreview: JSON.stringify({
+            argv: ["pnpm", "run", "test"],
+            exitCode: 1,
+          }),
+        },
+        {
+          toolId: "run_readonly_command",
+          status: "succeeded",
+          outputPreview: JSON.stringify({
+            argv: ["node", "--test", "packages/runner/test/loader.test.js"],
+            exitCode: 0,
+          }),
+        },
+      ]),
+    ).toBe(true);
+    expect(
+      agentTestChecksFailed([
+        {
+          toolId: "run_readonly_command",
+          status: "succeeded",
+          outputPreview: JSON.stringify({
+            argv: ["pnpm", "run", "test"],
+            exitCode: 1,
+          }),
+        },
+        {
+          toolId: "run_readonly_command",
+          status: "succeeded",
+          outputPreview: JSON.stringify({
+            argv: ["pnpm", "run", "test"],
+            exitCode: 0,
+          }),
+        },
+      ]),
+    ).toBe(false);
   });
 });

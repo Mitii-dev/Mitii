@@ -12,6 +12,12 @@ export interface PlanViewOptions {
   savedPlanPath?: string;
   /** Live display status to apply while a run is executing or after it completes. */
   stepStatus?: 'pending' | 'activeFirst' | 'done';
+  progress?: {
+    activePhaseId?: string;
+    completedPhaseIds?: string[];
+    phaseStatus?: string;
+    phases?: Array<{ id: string; status: string }>;
+  };
 }
 
 type PlanPhase = PlanArtifact['phases'][number];
@@ -29,24 +35,28 @@ export function planViewFromArtifact(
 
   const phases: PlanPhaseView[] = plan.phases
     .slice(0, 12)
-    .map((phase: PlanPhase, phaseIndex: number) => ({
-      id: phase.id,
-      name: phase.name,
-      purpose: phase.purpose,
-      ...(phase.parallelizable === true ? { parallelizable: true } : {}),
-      ...(phase.parallelGroup?.trim()
-        ? { parallelGroup: phase.parallelGroup.trim() }
-        : {}),
-      steps: phase.steps
-        .slice(0, 20)
-        .map((step: PlanStep, stepIndex: number) =>
-          mapStep(
-            phase.name,
-            step,
-            stepStatusFor(options.stepStatus, phaseIndex, stepIndex),
+    .map((phase: PlanPhase, phaseIndex: number) => {
+      const status = phaseStatusFor(phase.id, options);
+      return {
+        id: phase.id,
+        name: phase.name,
+        purpose: phase.purpose,
+        ...(status ? { status } : {}),
+        ...(phase.parallelizable === true ? { parallelizable: true } : {}),
+        ...(phase.parallelGroup?.trim()
+          ? { parallelGroup: phase.parallelGroup.trim() }
+          : {}),
+        steps: phase.steps
+          .slice(0, 20)
+          .map((step: PlanStep, stepIndex: number) =>
+            mapStep(
+              phase.name,
+              step,
+              phaseStepStatus(phase.id, options, phaseIndex, stepIndex),
+            ),
           ),
-        ),
-    }));
+      };
+    });
 
   const steps: PlanStepView[] = [];
   for (const phase of phases) {
@@ -129,6 +139,69 @@ function mapStep(
     expectedOutcome: step.expectedOutcome,
     verification: step.verification,
   };
+}
+
+function phaseStatusFor(
+  phaseId: string,
+  options: PlanViewOptions,
+): PlanPhaseView['status'] {
+  const progress = options.progress;
+  if (!progress) return undefined;
+  const host = progress.phases?.find((phase) => phase.id === phaseId);
+  if (host?.status === 'done' || progress.completedPhaseIds?.includes(phaseId)) {
+    return 'done';
+  }
+  if (
+    host?.status === 'blocked' ||
+    (progress.activePhaseId === phaseId && progress.phaseStatus === 'blocked')
+  ) {
+    return 'blocked';
+  }
+  if (
+    host?.status === 'paused' ||
+    (progress.activePhaseId === phaseId && progress.phaseStatus === 'paused')
+  ) {
+    return 'paused';
+  }
+  if (host?.status === 'active' || progress.activePhaseId === phaseId) {
+    return 'active';
+  }
+  if (
+    host?.status === 'pending' ||
+    host?.status === 'active' ||
+    host?.status === 'done' ||
+    host?.status === 'paused' ||
+    host?.status === 'blocked'
+  ) {
+    return host.status;
+  }
+  return 'pending';
+}
+
+function phaseStepStatus(
+  phaseId: string,
+  options: PlanViewOptions,
+  phaseIndex: number,
+  stepIndex: number,
+): PlanStepView['status'] {
+  const progress = options.progress;
+  if (!progress) {
+    return stepStatusFor(options.stepStatus, phaseIndex, stepIndex);
+  }
+  const host = progress.phases?.find((phase) => phase.id === phaseId);
+  if (host?.status === 'done' || progress.completedPhaseIds?.includes(phaseId)) {
+    return 'done';
+  }
+  if (host?.status === 'blocked' || (progress.activePhaseId === phaseId && progress.phaseStatus === 'blocked')) {
+    return 'blocked';
+  }
+  if (host?.status === 'paused' || (progress.activePhaseId === phaseId && progress.phaseStatus === 'paused')) {
+    return 'paused';
+  }
+  if (host?.status === 'active' || progress.activePhaseId === phaseId) {
+    return stepIndex === 0 ? 'active' : 'pending';
+  }
+  return 'pending';
 }
 
 function stepStatusFor(

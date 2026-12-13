@@ -84,11 +84,11 @@ export function buildPlanningInputFromRuntime(params: {
     ...(params.discoveryBrief
       ? { discoveryBrief: params.discoveryBrief }
       : {}),
-    ...(params.recalledFacts && params.recalledFacts.length > 0
-      ? { recalledFacts: [...params.recalledFacts].slice(0, 16) }
+    ...(clipPlanningNotes(params.recalledFacts, 16).length > 0
+      ? { recalledFacts: clipPlanningNotes(params.recalledFacts, 16) }
       : {}),
-    ...(params.contextNotes && params.contextNotes.length > 0
-      ? { contextNotes: [...params.contextNotes].slice(0, 12) }
+    ...(clipPlanningNotes(params.contextNotes, 12).length > 0
+      ? { contextNotes: clipPlanningNotes(params.contextNotes, 12) }
       : {}),
     ...(impactReports.length > 0
       ? { impactReports: impactReports.slice(0, 40) }
@@ -107,6 +107,18 @@ export function buildPlanningInputFromRuntime(params: {
         }
       : {}),
   };
+}
+
+/** Keep recalled notes inside the planning input string limits. */
+function clipPlanningNotes(
+  values: readonly string[] | undefined,
+  maxItems: number,
+): string[] {
+  if (!values || values.length === 0) return [];
+  return values
+    .map((value) => value.trim().slice(0, 500))
+    .filter((value) => value.length > 0)
+    .slice(0, maxItems);
 }
 
 /** Map Officer clarityConfidence (0–1 number or legacy enum) → plan clarity. */

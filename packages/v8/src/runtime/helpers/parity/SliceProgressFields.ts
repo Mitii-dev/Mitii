@@ -102,10 +102,64 @@ export function sliceProgressFields(
       : {}),
     ...(options?.verifyNote ? { verifyNote: options.verifyNote } : {}),
   });
+  const allocation = store.getSlice<{ status?: string; phaseId?: string }>(
+    "phaseAllocation",
+  );
+  const storedPhaseStatus = store.getSlice<string>("phaseStatus");
+  const blocked = Boolean(
+    taskList?.items.some((item) => item.status === "blocked"),
+  );
+  const phaseStatus = blocked
+    ? "blocked"
+    : allocation?.status === "paused" || storedPhaseStatus === "paused"
+      ? "paused"
+      : campaign && !campaign.deskOpen
+        ? "done"
+        : campaign
+          ? "running"
+          : undefined;
+  const phases = Array.isArray(planArtifact?.phases)
+    ? (planArtifact.phases as Array<{ id?: unknown; name?: unknown }>)
+        .filter(
+          (phase) =>
+            typeof phase.id === "string" && typeof phase.name === "string",
+        )
+        .map((phase) => {
+          const id = String(phase.id);
+          const name = String(phase.name);
+          const done = campaign?.completedPhaseIds.includes(id) === true;
+          const active = campaign?.activePhaseId === id;
+          return {
+            id,
+            name: name.slice(0, 120),
+            status: done
+              ? ("done" as const)
+              : active && phaseStatus === "paused"
+                ? ("paused" as const)
+                : active && phaseStatus === "blocked"
+                  ? ("blocked" as const)
+                  : active
+                    ? ("active" as const)
+                    : ("pending" as const),
+          };
+        })
+    : undefined;
+
   return {
     ...(planArtifact ? { plan: planArtifact } : {}),
     ...(taskList ? { taskList } : {}),
     ...handoff,
+    ...(handoff.progress && campaign
+      ? {
+          progress: {
+            ...handoff.progress,
+            activePhaseId: campaign.activePhaseId,
+            completedPhaseIds: campaign.completedPhaseIds,
+            ...(phaseStatus ? { phaseStatus } : {}),
+            ...(phases ? { phases } : {}),
+          },
+        }
+      : {}),
   };
 }
 

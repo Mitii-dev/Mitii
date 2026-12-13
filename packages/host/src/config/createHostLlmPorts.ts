@@ -32,6 +32,7 @@ export interface CreateHostLlmPortsInput {
       | 'supportsReasoning'
       | 'supportsPromptCaching'
       | 'supportsForcedToolChoice'
+      | 'reasoningOffBody'
     >
   >;
   fetchImpl?: typeof fetch;

@@ -107,7 +107,7 @@ describe("host approvalMode reaches the grant", () => {
 
     const result = await runtime.start({
       start: {
-        message: "refactor packages/v8/src/runtime helpers for clarity",
+        message: "update src/a.ts",
         approvalMode: "never",
       },
       mode: "agent",
@@ -142,7 +142,7 @@ describe("agent mutate mid-turn gate", () => {
 
     const result = await runtime.start({
       start: {
-        message: "refactor packages/v8/src/runtime helpers for clarity",
+        message: "update src/a.ts",
         approvalMode: "every_mutation",
       },
       mode: "agent",
@@ -158,7 +158,7 @@ describe("agent mutate mid-turn gate", () => {
   it("simulated agent mutate suspends under every_mutation grant", async () => {
     const result = await runThroughTurnLoop({
       start: {
-        message: "refactor packages/v8/src/runtime helpers for clarity",
+        message: "update src/a.ts",
         approvalMode: "every_mutation",
       },
       mode: "agent",
@@ -275,5 +275,106 @@ describe("agent mutate mid-turn gate", () => {
     // Must not re-suspend on the same pending apply_patch after approve.
     expect(resumed.status).not.toBe("suspended");
     expect(resumed.status).toBe("completed");
+    // The approved write is evidence: the ask row settles instead of reseeding.
+    expect(resumed.reasonCodes).toContain("task_evidence_writes");
+    expect(resumed.answer ?? "").not.toMatch(/still open/i);
+  });
+
+  it("keeps the open desk (no replant at phase 1) after a mutation approval mid-phase", async () => {
+    let phase: "start" | "resume" = "start";
+    const runtime = composeRuntime({
+      model: {
+        async complete(request) {
+          if (request.tools.length === 0) {
+            return {
+              text: JSON.stringify({
+                schemaVersion: 1,
+                primaryTaskIntent: "implementation",
+                interactionIntent: "request",
+                difficulty: "simple",
+                taskBand: "small",
+                risk: "low",
+                scope: "repo",
+                planningHint: "none",
+                clarityConfidence: "high",
+                askUserSuggested: false,
+                reasonCodes: ["scripted_assess"],
+              }),
+              toolCalls: [],
+              reasonCodes: ["scripted_assess"],
+            };
+          }
+          if (phase === "resume") {
+            return { text: "Phase 2 edit applied.", toolCalls: [], reasonCodes: ["scripted_resume"] };
+          }
+          return {
+            text: "",
+            toolCalls: [
+              {
+                callId: "c1",
+                toolId: "apply_patch",
+                args: { patches: [{ path: "src/a.js", oldText: "x", newText: "y" }] },
+              },
+            ],
+            reasonCodes: ["scripted_mutate"],
+          };
+        },
+      },
+      tools: executeViaCallback(async () => ({
+        ok: true,
+        output: { path: "src/a.js", changed: true },
+      })),
+    });
+
+    const taskList = {
+      schemaVersion: 1 as const,
+      source: "plan" as const,
+      purpose: "execution" as const,
+      items: [
+        { id: "phase-1", title: "Phase 1", status: "done" as const, settleOn: "writes" as const, write: ["src/p1.js"] },
+        {
+          id: "phase-2",
+          title: "Phase 2",
+          status: "active" as const,
+          settleOn: "writes" as const,
+          write: ["src/a.js", "src/b.js"],
+        },
+        { id: "phase-3", title: "Phase 3", status: "pending" as const, settleOn: "writes" as const, write: ["src/c.js"] },
+      ],
+    };
+    const started = await runtime.start({
+      start: {
+        message: "fix the crash in src/a.js",
+        turnKind: "continue",
+        approvalMode: "every_mutation",
+        taskList,
+        completedPlanStepIds: ["phase-1"],
+      },
+      mode: "agent",
+      runId: "mut-desk-1",
+    });
+    expect(started.status).toBe("suspended");
+
+    phase = "resume";
+    const resumed = await runtime.resume({
+      runId: "mut-desk-1",
+      decision: "approve",
+      target: "mutation",
+      message: "fix the crash in src/a.js",
+      mode: "agent",
+    });
+
+    expect(resumed.reasonCodes).not.toContain("desk_drop_non_continue_turn");
+    const statuses = Object.fromEntries(
+      ((resumed.taskList as typeof taskList | undefined)?.items ?? []).map(
+        (item) => [item.id, item.status],
+      ),
+    );
+    // Phase 1 stays done, Phase 2 stays the active phase (b.js still open).
+    expect(statuses["phase-1"]).toBe("done");
+    expect(statuses["phase-2"]).toBe("active");
+    expect(statuses["phase-3"]).toBe("pending");
+    // The open desk is reported honestly.
+    expect(resumed.status).toBe("partially_completed");
   });
 });

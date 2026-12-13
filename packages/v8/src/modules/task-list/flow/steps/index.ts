@@ -20,6 +20,7 @@ export {
   serializeTaskListGuidance,
   serializeTaskListMarkdown,
   serializeWorkingSetForLoop,
+  serializeWorkingSetBriefLines,
   serializeWorkingSetChecklistLines,
   WORKING_SET_MARKER,
 } from "./5-serialize";
@@ -33,3 +34,5 @@ export {
   taskItemPaths,
   taskPathsMatch,
 } from "./6-task-item-paths";
+export { buildTaskBrief } from "./7-build-task-brief";
+export { seedAgentBrief } from "./8-seed-agent-brief";

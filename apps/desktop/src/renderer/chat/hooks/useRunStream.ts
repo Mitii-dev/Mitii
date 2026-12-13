@@ -42,7 +42,7 @@ import { extractTurnTokens, isToolCompleted } from '../turnTokens.js';
 export function useRunStream(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'tokenUsageRef' | 'setTokenUsage' | 'setMessages' | 'setPendingTaskList'
-    | 'setCompletedPlanStepIds' | 'setSuspension' | 'setPendingPlan'
+    | 'setCompletedPlanStepIds' | 'setPendingPlanProgress' | 'setSuspension' | 'setPendingPlan'
     | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingNextActionPrompt'
     | 'setPendingConverge'
   > &
@@ -64,6 +64,7 @@ export function useRunStream(deps: Pick<
     setMessages,
     setPendingTaskList,
     setCompletedPlanStepIds,
+    setPendingPlanProgress,
     setSuspension,
     setPendingPlan,
     setPendingPlanPath,
@@ -100,6 +101,7 @@ export function useRunStream(deps: Pick<
       completedPlanStepIds?: string[];
       nextActionPrompt?: string;
       pendingCount?: number;
+      status?: string;
     }> => {
       let assistant = '';
       let activity: DesktopActivityItem[] = [];
@@ -110,6 +112,7 @@ export function useRunStream(deps: Pick<
       let resultCompletedIds: string[] | undefined;
       let resultNextActionPrompt: string | undefined;
       let resultPendingCount: number | undefined;
+      let resultStatus: string | undefined;
       const mutated = new Set<string>();
       let processMutation = false;
       let usage: TokenUsageState = { ...tokenUsageRef.current, live: true };
@@ -169,6 +172,49 @@ export function useRunStream(deps: Pick<
               if (ids.length > 0) {
                 setCompletedPlanStepIds(new Set(ids));
               }
+            }
+            const liveProgress = extractPlanFromRunResult({
+              progress: {
+                planCompletedCount:
+                  typeof eventRecord.planCompletedCount === 'number'
+                    ? eventRecord.planCompletedCount
+                    : 0,
+                planTotalCount:
+                  typeof eventRecord.planTotalCount === 'number'
+                    ? eventRecord.planTotalCount
+                    : 0,
+                doneCount:
+                  typeof eventRecord.completedCount === 'number'
+                    ? eventRecord.completedCount
+                    : 0,
+                pendingCount: liveList
+                  ? liveList.items.filter(
+                      (item) =>
+                        item.status === 'pending' || item.status === 'active',
+                    ).length
+                  : 0,
+                ...(typeof eventRecord.activePhaseId === 'string'
+                  ? { activePhaseId: eventRecord.activePhaseId }
+                  : {}),
+                ...(Array.isArray(eventRecord.completedPhaseIds)
+                  ? { completedPhaseIds: eventRecord.completedPhaseIds }
+                  : {}),
+                ...(typeof eventRecord.phaseStatus === 'string'
+                  ? { phaseStatus: eventRecord.phaseStatus }
+                  : {}),
+                ...(Array.isArray(eventRecord.phases)
+                  ? { phases: eventRecord.phases }
+                  : {}),
+              },
+            }).progress;
+            if (
+              liveProgress &&
+              (liveProgress.activePhaseId ||
+                (liveProgress.completedPhaseIds?.length ?? 0) > 0 ||
+                (liveProgress.phases?.length ?? 0) > 0 ||
+                liveProgress.phaseStatus)
+            ) {
+              setPendingPlanProgress(liveProgress);
             }
           }
           const tokens = extractTurnTokens(line.event);
@@ -251,6 +297,12 @@ export function useRunStream(deps: Pick<
               setSuspension(nextSuspension);
             }
           }
+          resultStatus =
+            line.result &&
+            typeof line.result === 'object' &&
+            typeof (line.result as { status?: unknown }).status === 'string'
+              ? (line.result as { status: string }).status
+              : undefined;
           const extracted = extractPlanFromRunResult(line.result);
           resultPlan = extracted.plan;
           resultPlanStrategy = extracted.planStrategy;
@@ -274,6 +326,9 @@ export function useRunStream(deps: Pick<
           }
           if (resultCompletedIds?.length) {
             setCompletedPlanStepIds(new Set(resultCompletedIds));
+          }
+          if (extracted.progress) {
+            setPendingPlanProgress(extracted.progress);
           }
           if (options?.persistDesk === false) {
             setPendingNextActionPrompt(null);
@@ -324,6 +379,7 @@ export function useRunStream(deps: Pick<
         ...(typeof resultPendingCount === 'number'
           ? { pendingCount: resultPendingCount }
           : {}),
+        ...(resultStatus ? { status: resultStatus } : {}),
       };
     },
     [],

@@ -259,12 +259,36 @@ function uniqueNonEmpty(values: readonly string[]): string[] {
  * Decide whether a stored plan should be handed to Agent mode as approvedPlan.
  * Only agent mode consumes a pending plan; ask/plan leave it untouched.
  */
+export function agentAskContinuesPlan(
+  message: string,
+  plan?: { objective?: string } | null,
+): boolean {
+  const text = message.toLowerCase();
+  if (
+    /\b(implement the (approved|pending) plan|continue the|keep going|finish remaining|next phase|same files)\b/.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+  const objective = plan?.objective?.trim().toLowerCase() ?? '';
+  return objective.length >= 8 && text.includes(objective);
+}
+
 export function resolvePlanHandoff(options: {
   mode: AgentCarryMode;
   pendingPlan: unknown;
+  message?: string;
 }): PlanArtifact | undefined {
   if (options.mode !== 'agent') return undefined;
-  return parsePendingPlan(options.pendingPlan);
+  const plan = parsePendingPlan(options.pendingPlan);
+  if (
+    options.message !== undefined &&
+    !agentAskContinuesPlan(options.message, plan)
+  ) {
+    return undefined;
+  }
+  return plan;
 }
 
 /**

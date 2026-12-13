@@ -40,7 +40,7 @@ describe("assessDiscoveryProgress", () => {
     expect(refined.progressPct).toBeGreaterThanOrEqual(75);
   });
 
-  it("falls back to heuristic when the model returns empty content", async () => {
+  it("reports an unscored assessment (no invented percent or gaps) when the model returns empty content", async () => {
     const llm = {
       capabilities: {},
       async *complete() {
@@ -51,21 +51,39 @@ describe("assessDiscoveryProgress", () => {
 
     const result = await assessDiscoveryProgress({
       llm: llm as never,
-      objective: "migrate mitii-bench case layout",
+      objective: "migrate the layout",
       filesRead: [
-        { path: "packages/runner/src/loader.js" },
-        { path: "packages/runner/src/catalog.js" },
+        { path: "lib/loader.js" },
+        { path: "lib/catalog.js" },
         { path: "docs/AUTHORING.md" },
-        { path: "packages/schema/src/task.js" },
       ],
-      searchHits: [{ path: "cases/**/task.yaml" }],
+      searchHits: [{ path: "items/**/task.yaml" }],
       afterHardCap: true,
     });
 
     expect(result.reasonCodes).toContain("discovery_progress_assess_empty");
-    expect(result.reasonCodes).toContain("discovery_progress_assess_heuristic");
-    expect(result.progressPct).toBeGreaterThan(0);
+    expect(result.reasonCodes).toContain("discovery_progress_unscored");
+    expect(result.scored).toBe(false);
     expect(result.readyToDraft).toBe(false);
-    expect(result.gaps.length).toBeGreaterThan(0);
+    expect(result.gaps).toEqual([]);
+  });
+
+  it("covers bare-root gaps from the observed evidence, not from a fixed directory list", () => {
+    const refined = refineAssessmentAgainstEvidence(
+      {
+        progressPct: 60,
+        readyToDraft: false,
+        gaps: ["widgets/", "services/billing"],
+      },
+      {
+        filesRead: [
+          { path: "widgets/a.ts" },
+          { path: "widgets/b.ts" },
+          { path: "services/billing/index.ts" },
+        ],
+        searchHits: [],
+      },
+    );
+    expect(refined.gaps).toEqual([]);
   });
 });

@@ -98,11 +98,11 @@ export async function handleResume(
   if (record.planDecision) {
     resume.planDecision = {
       decision: record.planDecision.decision,
-      ...(record.planDecision.clearContextOnBuild === true
-        ? { clearContextOnBuild: true }
+      ...(typeof record.planDecision.clearContextOnBuild === 'boolean'
+        ? { clearContextOnBuild: record.planDecision.clearContextOnBuild }
         : {}),
-      ...(record.planDecision.livingPlanReviseEnabled === true
-        ? { livingPlanReviseEnabled: true }
+      ...(typeof record.planDecision.livingPlanReviseEnabled === 'boolean'
+        ? { livingPlanReviseEnabled: record.planDecision.livingPlanReviseEnabled }
         : {}),
     };
   }
@@ -114,6 +114,9 @@ export async function handleResume(
         ? { guidance: record.continueDecision.guidance }
         : {}),
     };
+  }
+  if (typeof record.savedPlanPath === 'string' && record.savedPlanPath.trim()) {
+    resume.savedPlanPath = record.savedPlanPath.trim();
   }
   if (typeof record.approvalPreset === 'string') {
     resume.approvalMode = resolveApprovalPreset(record.approvalPreset)

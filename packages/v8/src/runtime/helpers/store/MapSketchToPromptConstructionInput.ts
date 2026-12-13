@@ -16,10 +16,13 @@ import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { TaskList } from "../../../modules/task-list";
 import {
   getPhase,
+  nextPhaseTitle,
   serializePlanExecutionPack,
   type CampaignState,
 } from "../campaign";
 import { formatTaskListForBriefcase } from "../task/FormatTaskListForBriefcase";
+import { buildCarryBriefContext } from "../campaign/BuildCarryBriefContext";
+import { executeMessageForApprovedPlan } from "../plan/BuildApprovedPlanExecuteMessage";
 
 const EVIDENCE = new Set([
   "diagnostics",
@@ -87,6 +90,18 @@ export function mapSketchToPromptConstructionInput(input: {
   /** When present on execute, prefer getPhase mini-pack over full desk dump (W8). */
   planArtifact?: PlanArtifact;
   campaignState?: CampaignState;
+  phaseAllocation?: import("../campaign/CarryTaskBrief").CarryTaskBriefAllocation;
+  completedOutcomes?: ReadonlyArray<{
+    phaseId: string;
+    notes?: readonly string[];
+    keyOutcomes?: readonly string[];
+  }>;
+  savedPlanPath?: string;
+  taskEvidence?: {
+    readPaths?: readonly string[];
+    writtenPaths?: readonly string[];
+    lastVerify?: string;
+  };
 }): PromptConstructionInput {
   const route = mapRoute(input.decision.route);
   const evidence = mapEvidence(
@@ -126,6 +141,21 @@ export function mapSketchToPromptConstructionInput(input: {
   const taskFmt = formatTaskListForBriefcase(input.taskList, {
     allowTodoTool: input.allowTodoTool,
     hasPlanArtifact: input.hasPlanArtifact,
+    ...(input.phaseAllocation ? { allocation: input.phaseAllocation } : {}),
+    ...(nextPhaseTitle(input.planArtifact, input.campaignState)
+      ? {
+          nextPhaseTitle: nextPhaseTitle(
+            input.planArtifact,
+            input.campaignState,
+          ),
+        }
+      : {}),
+    briefContext: buildCarryBriefContext({
+      campaign: input.campaignState,
+      plan: input.planArtifact,
+      savedPlanPath: input.savedPlanPath,
+      evidence: input.taskEvidence,
+    }),
   });
   const pinnedPaths = input.contextBundle?.pinnedPaths ?? [];
   const focusPaths = input.contextBundle?.focusPaths ?? [];
@@ -229,18 +259,26 @@ export function mapSketchToPromptConstructionInput(input: {
           plan: input.planArtifact,
           campaign: input.campaignState,
           n: "active",
+          completedOutcomes: input.completedOutcomes,
         })
       : undefined;
-  const packText = pack ? serializePlanExecutionPack(pack) : undefined;
-  // Prefer phase mini-pack on execute; desk promptBlock remains for plan dig / no plan.
-  const planText = packText ?? taskFmt.promptBlock;
+  const packText = pack
+    ? serializePlanExecutionPack(pack, input.savedPlanPath)
+    : undefined;
+  const planText = [packText, taskFmt.promptBlock]
+    .filter((part): part is string => Boolean(part))
+    .join("\n\n") || undefined;
   const tokens = Math.max(4_096, input.contextWindowTokens ?? 80_000);
   const maxOut = Math.min(8_192, Math.max(256, Math.floor(tokens * 0.1)));
 
   return {
     schemaVersion: PROMPT_CONSTRUCTION_SCHEMA_VERSION,
     decision,
-    userMessage: input.message,
+    userMessage: executeMessageForApprovedPlan({
+      message: input.message,
+      route: mapRoute(input.decision.route),
+      ...(input.planArtifact ? { plan: input.planArtifact } : {}),
+    }),
     conversation: (input.conversation ?? []).map((m) => ({
       role: (m.role === "assistant" || m.role === "system" || m.role === "tool"
         ? m.role

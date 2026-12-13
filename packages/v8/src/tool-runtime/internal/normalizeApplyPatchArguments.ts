@@ -4,6 +4,8 @@
  * 2) `patches` as a JSON string instead of an array
  * 3) `expectedHash: null` (Zod optional string rejects null)
  * 4) `replaceAll: "true"` / `"false"` instead of a real boolean
+ * 5) A top-level `path` beside `patches[]` whose entries omit their own `path`
+ *    (the top-level path becomes the default for those entries)
  *
  * Normalize those shapes before schema validation so recoverable calls succeed.
  */
@@ -63,6 +65,42 @@ function sanitizePatchEntry(value: unknown): unknown {
     }
   }
   return entry;
+}
+
+const PATH_ALIASES = [
+  "path",
+  "filePath",
+  "file_path",
+  "file",
+  "filename",
+  "target",
+] as const;
+
+/** Removes top-level path aliases (the contract is strict) and returns the first one. */
+function takeTopLevelPatchPath(args: Record<string, unknown>): string | undefined {
+  let found: string | undefined;
+  for (const key of PATH_ALIASES) {
+    const value = args[key];
+    if (typeof value === "string") {
+      if (!found && value.trim().length > 0) {
+        found = normalizeCiWorkflowPath(value.trim());
+      }
+      delete args[key];
+    }
+  }
+  return found;
+}
+
+function withDefaultPath(entry: unknown, defaultPath: string | undefined): unknown {
+  if (!defaultPath || !entry || typeof entry !== "object" || Array.isArray(entry)) {
+    return entry;
+  }
+  const record = entry as Record<string, unknown>;
+  const hasPath = PATH_ALIASES.some((key) => {
+    const value = record[key];
+    return typeof value === "string" && value.trim().length > 0;
+  });
+  return hasPath ? entry : { ...record, path: defaultPath };
 }
 
 export function normalizeApplyPatchArguments(value: unknown): unknown {
@@ -130,7 +168,10 @@ export function normalizeApplyPatchArguments(value: unknown): unknown {
   }
 
   if (Array.isArray(args.patches)) {
-    args.patches = args.patches.map(sanitizePatchEntry);
+    const defaultPath = takeTopLevelPatchPath(args);
+    args.patches = args.patches.map((entry) =>
+      sanitizePatchEntry(withDefaultPath(entry, defaultPath)),
+    );
   }
 
   return args;

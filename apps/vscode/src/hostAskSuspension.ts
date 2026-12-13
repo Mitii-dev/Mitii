@@ -175,6 +175,7 @@ export async function resolveSuspensionNative(
     );
     if (!choice) return 'stop';
     const approved = choice.label === 'Build';
+    const savedPlanPath = resultToSuspension(result)?.plan?.savedPlanPath?.trim();
     return {
       schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
       runId: result.runId,
@@ -185,6 +186,7 @@ export async function resolveSuspensionNative(
           ? { clearContextOnBuild: true, livingPlanReviseEnabled: true }
           : {}),
       },
+      ...(approved && savedPlanPath ? { savedPlanPath } : {}),
     };
   }
 

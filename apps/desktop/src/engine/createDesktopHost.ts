@@ -369,7 +369,20 @@ export async function createHostDesktopClient(
       readMcpSettingsFromDisk(cwd),
       cwd,
     ),
-    ...(memoryOn ? { memory: { semanticIndex } } : {}),
+    ...(memoryOn
+      ? {
+          memory: {
+            semanticIndex,
+            operatingMap: {
+              currentRun: '.mitii',
+              logs: '.mitii/logs',
+              plans: '.mitii/plans',
+              chatHistory: '.mitii/desktop-chat-history.json',
+              modelIo: '.mitii/logs',
+            },
+          },
+        }
+      : {}),
     repositoryContext: ({ repositoryState, workspaceRoot, git }) =>
       createHostRepositoryContext({
         repositoryState,

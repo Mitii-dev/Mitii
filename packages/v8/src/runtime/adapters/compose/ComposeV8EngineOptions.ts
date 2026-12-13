@@ -46,6 +46,14 @@ export interface ComposeV8EngineOptions {
   memoryStore?: MemoryStorePort;
   /** Optional embeddings for hybrid memory retrieve. */
   memoryEmbedding?: MemoryEmbeddingPort;
+  /** Host-registered operating locators. Relative names, never required absolute paths. */
+  operatingMap?: {
+    currentRun?: string;
+    logs?: string;
+    plans?: string;
+    chatHistory?: string;
+    modelIo?: string;
+  };
   /**
    * When true (default), wire the generic Planning facade.
    * Set false only for tests that intentionally skip structured plans.

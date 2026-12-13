@@ -23,6 +23,7 @@ import { buildPlanFingerprint } from "../helpers/build/CheckPlanFreshness";
 import { readStoreSnapshotFromCheckpoint } from "../helpers/checkpoint/ReadStoreSnapshotFromCheckpoint";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import { steerPlanArtifact } from "../helpers/plan";
+import { buildApprovedPlanExecuteMessage } from "../helpers/plan/BuildApprovedPlanExecuteMessage";
 import {
   planArtifactSchema,
   type PlanArtifact,
@@ -60,6 +61,7 @@ export async function executeRuntimeResume(
     clearContextOnBuild: input.clearContextOnBuild,
     livingPlanReviseEnabled: input.livingPlanReviseEnabled,
     planSteer: input.planSteer,
+    savedPlanPath: input.savedPlanPath,
   });
   const decision = parsed.decision ?? "continue";
   const plan = mapResumeDecision(
@@ -221,7 +223,8 @@ export async function executeRuntimeResume(
   const clearContextCodes: string[] = [];
   if (
     decision === "approve" &&
-    parsed.clearContextOnBuild === true &&
+    parsed.target === "plan" &&
+    parsed.clearContextOnBuild !== false &&
     hydrateSnapshot
   ) {
     const cleared = applyClearContextOnBuild({
@@ -239,7 +242,7 @@ export async function executeRuntimeResume(
     decision === "approve" &&
     parsed.target === "plan" &&
     hydrateSnapshot &&
-    parsed.livingPlanReviseEnabled === true
+    parsed.livingPlanReviseEnabled !== false
   ) {
     hydrateSnapshot = {
       ...hydrateSnapshot,
@@ -304,10 +307,41 @@ export async function executeRuntimeResume(
     }
   }
 
+  const approvedPlan =
+    decision === "approve" && parsed.target === "plan"
+      ? (hydrateSnapshot?.slices.planArtifact as PlanArtifact | undefined)
+      : undefined;
+  const executeMessage = approvedPlan
+    ? buildApprovedPlanExecuteMessage({
+        originalMessage: message,
+        objective: approvedPlan.objective,
+      })
+    : message;
+
+  const resumedPlanPath = parsed.savedPlanPath?.trim();
+  if (resumedPlanPath && hydrateSnapshot) {
+    hydrateSnapshot = {
+      ...hydrateSnapshot,
+      slices: {
+        ...hydrateSnapshot.slices,
+        savedPlanPath: resumedPlanPath,
+      },
+    };
+  }
+
+  // A resume continues the suspended run. Every approving or continuing
+  // decision keeps the live desk — a mutation approval mid-phase must not
+  // reassess the original ask as "new" (that wipes the desk and replants
+  // phase 1). Steer, reject, and clarification answers start their own turn.
+  const resumeTurnKind = resumeKeepsCampaignDesk(decision)
+    ? ("continue" as const)
+    : undefined;
+
   const result = await executeRuntimeStart({
     start: {
       runId: parsed.runId,
-      message,
+      message: executeMessage,
+      ...(resumeTurnKind ? { turnKind: resumeTurnKind } : {}),
     },
     mode,
     runId: parsed.runId,
@@ -340,6 +374,13 @@ export async function executeRuntimeResume(
       "runtime_resume_completed",
     ],
   });
+}
+
+/** Decisions that proceed with the suspended run's open desk. */
+export function resumeKeepsCampaignDesk(
+  decision: NonNullable<RuntimeResumeInput["decision"]> | "continue",
+): boolean {
+  return decision === "continue" || decision === "approve";
 }
 
 function mapResumeDecision(

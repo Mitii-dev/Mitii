@@ -25,6 +25,10 @@ import {
   normalizePositiveInteger,
 } from "../helpers/http";
 import {
+  mapEffortToSupported,
+  parseReasoningEffortRejection,
+} from "../helpers/reasoningEffort";
+import {
   formatOpenAiMessage,
   mapOpenAiFinishReason,
   mapOpenAiUsage,
@@ -96,6 +100,10 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
     OpenAiCompatibleLlmPortConfig;
 
   private readonly fetchImpl: typeof fetch;
+  /** Levels the provider reported it accepts (learned from a 400). */
+  private supportedEfforts: string[] | undefined;
+  /** Provider rejected `reasoning_effort` outright. */
+  private omitReasoningEffort = false;
   private readonly maxRetries: number;
   private readonly initialBackoffMs: number;
   private readonly maxBackoffMs: number;
@@ -161,6 +169,9 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
       supportsForcedToolChoice:
         config.capabilities?.supportsForcedToolChoice ??
         MODEL_GATEWAY_DEFAULTS.SUPPORTS_FORCED_TOOL_CHOICE,
+      ...(config.capabilities?.reasoningOffBody
+        ? { reasoningOffBody: config.capabilities.reasoningOffBody }
+        : {}),
       ...(config.capabilities?.agenticTier
         ? { agenticTier: config.capabilities.agenticTier }
         : {}),
@@ -180,6 +191,41 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
     }
 
     const normalized = modelRequestSchema.parse(request);
+    // A provider that rejects `reasoning_effort` is asked again once, with the
+    // level mapped to what it supports (or without the field).
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let relearned = false;
+      for await (const event of this.completeOnce(normalized, context)) {
+        if (
+          attempt === 0 &&
+          event.type === "failed" &&
+          this.learnEffortFromRejection(event.error.message)
+        ) {
+          relearned = true;
+          break;
+        }
+        yield event;
+      }
+      if (!relearned) return;
+    }
+  }
+
+  private learnEffortFromRejection(message: string | undefined): boolean {
+    const decision = parseReasoningEffortRejection(message);
+    if (!decision) return false;
+    if (decision.kind === "levels") {
+      this.supportedEfforts = decision.levels;
+      this.omitReasoningEffort = false;
+    } else {
+      this.omitReasoningEffort = true;
+    }
+    return true;
+  }
+
+  private async *completeOnce(
+    normalized: ModelRequest,
+    context?: ModelCallContext,
+  ): AsyncIterable<ModelEvent> {
     const stream = normalized.stream !== false;
 
     yield* completeWithHttpRetry({
@@ -240,6 +286,17 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
     }
 
     return headers;
+  }
+
+  private assignReasoningEffort(
+    body: Record<string, unknown>,
+    requested: string,
+  ): void {
+    if (this.omitReasoningEffort) return;
+    const level = this.supportedEfforts
+      ? mapEffortToSupported(requested, this.supportedEfforts)
+      : requested;
+    if (level) body.reasoning_effort = level;
   }
 
   private buildBody(
@@ -311,8 +368,13 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
     if (request.reasoning?.enabled) {
       body.include_reasoning = true;
       if (request.reasoning.effort !== "none") {
-        body.reasoning_effort = request.reasoning.effort;
+        this.assignReasoningEffort(body, request.reasoning.effort);
       }
+    } else if (
+      request.reasoning?.enabled === false &&
+      this.capabilities.reasoningOffBody
+    ) {
+      Object.assign(body, this.capabilities.reasoningOffBody);
     }
 
     return body;

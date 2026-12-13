@@ -21,7 +21,6 @@ export function evaluateOnBudgetGate(input: {
   if (
     !input.budgetHardWall &&
     !input.stalledOrBlocked &&
-    !input.incompleteProgress &&
     !input.providerUnavailable
   ) {
     return undefined;

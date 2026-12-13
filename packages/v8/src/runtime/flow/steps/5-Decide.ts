@@ -8,7 +8,11 @@ import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import { selectRouteBody } from "../../helpers/routes";
 import type { RouteBodyPlan } from "../../helpers/routes";
-import { getPhase, type CampaignState } from "../../helpers/campaign";
+import {
+  getPhase,
+  notebookOutcomesFromStore,
+  type CampaignState,
+} from "../../helpers/campaign";
 import { scopesFromVerdict } from "../../helpers/grant/ScopesFromVerdict";
 import { hasOpenExecutionChecklist } from "../../helpers/task";
 import { captureVerificationBaseline } from "../../helpers/verify/CaptureVerificationBaseline";
@@ -119,6 +123,7 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
           plan: planArtifact,
           campaign: campaignState,
           n: "active",
+          completedOutcomes: notebookOutcomesFromStore(ctx.store),
         })
       : undefined;
   const mcpIds = [

@@ -16,6 +16,7 @@ import {
   shouldRunPlanPipeline,
   type PlanPhaseTelemetry,
 } from "../../helpers/plan";
+import { createWorkspaceWriteTargetPort } from "../../adapters/plan/CreateWorkspaceWriteTargetPort";
 import { buildPlanningInputFromRuntime } from "../../helpers/plan/BuildPlanningInputFromRuntime";
 import { recallPlanMemoryFacts } from "../../helpers/plan/recallPlanMemoryFacts";
 import { recallPlanContextNotes } from "../../helpers/plan/recallPlanContextNotes";
@@ -171,8 +172,12 @@ export async function planPipeline(
     ctx.store.setSlice("discoveryBrief", discoveryBrief);
   }
 
+  const planWorkspaceRoot = ctx.input.host?.cwd;
   const planning = new PlanningPipeline({
     llm: ctx.deps?.planningLlm,
+    ...(planWorkspaceRoot
+      ? { writeTargets: createWorkspaceWriteTargetPort(planWorkspaceRoot) }
+      : {}),
   });
   const focusPaths = [
     ...(pack?.scope.focusPaths ?? []),
@@ -204,6 +209,7 @@ export async function planPipeline(
       deps: ctx.deps,
       plan: artifact,
       brief: discoveryBrief,
+      workspaceRoot: ctx.input.host?.cwd,
       runId: ctx.store.getStore().runId,
     });
   }
@@ -232,11 +238,25 @@ export async function planPipeline(
     clearedWeak: false,
     reasonCodes: ["tasklist_derive_deferred"],
   };
-  if (ctx.mode === "agent" || decision.route === "plan") {
+  const awaitsBuild =
+    ctx.mode === "plan" ||
+    decision.route === "plan" ||
+    decision.planGate === "required_before_execute";
+  if (awaitsBuild) {
+    if (
+      currentDesk?.purpose === "discovery" ||
+      currentDesk?.source === "discovery"
+    ) {
+      ctx.store.setSlice("taskList", undefined);
+    }
+    derived = {
+      ...derived,
+      reasonCodes: ["tasklist_derive_deferred_until_build"],
+    };
+  } else if (ctx.mode === "agent" || decision.route === "plan") {
     derived = materializeExecutionDesk({
       plan: artifact,
-      seedText:
-        artifact?.objective?.trim() || pack?.request?.text?.trim() || undefined,
+      seedText: artifact ? undefined : pack?.request?.text?.trim() || undefined,
       maxTasks: ctx.store.getSlice<{ taskList?: { maxTasks?: number } }>(
         "windowPolicy",
       )?.taskList?.maxTasks,

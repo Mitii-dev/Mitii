@@ -12,6 +12,10 @@ import {
   collectConcretePlanStepCandidates,
   resolveActivePlanPhaseId,
 } from "./3-derive-from-plan";
+import {
+  isVerificationPhaseName,
+  ownerPhaseIdForVerificationStep,
+} from "../../helpers/PlanPhaseOrder";
 
 /**
  * Stream unused plan steps onto the live list after earlier items complete.
@@ -32,7 +36,11 @@ export function refillTaskListFromPlan(params: {
   }
 
   // Stay on the current phase window; advance to the next heavy unit when empty.
-  const activePhaseId = resolveActivePhaseFromDesk(params.current, params.plan);
+  const activePhaseId = resolveActivePhaseFromDesk(
+    params.current,
+    params.plan,
+    params.completedStepIds,
+  );
   let candidates = collectConcretePlanStepCandidates(params.plan, {
     phaseId: activePhaseId ?? undefined,
     completedStepIds: params.completedStepIds,
@@ -130,6 +138,7 @@ function buildIncomingItem(
   return {
     ...buildTaskItem({
       phaseName: candidate.phase.name,
+      phaseId: candidate.ownerPhaseId ?? candidate.phase.id,
       step: candidate.step,
       index: existing.length,
       existing,
@@ -149,25 +158,41 @@ function sameIds(left: readonly TaskItem[], right: readonly TaskItem[]): boolean
 function resolveActivePhaseFromDesk(
   current: TaskList,
   plan: PlanArtifact,
+  completedStepIds?: readonly string[],
 ): string | undefined {
+  const openItems = current.items.filter(
+    (item) => !isTerminalTaskStatus(item.status),
+  );
+  const openOwner = openItems.find((item) => item.phaseId)?.phaseId;
+  if (openOwner) {
+    const ownerPhase = plan.phases.find((phase) => phase.id === openOwner);
+    if (ownerPhase && !isVerificationPhaseName(ownerPhase.name)) {
+      return ownerPhase.id;
+    }
+  }
   const openRefs = new Set(
-    current.items
-      .filter((item) => !isTerminalTaskStatus(item.status))
+    openItems
       .map((item) => item.sourceRef)
       .filter((id): id is string => Boolean(id)),
   );
   if (openRefs.size > 0) {
     for (const phase of plan.phases) {
-      if (phase.steps.some((step) => openRefs.has(step.id))) {
-        return phase.id;
+      const openSteps = phase.steps.filter((step) => openRefs.has(step.id));
+      if (openSteps.length === 0) continue;
+      if (isVerificationPhaseName(phase.name)) {
+        const owner = ownerPhaseIdForVerificationStep(plan, openSteps[0]!);
+        if (owner) return owner;
       }
+      return phase.id;
     }
   }
   const doneRefs = current.items
     .filter((item) => isTerminalTaskStatus(item.status))
     .map((item) => item.sourceRef)
     .filter((id): id is string => Boolean(id));
-  return resolveActivePlanPhaseId(plan, { completedStepIds: doneRefs });
+  return resolveActivePlanPhaseId(plan, {
+    completedStepIds: [...doneRefs, ...(completedStepIds ?? [])],
+  });
 }
 
 function unchanged(current: TaskList): TaskListApplyResult {

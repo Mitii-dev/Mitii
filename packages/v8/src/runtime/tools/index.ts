@@ -9,3 +9,8 @@ export { classifyToolEffect } from "./ClassifyToolEffect";
 export type { ToolEffectClass } from "./ClassifyToolEffect";
 export { needsMutationApproval } from "./NeedsMutationApproval";
 export { toModelToolSurface } from "./ToModelToolSurface";
+export {
+  PHASE_OUTCOME_TOOL_DEFINITION,
+  PHASE_OUTCOME_TOOL_NAME,
+  isPhaseOutcomeToolName,
+} from "./PhaseOutcomeTool";

@@ -560,8 +560,9 @@ describe('MitiiClient contract', () => {
 
     const agent = client.start({ prompt: 'fix it', mode: 'agent' });
     const agentResult = await agent.result;
-    expect(agentResult.status).toBe('suspended');
-    expect(agentResult.route).toBe('clarify');
+    expect(agentResult.status).toBe('completed');
+    expect(agentResult.route).not.toBe('clarify');
+    expect(agentResult.suspension?.kind).not.toBe('plan_approval_required');
   });
 
   it('startPath engine is hard-deleted and resolves to runtime shell', async () => {
@@ -634,7 +635,8 @@ describe('MitiiClient contract', () => {
       prompt: 'fix it',
       mode: 'agent',
     });
-    expect(shell.status).toBe('suspended');
-    expect(shell.route).toBe('clarify');
+    expect(shell.status).toBe('completed');
+    expect(shell.route).not.toBe('clarify');
+    expect(shell.suspension?.kind).not.toBe('plan_approval_required');
   });
 });

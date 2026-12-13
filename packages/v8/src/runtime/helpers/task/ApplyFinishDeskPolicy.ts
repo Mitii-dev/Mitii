@@ -56,7 +56,7 @@ export function applyFinishDeskPolicy(input: {
   mode: "ask" | "plan" | "agent";
   sealRepair: boolean;
   verifyPassed: boolean;
-  finishStatus: "completed" | "cancelled" | "suspended" | "failed";
+  finishStatus: "completed" | "cancelled" | "suspended" | "failed" | "partially_completed";
   agentEvidence?: AgentVerifyEvidence;
   runnerStatus?: string;
   runnerReasonCodes?: readonly string[];

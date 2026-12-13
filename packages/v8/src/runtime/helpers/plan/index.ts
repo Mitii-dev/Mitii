@@ -40,6 +40,7 @@ export {
   materializeExecutionDesk,
   reconcileExecutionDeskOnFinish,
 } from "./MaterializeExecutionDesk";
+export { ensureExecuteDeskFromPlan } from "./EnsureExecuteDeskFromPlan";
 export type {
   MaterializeExecutionDeskInput,
   MaterializeExecutionDeskResult,

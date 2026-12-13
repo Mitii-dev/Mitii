@@ -10,6 +10,8 @@ export interface RuntimeSessionCarry {
   priorRoute?: string;
   priorTaskBand?: string;
   endingPosture?: EndingPosture;
+  /** Memory slice selected on the previous turn for this session. */
+  selectedMemoryFacts?: Array<{ id: string; content: string }>;
   updatedAtMs: number;
 }
 

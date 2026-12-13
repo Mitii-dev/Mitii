@@ -407,17 +407,30 @@ button.md-file-link.md-inline-code:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 9px;
-  border: 1px solid color-mix(in srgb, var(--mitii-accent) 26%, var(--mitii-border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--mitii-accent) 7%, var(--mitii-panel));
+  padding: 6px 10px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg, 6px);
+  background: var(--mitii-panel);
   flex-shrink: 0;
-  box-shadow: 0 1px 0 color-mix(in srgb, #fff 4%, transparent) inset;
+  box-shadow: var(--mitii-shadow-soft);
+  font-family: var(--mitii-font-ui);
 }
 
 .pending-plan-banner__text {
   font-size: 12px;
   color: var(--mitii-text);
+}
+
+.pending-plan-banner__count {
+  font-family: var(--mitii-font-mono);
+  font-size: 12px;
+  color: var(--mitii-muted);
+}
+
+.pending-plan-banner button:focus-visible,
+.plan-follow button:focus-visible {
+  outline: 2px solid var(--mitii-accent);
+  outline-offset: 2px;
 }
 
 .pending-plan-banner__actions {

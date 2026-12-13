@@ -78,6 +78,7 @@ export function composeAgentEngine(
     verification: options.verification,
     workspaceId: options.workspaceId,
     workspaceRoot: options.workspaceRoot,
+    operatingMap: options.operatingMap,
   });
   const checkpointStore =
     options.checkpointStore ?? new InMemoryRunCheckpointStore();

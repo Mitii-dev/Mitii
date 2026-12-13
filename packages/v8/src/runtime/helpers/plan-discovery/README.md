@@ -19,13 +19,13 @@ Bounded readonly discovery before PlanningPipeline (S3A-DISCOVER).
 
 Plan live research (`preferLiveResearch`) sets `keepDiggingUntilFloor`:
 
-Each dig turn runs a short LLM progress assessor (`progressPct` 0–100, `readyToDraft`, `gaps`). Progress is streamed as a reasoning preview. After a hard cap, one final assess call records remaining gaps.
+Each dig turn runs a short LLM progress assessor (`progressPct` 0–100, `readyToDraft`, `gaps`). Progress is streamed as a reasoning preview. After a hard cap, one final assess call records remaining gaps. The assessor is memoized on coverage (files read + search hits): a turn that adds no new evidence reuses the last verdict (`discovery_progress_memoized`). Whole-file re-reads of a path already read by the dig loop are answered locally, and gap coverage is derived from observed paths — no repository layout is assumed.
 
 | Stop when | Meaning |
 |---|---|
 | LLM ready | `readyToDraft` + progress ≥ ready bar + dig-loop floor (`countDigLoopReads`) → draft |
 | Stagnation | Idle with no new dig-loop evidence after `maxIdleTurns + idleNeedReadsDeferral` |
-| Soft numeric floor | Fallback only when the assessor is unavailable |
+| Soft numeric floor | Used when the assessor returns nothing usable (`scored: false` — no percent or gaps are invented) |
 | Safety ceiling | `resolveKeepDiggingSafetyLimits` — runaway guard only, not “draft because N turns elapsed” |
 
 **Plan keepDigging:** soft `DiscoveryPassBudget` turn counts are guidance. Dig continues until ready (or stagnation). Soft turn expiry must not force a hollow draft.

@@ -11,9 +11,20 @@ import {
   retrieveEnrichMaterials,
   sectionBudgetsFromWindowPolicy,
 } from "../../helpers/enrich";
-import { getPhase, type CampaignState } from "../../helpers/campaign";
+import {
+  ensurePhaseAllocation,
+  phaseAllocationLimitsFromExecuteBudget,
+  planCampaignAllocationLimits,
+  getPhase,
+  notebookOutcomesFromStore,
+  startTaskCampaign,
+  type CampaignState,
+  type PhaseAllocationState,
+} from "../../helpers/campaign";
+import { ensureExecuteDeskFromPlan } from "../../helpers/plan/EnsureExecuteDeskFromPlan";
 import { selectBriefcaseHandoffPeaks } from "../../helpers/handoff";
 import { resolveOrientDepth } from "../../helpers/orient";
+import { selectedMemoryFactsFromItems } from "../../helpers/memory/SelectedMemoryFacts";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 
 /** @deprecated Prefer ContextBundle from contracts/enrich. */
@@ -57,10 +68,18 @@ export function enrichContext(
       memoryFacts: opts?.memoryFacts,
     });
     ctx.store.setSlice("contextBundle", bundle);
+    ctx.store.setSlice(
+      "selectedMemoryFacts",
+      selectedMemoryFactsFromItems(bundle.memory?.items),
+    );
     return bundle;
   }
 
   const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
+  ensureExecuteDeskFromPlan({
+    store: ctx.store,
+    route: decision?.route,
+  });
   const campaignState = ctx.store.getSlice<CampaignState>("campaignState");
   const phasePack =
     planArtifact && decision?.route === "execute"
@@ -68,6 +87,7 @@ export function enrichContext(
           plan: planArtifact,
           campaign: campaignState,
           n: "active",
+          completedOutcomes: notebookOutcomesFromStore(ctx.store),
         })
       : undefined;
   const skillIds = [
@@ -80,7 +100,47 @@ export function enrichContext(
     opts?.skillInstructions ??
     (skillIds.length > 0 ? skillIds.map((id) => `skill:${id}`) : undefined);
 
-  const taskList = ctx.store.getSlice<TaskList>("taskList");
+  let taskList = ctx.store.getSlice<TaskList>("taskList");
+  if (
+    decision?.route === "execute" &&
+    !planArtifact &&
+    !taskList?.items.length &&
+    // An approved mutation already settled the ad-hoc ask on resume; do not
+    // reopen it as a fresh "Current ask" row.
+    ctx.store.getSlice<boolean>("mutationSettledOnResume") !== true
+  ) {
+    const seeded = startTaskCampaign(
+      ctx.input.message,
+      pack?.scope.focusPaths,
+    );
+    if (seeded) {
+      ctx.store.setSlice("taskList", seeded);
+      taskList = seeded;
+    }
+  }
+  if (decision?.route === "execute" && campaignState?.activePhaseId) {
+    const current = ctx.store.getSlice<PhaseAllocationState>("phaseAllocation");
+    const resumePaused = ctx.input.turnKind === "continue";
+    ctx.store.setSlice(
+      "phaseAllocation",
+      ensurePhaseAllocation({
+        current,
+        phaseId: campaignState.activePhaseId,
+        resumePaused,
+        limits: (planArtifact
+          ? planCampaignAllocationLimits
+          : phaseAllocationLimitsFromExecuteBudget)({
+          executeBudget: ctx.store.getSlice<{
+            executeBudget?: { maxModelCalls?: number; maxToolCalls?: number };
+          }>("windowBand")?.executeBudget,
+          run: ctx.store.getSlice<{
+            run?: { maxModelCalls?: number; maxToolCalls?: number };
+          }>("windowPolicy")?.run,
+          grant: decision?.toolGrant?.limits,
+        }),
+      }),
+    );
+  }
   const handoffs = ctx.store.getSlice<TaskHandoffNote[]>("taskHandoffs");
   const planObjective = planArtifact?.objective;
   const peaks = selectBriefcaseHandoffPeaks({
@@ -131,6 +191,10 @@ export function enrichContext(
   }
 
   ctx.store.setSlice("contextBundle", bundle);
+  ctx.store.setSlice(
+    "selectedMemoryFacts",
+    selectedMemoryFactsFromItems(bundle.memory?.items),
+  );
   return bundle;
 }
 
@@ -167,6 +231,7 @@ export async function enrichContextWithRetrieval(
           plan: planArtifact,
           campaign: campaignState,
           n: "active",
+          completedOutcomes: notebookOutcomesFromStore(ctx.store),
         })
       : undefined;
   const skillIds = [
@@ -177,12 +242,32 @@ export async function enrichContextWithRetrieval(
   ];
 
   // S1-GATE — light: pin/focus stubs only; heavy: module retrieve ports.
+  const phaseFiles = [
+    ...(phasePack?.phase.targetRefs ?? []),
+    ...(phasePack?.phase.steps.flatMap((step) => [
+      ...step.targetRefs,
+      ...(step.mustRead ?? []),
+      ...(step.likelyModify ?? []),
+    ]) ?? []),
+  ];
+  const leftoverCampaign =
+    (ctx.store.getSlice<string[]>("leftoverCampaignPaths") ?? []).length > 0;
+  const turnKind = ctx.input.turnKind ?? "new";
   const materials = await retrieveEnrichMaterials({
     ports: depth.depth === "heavy" ? ctx.deps?.enrich : undefined,
     skillIds,
     query: pack?.request?.text ?? ctx.input.message,
-    focusPaths: pack?.scope.focusPaths ?? [],
+    focusPaths: [
+      ...new Set([
+        ...(pack?.scope.focusPaths ?? []),
+        ...(leftoverCampaign && (turnKind === "new" || turnKind === "steer")
+          ? []
+          : phaseFiles),
+      ]),
+    ].slice(0, 16),
     route: decision?.route,
+    indexOnly:
+      leftoverCampaign && (turnKind === "new" || turnKind === "steer"),
     maxSkills: depth.maxSkills,
     maxMemory: depth.maxMemory,
     maxRepo: depth.maxRepo,

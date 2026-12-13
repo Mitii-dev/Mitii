@@ -57,22 +57,16 @@ export async function gatesAfterPlan(
       Boolean(planArtifact?.objective?.trim()) ||
       plan.planExit?.kind === "complete_plan_ready");
 
-  // Plan mode NEVER hollow-clarifies. A drafted (or even thin) artifact goes to
-  // Switch-to-Agent; missing artifact continues without a "Plan needed" card.
-  const hollow = planMode
-    ? false
-    : !planModeReady &&
-      (Boolean(plan.hollowCheck && !plan.hollowCheck.ok) ||
-        (planGate === "required_before_execute" &&
-          planningDepth === "visible" &&
-          !planArtifact));
+  // Hollow plans must not become Plan ready. Concrete visible plans await Build.
+  const hollow =
+    Boolean(plan.hollowCheck && !plan.hollowCheck.ok) ||
+    (!planArtifact &&
+      (planGate === "required_before_execute" || planningDepth === "visible"));
 
-  const hasReadyPlan = planMode
-    ? Boolean(planArtifact)
-    : Boolean(planArtifact) && !hollow;
+  const hasReadyPlan = Boolean(planArtifact) && !hollow;
 
   const planExit =
-    planMode || planModeReady
+    (planMode || planModeReady) && !hollow
       ? resolvePlanExit({
           mode: ctx.mode,
           route: decision.route,
@@ -91,13 +85,28 @@ export async function gatesAfterPlan(
           planRan: true,
         }));
 
-  if (hollow && ctx.mode !== "agent") {
+  if (hollow && ctx.mode === "plan") {
+    ctx.store.setSlice("lastGate", {
+      status: "completed",
+      checkpointSaved: false,
+      reasonCodes: [...planExit.reasonCodes, "gate_hollow_plan_not_ready"],
+      payload: {},
+    });
+    return undefined;
+  }
+
+  const visibleAgentPlan =
+    ctx.mode === "agent" &&
+    (decision.route === "plan" || planningDepth === "visible");
+
+  if (hollow && (ctx.mode !== "agent" || visibleAgentPlan)) {
     const verdict = evaluateGates("after_plan", {
       runId: ctx.store.getStore().runId,
       mode: ctx.mode,
       route: decision.route,
       runDisposition: "clarification_required",
       planGate,
+      planningDepth,
       hollowPlan: true,
       hasReadyPlan: false,
     });
@@ -137,7 +146,7 @@ export async function gatesAfterPlan(
     }
   }
 
-  if (hollow && ctx.mode === "agent") {
+  if (hollow && ctx.mode === "agent" && !visibleAgentPlan) {
     ctx.store.setSlice("lastGate", {
       status: "completed",
       checkpointSaved: false,

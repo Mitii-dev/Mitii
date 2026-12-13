@@ -1,8 +1,14 @@
-/** Known mutate / external tool ids — generic table, not fixture-specific. */
-const MUTATE_TOOLS = new Set([
-  "apply_patch",
+import { WORKSPACE_MUTATION_TOOL_IDS } from "../../modules/decision-policy";
+
+/**
+ * Workspace mutation tools come from the decision-policy family table (the
+ * single owner of tool families), so edits, deletes, and moves all produce
+ * typed mutation evidence, approval checks, and phase-scope checks.
+ * Legacy aliases stay for hosts that still emit them.
+ */
+const MUTATE_TOOLS = new Set<string>([
+  ...WORKSPACE_MUTATION_TOOL_IDS,
   "write_file",
-  "delete_file",
   "rename_file",
   "run_mutating_command",
 ]);

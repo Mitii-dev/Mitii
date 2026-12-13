@@ -24,6 +24,10 @@ export interface EnrichMemoryRetrievalInput {
   query: string;
   focusPaths?: readonly string[];
   maxItems?: number;
+  route?: string;
+  fileHashes?: Record<string, string>;
+  /** New asks after a finished campaign keep the stable index only. */
+  indexOnly?: boolean;
 }
 
 export interface EnrichMemoryRetrievalResult {

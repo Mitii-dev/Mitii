@@ -186,4 +186,21 @@ describe("coerceArgumentsToSchema apply_patch arrays", () => {
       ],
     });
   });
+
+  it("uses a top-level path as the default for patches that omit one", () => {
+    const normalized = normalizeApplyPatchArguments({
+      path: "src/cli.js",
+      patches: [
+        { oldText: "a", newText: "b" },
+        { path: "src/other.js", oldText: "c", newText: "d" },
+      ],
+    });
+    expect(normalized).toEqual({
+      patches: [
+        { path: "src/cli.js", oldText: "a", newText: "b" },
+        { path: "src/other.js", oldText: "c", newText: "d" },
+      ],
+    });
+    expect(applyPatchInputSchema.safeParse(normalized).success).toBe(true);
+  });
 });

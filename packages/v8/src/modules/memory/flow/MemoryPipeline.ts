@@ -4,8 +4,11 @@ import {
   consolidateMemory,
   estimateTokens,
   filterMemoryCandidates,
+  forgetMemoryFacts,
   scoreMemoryRelevance,
+  selectMemoryLanes,
 } from "./steps";
+import { includePinnedMemory } from "../helpers/inject/includePinnedMemory";
 import {
   MEMORY_MESSAGES,
   MEMORY_REASON,
@@ -17,6 +20,8 @@ import {
   memoryFactSchema,
   memoryRetrieveInputSchema,
   memoryRetrieveResultSchema,
+  memoryForgetInputSchema,
+  memoryForgetResultSchema,
   noopModuleLogger,
 } from "../contracts";
 import type {
@@ -24,6 +29,8 @@ import type {
   MemoryCommitResult,
   MemoryConsolidateInput,
   MemoryConsolidateResult,
+  MemoryForgetInput,
+  MemoryForgetResult,
   MemoryEmbeddingPort,
   MemoryFact,
   MemoryIdGeneratorPort,
@@ -36,6 +43,7 @@ import type {
 } from "../contracts";
 import { buildWorkspaceProfile } from "../helpers/profile";
 import { MEMORY_THRESHOLDS } from "../rules";
+import type { MemoryLane } from "../rules/lanes";
 
 export interface MemoryPipelineDependencies {
   store: MemoryStorePort;
@@ -140,6 +148,7 @@ export class MemoryPipeline {
       requesterUserId: parsed.requesterUserId,
       now,
       origin: parsed.origin,
+      fileHashes: parsed.fileHashes,
     });
     if (filtered.staleFiltered) {
       reasonCodes.push(MEMORY_REASON.staleFiltered);
@@ -203,7 +212,19 @@ export class MemoryPipeline {
         scored: ranked.scored,
         budgetTokens: parsed.budgetTokens,
         maxFacts: parsed.maxFacts,
+        query: parsed.query,
+        fileTargets: parsed.fileTargets,
       });
+      const layeredPinned = includePinnedMemory({
+        instructions: layered.instructions,
+        candidates: filtered.candidates,
+        budgetTokens: parsed.budgetTokens,
+        maxFacts: parsed.maxFacts,
+      });
+      layered.instructions = layeredPinned.instructions;
+      if (layeredPinned.included) {
+        reasonCodes.push(MEMORY_REASON.operatingMap);
+      }
       const omissions = [
         ...filtered.omissions,
         ...irrelevant,
@@ -271,11 +292,26 @@ export class MemoryPipeline {
     }
 
     stageStartedMs = Date.now();
+    selectMemoryLanes(ranked.scored.map((entry) => entry.fact));
+
     const budgeted = applyMemoryBudget({
       scored: ranked.scored,
       budgetTokens: parsed.budgetTokens,
       maxFacts: parsed.maxFacts,
+      query: parsed.query,
+      fileTargets: parsed.fileTargets,
+      route: parsed.route,
     });
+    const pinned = includePinnedMemory({
+      instructions: budgeted.instructions,
+      candidates: filtered.candidates,
+      budgetTokens: parsed.budgetTokens,
+      maxFacts: parsed.maxFacts,
+    });
+    budgeted.instructions = pinned.instructions;
+    if (pinned.included) {
+      reasonCodes.push(MEMORY_REASON.operatingMap);
+    }
 
     if (budgeted.budgetOmitted) {
       reasonCodes.push(MEMORY_REASON.budgetOmitted);
@@ -371,6 +407,71 @@ export class MemoryPipeline {
     return result;
   }
 
+  public async forget(input: MemoryForgetInput): Promise<MemoryForgetResult> {
+    const startedMs = Date.now();
+    let parsed;
+    try {
+      parsed = memoryForgetInputSchema.parse(input);
+    } catch (error) {
+      throw new MemoryError(
+        "invalid_input",
+        MEMORY_MESSAGES.forgetInputInvalid,
+        {
+          cause: error instanceof Error ? error.message : String(error),
+        },
+      );
+    }
+
+    const apply = (facts: readonly MemoryFact[]) => {
+      const ids = new Set(forgetMemoryFacts({ facts, input: parsed }));
+      const forgottenIds = [...ids];
+      return {
+        facts: facts
+          .filter((fact) => ids.has(fact.id))
+          .map((fact) => ({ ...fact, isLatest: false })),
+        result: forgottenIds,
+      };
+    };
+
+    let forgottenIds: string[] = [];
+    try {
+      if (this.store.transact) {
+        forgottenIds = await this.store.transact(parsed.scope, apply);
+      } else if (this.store.list) {
+        const decision = apply(await this.store.list(parsed.scope));
+        for (const fact of decision.facts) {
+          await this.store.commit(fact);
+        }
+        forgottenIds = decision.result;
+      }
+    } catch (error) {
+      throw new MemoryError(
+        "store_failed",
+        MEMORY_MESSAGES.storeCommitFailed,
+        {
+          cause: error instanceof Error ? error.message : String(error),
+        },
+      );
+    }
+
+    this.log.stage({
+      module: "memory",
+      stage: MEMORY_STAGES.forgetFacts,
+      durationMs: Date.now() - startedMs,
+      reasonCodes: forgottenIds.length > 0 ? [MEMORY_REASON.forgotten] : [],
+      outputSummary: { forgotten: forgottenIds.length },
+    });
+
+    return memoryForgetResultSchema.parse({
+      schemaVersion: MEMORY_SCHEMA_VERSION,
+      status: forgottenIds.length > 0 ? "forgotten" : "missing",
+      forgottenIds,
+      warnings: [],
+      reasonCodes: forgottenIds.length > 0 ? [MEMORY_REASON.forgotten] : [],
+      durationMs: Date.now() - startedMs,
+    });
+  }
+
   public async consolidate(
     input: MemoryConsolidateInput,
   ): Promise<MemoryConsolidateResult> {
@@ -447,6 +548,7 @@ function appendWorkspaceProfile(params: {
     title?: string;
     content: string;
     priority: number;
+    lane: MemoryLane;
     provenance: {
       memoryId: string;
       source: "memory";
@@ -481,6 +583,7 @@ function appendWorkspaceProfile(params: {
     title: "Workspace memory profile",
     content,
     priority: 40,
+    lane: "semantic",
     provenance: {
       memoryId: MEMORY_PROFILE_ID,
       source: "memory",

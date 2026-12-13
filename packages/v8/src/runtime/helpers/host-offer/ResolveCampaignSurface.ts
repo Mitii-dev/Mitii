@@ -4,6 +4,7 @@
  */
 
 import type { TaskList } from "../../../modules/task-list";
+import { isWeakSeededTaskList } from "../plan/DeriveTaskListAfterPlan";
 import { resolveRunOffer, type RunOffer } from "./ResolveRunOffer";
 
 export type CampaignEngineMode = "ask" | "plan" | "agent";
@@ -16,7 +17,7 @@ export type CampaignSurface = {
   effectiveMode: CampaignEngineMode;
   /** Desk offer after mode gates (none in ask / plan execution). */
   offer: RunOffer;
-  /** Show plan-follow strip with Continue for open campaign work. */
+  /** Show plan-follow strip with Continue for open campaign work. Leftover rows keep this off. */
   showPlanStripContinue: boolean;
   /** Show subtle Continue bar when strip is idle. */
   showContinueBar: boolean;
@@ -120,12 +121,22 @@ export function resolveCampaignSurface(input: {
     };
   }
 
-  // agent — Continue buttons are plan-route only (Build). Mid-execute /
-  // answer / diagnose never get a Continue chip; the user types continue.
+  // agent — leftover rows stay on the campaign. Continue is reserved for real walls.
   const showVerifyRepair =
     !busy && rawOffer.kind === "verify_repair";
   const hadContinueOffer =
     rawOffer.kind === "plan_continue" || rawOffer.kind === "subtle_continue";
+  const discoveryDesk =
+    input.taskList?.purpose === "discovery" ||
+    input.taskList?.source === "discovery";
+  const openDesk =
+    !discoveryDesk &&
+    !isWeakSeededTaskList(input.taskList ?? undefined) &&
+    Boolean(
+      input.taskList?.items.some(
+        (item) => item.status === "pending" || item.status === "active",
+      ),
+    );
   const offer = hadContinueOffer ? EMPTY_OFFER : rawOffer;
   const showPlanStripContinue = false;
   const showContinueBar = false;
@@ -145,8 +156,8 @@ export function resolveCampaignSurface(input: {
     showBuild,
     // Persist real campaign desks for Build → execute; path-dump/weak stay out.
     allowPersistDesk:
-      offer.kind !== "none" || hasPendingPlan || hadContinueOffer,
-    allowCarryDesk: hasPendingPlan || hadContinueOffer,
+      offer.kind !== "none" || hasPendingPlan || hadContinueOffer || openDesk,
+    allowCarryDesk: hasPendingPlan || hadContinueOffer || openDesk,
     showPlanFollowReadonly: false,
   };
 }

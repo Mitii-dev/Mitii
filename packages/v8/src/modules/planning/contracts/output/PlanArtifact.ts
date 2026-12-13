@@ -30,7 +30,16 @@ export const planStepSchema = z
   .object({
     id: z.string().min(1).max(64),
     intent: z.string().min(1).max(1_000),
+    /**
+     * Scope / grounding paths (display + discovery). Not settlement.
+     * Settlement uses `write` (or targetRefs minus mustRead when write omitted).
+     */
     targetRefs: z.array(z.string().min(1).max(500)).max(32).default([]),
+    /**
+     * Paths this Change step must mutate to settle. Prefer over targetRefs.
+     * Moves list the source (and optional destination) paths here.
+     */
+    write: z.array(z.string().min(1).max(500)).max(16).optional(),
     actionSummary: z.string().min(1).max(4_000),
     expectedOutcome: z.string().min(1).max(2_000),
     verification: z.string().min(1).max(1_000).optional(),

@@ -167,9 +167,7 @@ export function formatOpenChecklistLeftoverAnswer(
   const repairing = isVerifyRepairDesk(taskList);
   const continueCta = repairing
     ? "Verification still needs attention — use **Fix verification** when you are ready."
-    : open.length > 1
-      ? "Open checklist items remain — say **continue** to finish them this phase."
-      : "One checklist item remains — say **continue** to finish it.";
+    : `Remaining work continues in this phase: **${nextWork}**.`;
   const lines = [
     verifyFailed
       ? repairing
@@ -218,38 +216,6 @@ export function buildContinueChecklistPrompt(input: {
 function isDiscoveryDesk(taskList: TaskList | undefined): boolean {
   if (!taskList) return false;
   return taskList.purpose === "discovery" || taskList.source === "discovery";
-}
-
-/** Next plan phase that still has unfinished steps (heavy unit Continue). */
-function nextIncompletePlanPhase(
-  plan: Record<string, unknown> | undefined,
-  completedIds: readonly string[],
-): { id: string; name: string } | undefined {
-  if (!plan) return undefined;
-  const phases = plan.phases;
-  if (!Array.isArray(phases)) return undefined;
-  const done = new Set(completedIds);
-  for (const phaseRaw of phases) {
-    if (!phaseRaw || typeof phaseRaw !== "object") continue;
-    const phase = phaseRaw as {
-      id?: unknown;
-      name?: unknown;
-      steps?: unknown;
-    };
-    const steps = Array.isArray(phase.steps) ? phase.steps : [];
-    const hasOpen = steps.some((stepRaw) => {
-      if (!stepRaw || typeof stepRaw !== "object") return false;
-      const id = (stepRaw as { id?: unknown }).id;
-      return typeof id === "string" && id.trim().length > 0 && !done.has(id.trim());
-    });
-    if (!hasOpen) continue;
-    const id = typeof phase.id === "string" ? phase.id.trim() : "";
-    const name = typeof phase.name === "string" ? phase.name.trim() : "";
-    if (!id || !name) continue;
-    if (/^(discover|explore|investigate|clarify)$/i.test(name)) continue;
-    return { id, name };
-  }
-  return undefined;
 }
 
 export function buildSliceProgressHandoff(input: {
@@ -338,30 +304,8 @@ export function buildSliceProgressHandoff(input: {
       kind: "next_campaign_scope",
       prompt: "Say which remaining scope to tackle next.",
     };
-  } else if (pendingCount > 0 && next && input.plan) {
-    // Continue nextAction only for plan-backed campaigns. Answer/diagnose
-    // desks must not invent a Continue chip from prose.
-    const title = next.title?.trim() || next.id;
-    nextAction = {
-      kind: "continue_checklist",
-      prompt: buildContinueChecklistPrompt({
-        openCount: pendingCount,
-        nextTitle: title,
-        ...(input.campaignActivePhaseName?.trim()
-          ? { campaignActivePhaseName: input.campaignActivePhaseName.trim() }
-          : {}),
-      }),
-    };
-  } else if (pendingCount === 0) {
-    // Phase desk cleared — offer the next heavy plan phase when one remains.
-    const nextPhase = nextIncompletePlanPhase(input.plan, completedIds);
-    if (nextPhase) {
-      nextAction = {
-        kind: "next_campaign_scope",
-        prompt: `Continue with the next phase: ${nextPhase.name}`.slice(0, 160),
-      };
-    }
   }
+  // Leftover rows keep the campaign looping. Continue is reserved for real walls.
 
   const leftoverAnswer =
     input.appendLeftover && pendingCount > 0 && Boolean(input.plan)

@@ -5,6 +5,7 @@ The universal plug for language models: one request shape in, one stream of even
 ## Does
 - Normalizes model capabilities (context window, tools support, output ceiling).
 - Streams a provider-neutral `ModelRequest` through an injected `LlmPort` as `ModelEvent`s.
+- Honors `reasoning.enabled === false` on OpenAI-compatible endpoints by merging the provider's documented `capabilities.reasoningOffBody` (preset data owned by the host) into the wire body; providers without a documented switch receive nothing extra.
 - Ships adapters for Echo (tests), Anthropic, Gemini, and OpenAI-compatible endpoints (OpenAI, Azure, Ollama, LM Studio, OpenRouter, DeepSeek, Grok/xAI, Groq, Mistral, Together, Fireworks).
 
 ## Contract
@@ -40,3 +41,4 @@ Output (illustrative, abbreviated):
 
 ## Non-responsibilities
 Does not build prompts, authorize tools, or run the agent loop. Cursor has no public chat-completions API, so it is not a provider here.
+- `reasoning_effort` is negotiated, not assumed: when an OpenAI-compatible endpoint rejects the requested level and lists the levels it supports, the request is retried once with the nearest supported level (weaker on ties) and the result is remembered for the port; a provider that rejects the field outright gets it omitted.

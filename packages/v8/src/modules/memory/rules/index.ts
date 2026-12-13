@@ -4,6 +4,8 @@
 
 export { MEMORY_THRESHOLDS } from "./thresholds";
 export { MemoryContentPolicy } from "./contentPolicy";
+export { MEMORY_LANE_BUDGET } from "./lanes";
+export type { MemoryLane } from "./lanes";
 
 export {
   DEFAULT_MEMORY_BUDGET_TOKENS,

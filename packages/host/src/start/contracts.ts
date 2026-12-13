@@ -124,6 +124,7 @@ export type PrepareStartInputOptions = z.infer<
   approvedPlanStrategy?: MitiiStartInput['approvedPlanStrategy'];
   taskList?: MitiiStartInput['taskList'];
   completedPlanStepIds?: MitiiStartInput['completedPlanStepIds'];
+  savedPlanPath?: MitiiStartInput['savedPlanPath'];
   environment?: MitiiStartInput['environment'];
   budget?: MitiiStartInput['budget'];
   loopPolicy?: MitiiStartInput['loopPolicy'];

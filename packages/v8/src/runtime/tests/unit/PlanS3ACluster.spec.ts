@@ -182,6 +182,16 @@ describe("S3A STEER / WINDOW / EXIT / TASKLIST", () => {
         hollow: true,
       }).kind,
     ).toBe("continue_internal");
+
+    expect(
+      resolvePlanExit({
+        mode: "agent",
+        route: "plan",
+        planningDepth: "visible",
+        planRan: true,
+        hollow: true,
+      }).kind,
+    ).toBe("suspend_clarify_hollow");
   });
 
   it("assertWindowBand + splitPlanExecuteBudgets", () => {

@@ -108,6 +108,32 @@ describe("draftPlanFromDiscovery plan mode", () => {
     expect(result.draft.steps[0]?.intent).toContain("notes create");
   });
 
+  it("uses the Plan-mode draft budget when Agent seals a visible plan", async () => {
+    const requests: Array<{ maximumOutputTokens?: number }> = [];
+    const base = fakeLlm([
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: { maximumOutputTokens?: number }) {
+        requests.push({ maximumOutputTokens: request.maximumOutputTokens });
+        yield* base.complete(request as never);
+      },
+    };
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({
+        mode: "agent",
+        route: "plan",
+        planningDepth: "visible",
+        discoveryBrief,
+      }),
+      discoveryBrief,
+      llm: llm as never,
+    });
+    expect(result.ok).toBe(true);
+    expect(requests[0]?.maximumOutputTokens).toBeGreaterThanOrEqual(32_000);
+  });
+
   it("rejects truncated drafts in agent mode without accepting the partial", async () => {
     const llm = fakeLlm([
       {
@@ -188,5 +214,61 @@ describe("draftPlanFromDiscovery plan mode", () => {
     if (!result.ok) return;
     expect(result.improvised).toBeUndefined();
     expect(result.draft.steps).toHaveLength(richDraft.steps.length);
+  });
+
+  it("never spends a third model call: a corrective retry blocks the improvise pass", async () => {
+    let calls = 0;
+    const base = fakeLlm([
+      { content: "{", finishReason: "length" },
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: unknown, context?: unknown) {
+        calls += 1;
+        yield* base.complete(request as never, context as never);
+      },
+    };
+    const cappedBrief = {
+      ...discoveryBrief,
+      readiness: {
+        progressPct: 40,
+        status: "capped_incomplete" as const,
+        gaps: ["more to read"],
+      },
+    };
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({ mode: "plan", discoveryBrief: cappedBrief }),
+      discoveryBrief: cappedBrief,
+      llm,
+    });
+    expect(result.ok).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  it("lets the caller lower plan-mode draft reasoning effort", async () => {
+    const efforts: Array<string | undefined> = [];
+    const base = fakeLlm([
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: { reasoning?: { effort?: string } }) {
+        efforts.push(request.reasoning?.effort);
+        yield* base.complete(request as never);
+      },
+    };
+    const readyBrief = {
+      ...discoveryBrief,
+      readiness: { progressPct: 90, status: "ready" as const, gaps: [] },
+    };
+    await draftPlanFromDiscovery({
+      input: baseInput({ mode: "plan", discoveryBrief: readyBrief }),
+      discoveryBrief: readyBrief,
+      llm,
+      reasoningEffort: "low",
+    });
+    expect(efforts).toEqual(["low"]);
   });
 });

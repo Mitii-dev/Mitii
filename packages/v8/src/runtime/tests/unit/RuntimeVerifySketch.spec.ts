@@ -43,6 +43,34 @@ describe("runtime verify sketch", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
+  it("does not report verified success when agent test checks failed", async () => {
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "vf-failed-checks",
+      status: "completed",
+      route: "agent_execute",
+      verify: {
+        ranVerify: true,
+        invalidated: false,
+        finished: true,
+        runnerStatus: "passed",
+        agentVerifyFailed: true,
+      },
+      reasonCodes: ["runtime_start_completed"],
+    });
+    const events = [];
+    for await (const event of handle.events) {
+      events.push(event);
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+    }
+    const completed = events.find((e) => e.type === "verification_completed");
+    expect(completed).toMatchObject({
+      type: "verification_completed",
+      status: "implemented_unverified",
+      reasonCodes: ["checks_failed"],
+    });
+  });
+
   it("emits warning when verify was invalidated", async () => {
     const handle = createAgentRunHandleFromRuntimeResult({
       schemaVersion: 1,

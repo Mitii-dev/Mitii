@@ -214,7 +214,7 @@ export type {
 } from "./modules/mcp-attach";
 export { MemoryPipeline, MemoryContentPolicy } from "./modules/memory";
 export {
-  memoryRetrieveInputSchema,   memoryRetrieveResultSchema,   memoryCommitInputSchema, memoryCommitResultSchema,   memoryFactSchema,   InMemoryMemoryStore, HashMemoryEmbedding,   buildSyntheticMemoryDraft,   MEMORY_SCHEMA_VERSION,
+  memoryRetrieveInputSchema,   memoryRetrieveResultSchema,   memoryCommitInputSchema, memoryCommitResultSchema,   memoryFactSchema,   InMemoryMemoryStore, HashMemoryEmbedding,   buildSyntheticMemoryDraft,   extractUserFacts,   MEMORY_SCHEMA_VERSION,
   KnowledgeGraphManager,   InMemoryKnowledgeGraphStore,   knowledgeGraphEntitySchema, knowledgeGraphRelationSchema,   knowledgeGraphSchema,
 } from "./modules/memory";
 export type {

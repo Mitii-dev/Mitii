@@ -26,6 +26,20 @@ export type {
   TaskListSource,
   TaskListPurpose,
 } from "./output/TaskList";
+export {
+  PHASE_OUTCOME_REASON_CODES,
+  phaseOutcomeClaimSchema,
+  phaseOutcomeVerdictSchema,
+  phaseUnchangedDeclarationSchema,
+} from "./output/PhaseOutcome";
+export type {
+  PhaseOutcomeClaim,
+  PhaseOutcomeReasonCode,
+  PhaseOutcomeVerdict,
+  PhaseUnchangedDeclaration,
+} from "./output/PhaseOutcome";
+export { taskBriefSchema } from "./output/TaskBrief";
+export type { TaskBrief } from "./output/TaskBrief";
 
 export {
   taskListApplyResultSchema,

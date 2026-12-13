@@ -45,6 +45,8 @@ export const runtimeResumeInputSchema = z
      * (at most one soft twin update; hard drift → Steer).
      */
     livingPlanReviseEnabled: z.boolean().optional(),
+    /** Workspace-relative saved plan file carried into execute. */
+    savedPlanPath: z.string().min(1).max(240).optional(),
     /** S3A-STEER — patch or full-replace plan without silent delta on replace. */
     planSteer: z
       .object({

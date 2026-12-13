@@ -18,7 +18,7 @@ export async function scoreDiscoveryLoopProgress(params: {
   eventSink?: RuntimeEventSink;
   runId?: string;
   reasonCodes: string[];
-}): Promise<{ progress: DiscoveryLlmProgress; gaps: string[] }> {
+}): Promise<{ progress?: DiscoveryLlmProgress; gaps: string[] }> {
   const assessment = await params.assess({
     llm: params.llm,
     objective: params.objective,
@@ -28,6 +28,9 @@ export async function scoreDiscoveryLoopProgress(params: {
   });
   params.reasonCodes.push(...assessment.reasonCodes);
   params.reasonCodes.push(`discovery_progress_${assessment.progressPct}`);
+  if (assessment.scored === false) {
+    return { gaps: [] };
+  }
   emitDiscoveryLoopProgress(params.eventSink, params.runId, assessment);
   return {
     progress: {
@@ -70,4 +73,16 @@ export function discoveryEvidenceGrew(
     after.productiveReads > before.productiveReads ||
     after.searches > before.searches
   );
+}
+
+/**
+ * Stable identity of the coverage the scorer judges: files read and search
+ * hits. Listing notes do not change coverage, so they are not part of it.
+ */
+export function discoveryEvidenceKey(observation: DiscoveryObservation): string {
+  const files = (observation.filesRead ?? [])
+    .map((file) => `${file.path}${file.truncated ? "~" : ""}`)
+    .join("|");
+  const hits = (observation.searchHits ?? []).map((hit) => hit.path).join("|");
+  return `${files}#${hits}`;
 }

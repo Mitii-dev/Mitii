@@ -29,6 +29,7 @@ export const TASK_LIST_REASON_CODES = [
   "task_list_empty",
   "task_list_status_transition_invalid",
   "task_list_title_clipped",
+  "task_list_model_update_ignored",
 ] as const;
 
 export type TaskListReasonCodeConst =
@@ -47,6 +48,7 @@ export const TASK_LIST_REASON = {
   empty: "task_list_empty",
   statusTransitionInvalid: "task_list_status_transition_invalid",
   titleClipped: "task_list_title_clipped",
+  modelUpdateIgnored: "task_list_model_update_ignored",
 } as const satisfies Record<string, TaskListReasonCodeConst>;
 
 export const TASK_LIST_ERROR_CODES = [

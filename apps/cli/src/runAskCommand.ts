@@ -265,7 +265,11 @@ function reportOutcome(
     io.writeStderr(`${line}\n`);
   }
   if (outcome.result.taskList) {
-    for (const line of formatTaskList(outcome.result.taskList, mode)) {
+    for (const line of formatTaskList(
+      outcome.result.taskList,
+      mode,
+      outcome.result.progress,
+    )) {
       io.writeStderr(`${line}\n`);
     }
   }

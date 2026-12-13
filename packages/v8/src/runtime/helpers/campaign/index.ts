@@ -21,3 +21,40 @@ export type {
   PlanExecutionPack,
   GetPhaseSelector,
 } from "./GetPhase";
+export { startTaskCampaign } from "./StartTaskCampaign";
+export { carryTaskBrief } from "./CarryTaskBrief";
+export { buildCarryBriefContext } from "./BuildCarryBriefContext";
+export { nextPhaseTitle } from "./NextPhaseTitle";
+export { laterPhaseWritePath } from "./LaterPhaseWrite";
+export {
+  currentPackedPhaseId,
+  refreshActivePhasePack,
+} from "./RefreshActivePhasePack";
+export {
+  notebookOutcomesFromHandoffs,
+  notebookOutcomesFromStore,
+} from "./NotebookOutcomes";
+export { isolateNewAsk, dropLeftoverCampaignFocus } from "./IsolateNewAsk";
+export { settleActiveTask } from "./SettleActiveTask";
+export type {
+  SettleActiveTaskInput,
+  SettleActiveTaskResult,
+} from "./SettleActiveTask";
+export { advanceNextTask } from "./AdvanceNextTask";
+export { finishTaskCampaign } from "./FinishTaskCampaign";
+export type { FinishTaskCampaignResult } from "./FinishTaskCampaign";
+export {
+  DEFAULT_PHASE_ALLOCATION,
+  startPhaseAllocation,
+  recordPhaseAllocation,
+  phaseAllocationExhausted,
+  pausePhaseAllocation,
+  resumePhaseAllocation,
+  ensurePhaseAllocation,
+  phaseAllocationLimitsFromExecuteBudget,
+  planCampaignAllocationLimits,
+} from "./PhaseAllocation";
+export type {
+  PhaseAllocationLimits,
+  PhaseAllocationState,
+} from "./PhaseAllocation";

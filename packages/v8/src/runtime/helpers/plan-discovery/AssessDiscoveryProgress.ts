@@ -14,6 +14,8 @@ import {
 } from "./PlanDiscoveryQuality";
 
 export type DiscoveryProgressAssessment = {
+  /** False when the scorer returned nothing usable (numbers are placeholders). */
+  scored?: boolean;
   progressPct: number;
   readyToDraft: boolean;
   gaps: string[];
@@ -106,7 +108,7 @@ export async function assessDiscoveryProgress(params: {
           ? "discovery_progress_assess_empty"
           : "discovery_progress_assess_parse_failed",
       );
-      return heuristicAssessment(params, reasonCodes);
+      return unscoredAssessment(reasonCodes);
     }
     reasonCodes.push("discovery_progress_assess_ok");
     if (params.afterHardCap) {
@@ -118,7 +120,7 @@ export async function assessDiscoveryProgress(params: {
     };
   } catch {
     reasonCodes.push("discovery_progress_assess_failed");
-    return heuristicAssessment(params, reasonCodes);
+    return unscoredAssessment(reasonCodes);
   }
 }
 
@@ -224,44 +226,25 @@ function collectObservedPrefixes(evidence: {
 }
 
 function gapCoveredByEvidence(gap: string, observed: readonly string[]): boolean {
-  const normalizedGap = normalizePath(gap);
-  // Bare roots like "cases/" or "scripts" — covered if dig read anything under them.
-  if (
-    /^(cases|catalog|scripts|packages|starters|docs|src|apps)$/.test(
-      normalizedGap,
-    )
-  ) {
-    return observed.some(
-      (path) => path === normalizedGap || path.startsWith(`${normalizedGap}/`),
-    );
-  }
-  const tokens = extractPathTokens(gap);
+  const roots = new Set(observed.map((path) => path.split("/")[0] ?? ""));
+  const tokens = extractPathTokens(gap, roots);
   if (tokens.length === 0) return false;
   return tokens.some((token) =>
-    observed.some(
-      (path) =>
-        path === token ||
-        path.startsWith(`${token}/`) ||
-        path.startsWith(token),
-    ),
+    observed.some((path) => path === token || path.startsWith(`${token}/`)),
   );
 }
 
-function extractPathTokens(gap: string): string[] {
+/**
+ * Path-like words in a gap: anything with a separator, plus bare words that
+ * are a top-level segment of something already observed (a root like "src").
+ * Derived from the evidence itself — no repository layout is assumed.
+ */
+function extractPathTokens(gap: string, roots: ReadonlySet<string>): string[] {
   const tokens: string[] = [];
-  const re =
-    /\b(?:packages\/[a-z0-9._-]+(?:\/[a-z0-9._*-]+)*|cases|catalog|scripts|starters|docs|src|apps)(?:\/[a-z0-9._*-]+)*/gi;
-  for (const match of gap.matchAll(re)) {
+  for (const match of gap.matchAll(/[A-Za-z0-9_.*@-]+(?:\/[A-Za-z0-9_.*@-]+)*\/?/g)) {
     const token = normalizePath(match[0] ?? "");
-    if (token) tokens.push(token);
-  }
-  // Whole-gap path when the assessor returns only "cases/" or "packages/runner".
-  const whole = normalizePath(gap);
-  if (
-    whole &&
-    /^(cases|catalog|scripts|starters|docs|src|apps|packages)(\/|$)/.test(whole)
-  ) {
-    tokens.push(whole);
+    if (!token) continue;
+    if (token.includes("/") || roots.has(token)) tokens.push(token);
   }
   return tokens;
 }
@@ -275,47 +258,18 @@ function normalizePath(value: string): string {
     .toLowerCase();
 }
 
-/** Fallback when the assessor returns empty/unparseable JSON (common on reasoning models). */
-function heuristicAssessment(
-  params: {
-    filesRead: readonly { path: string; reason?: string }[];
-    searchHits: readonly { path: string }[];
-    afterHardCap?: boolean;
-  },
-  reasonCodes: string[],
-): DiscoveryProgressAssessment {
-  reasonCodes.push("discovery_progress_assess_heuristic");
-  const digLoop = countDigLoopReads(params.filesRead);
-  // When callers omit provenance (unit stubs), fall back to all productive paths.
-  const productive =
-    digLoop > 0
-      ? digLoop
-      : countProductiveDiscoveryReads(params.filesRead);
-  const searches = params.searchHits.length;
-  const progressPct = Math.max(
-    0,
-    Math.min(90, productive * 12 + searches * 8),
-  );
-  // Never claim ready without a parsed LLM assessor — count-only "ready"
-  // stopped dig early and drafted hollow plans (mitii-bench soak).
-  const readyToDraft = false;
-  const gaps: string[] = [];
-  if (productive < 2) {
-    gaps.push("Too few dig-loop productive file reads for a concrete plan.");
-  }
-  if (searches < 1 && productive < 4) {
-    gaps.push("No search/glob coverage yet for related tests or configs.");
-  }
-  if (params.afterHardCap) {
-    gaps.push("Hard research budget ended before full coverage.");
-  }
-  if (gaps.length === 0) {
-    gaps.push("Could not score discovery progress; keep researching.");
-  }
+/**
+ * The scorer produced no usable score. Report that honestly (`scored: false`)
+ * instead of inventing a percentage: the dig policy then applies its numeric
+ * evidence floor and hard caps, and no gap text is fabricated.
+ */
+function unscoredAssessment(reasonCodes: string[]): DiscoveryProgressAssessment {
+  reasonCodes.push("discovery_progress_unscored");
   return {
-    progressPct,
-    readyToDraft,
-    gaps: gaps.slice(0, 4),
+    progressPct: 0,
+    readyToDraft: false,
+    gaps: [],
+    scored: false,
     reasonCodes,
   };
 }

@@ -10,7 +10,8 @@ export type TurnLoopHubGateKind =
   | "continue_required"
   | "external_side_effect_required"
   | "destructive_action_required"
-  | "auth_or_dependency_required";
+  | "auth_or_dependency_required"
+  | "plan_approval_required";
 
 export interface TurnLoopHubGate {
   status: "suspended";

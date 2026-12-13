@@ -10,6 +10,14 @@ export type CampaignDeskTurnKind =
 export interface ShouldCarryCampaignDeskInput {
   turnKind?: CampaignDeskTurnKind;
   message: string;
+  taskList?: {
+    items?: ReadonlyArray<{
+      title?: string;
+      status?: string;
+      write?: readonly string[];
+      mustRead?: readonly string[];
+    }>;
+  };
 }
 
 export interface ShouldCarryCampaignDeskResult {
@@ -20,10 +28,10 @@ export interface ShouldCarryCampaignDeskResult {
 /**
  * Whether the host-carried / store campaign desk should stay live this run.
  *
- * Contract: the desk is a Continue surface. New work units and steers do not
- * inherit a sticky checklist — only explicit Continue turns/prompts do.
- * `follow_up` / `recover` without a Continue prompt also drop the desk so an
- * unrelated act ask cannot be hijacked by leftover campaign CTAs.
+ * Continue turns (host Continue, or a resume of a suspended run) and
+ * recover turns carry the brief. New asks, steers, and follow-ups start a
+ * new work unit and drop leftover campaign focus — the message text never
+ * decides this beyond the host's explicit continue prompt.
  */
 export function shouldCarryCampaignDesk(
   input: ShouldCarryCampaignDeskInput,
@@ -34,6 +42,12 @@ export function shouldCarryCampaignDesk(
   }
   if (input.turnKind === "continue") {
     return { carry: true, reasonCode: "desk_carry_continue_turn" };
+  }
+  const open = (input.taskList?.items ?? []).filter(
+    (item) => item.status === "pending" || item.status === "active",
+  );
+  if (input.turnKind === "recover" && open.length > 0) {
+    return { carry: true, reasonCode: "desk_carry_recover_brief" };
   }
   return { carry: false, reasonCode: "desk_drop_non_continue_turn" };
 }

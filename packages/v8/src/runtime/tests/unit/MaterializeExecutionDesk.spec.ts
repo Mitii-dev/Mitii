@@ -63,6 +63,73 @@ describe("materializeExecutionDesk", () => {
     ).toBe(false);
   });
 
+  it("does not seed campaign rows from answer prose when a plan exists", () => {
+    const result = materializeExecutionDesk({
+      plan: {
+        schemaVersion: 1,
+        id: "plan_1",
+        objective: "HTTP desugar",
+        phases: [
+          {
+            id: "change",
+            name: "Change",
+            steps: [
+              {
+                id: "s1",
+                intent: "Desugar nested http.start in http-check.js",
+                actionSummary: "Return [start, http, stop]",
+                targetRefs: [],
+              },
+            ],
+          },
+        ],
+      } as never,
+      seedText: `## Next steps
+
+1. Invent a parallel checklist from the answer.
+2. Verify and finish remaining work.
+`,
+    });
+    expect(result.taskList?.source).toBe("plan");
+    expect(result.taskList?.items[0]?.actionSummary).toBe(
+      "Return [start, http, stop]",
+    );
+    expect(
+      result.taskList?.items.some((item) =>
+        /parallel checklist|Verify and finish/i.test(item.title),
+      ),
+    ).toBe(false);
+  });
+
+  it("does not materialize a hollow plan into tasks", () => {
+    const result = materializeExecutionDesk({
+      plan: {
+        schemaVersion: 1,
+        id: "plan_hollow",
+        objective: "Migrate case layout",
+        openQuestions: ["Where should cases live?"],
+        phases: [
+          {
+            id: "change",
+            name: "Change",
+            steps: [
+              {
+                id: "s1",
+                intent: "Apply the smallest coherent change",
+                actionSummary: "Apply the smallest coherent change",
+                targetRefs: [],
+              },
+            ],
+          },
+        ],
+      } as never,
+      seedText: "1. Apply the smallest coherent change",
+    });
+    expect(result.status).toBe("rejected");
+    expect(result.taskList).toBeUndefined();
+    expect(result.reasonCodes).toContain("tasklist_derive_rejected_hollow");
+  });
+
   it("clears a weak invented desk when no steppers exist", () => {
     const weak = {
       schemaVersion: TASK_LIST_SCHEMA_VERSION,

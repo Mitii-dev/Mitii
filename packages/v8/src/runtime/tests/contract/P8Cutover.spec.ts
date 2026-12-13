@@ -54,7 +54,7 @@ describe("P8 cutover seams", () => {
       mode: "agent",
       runId: "p8-start",
     });
-    expect(result.status).toBe("suspended");
+    expect(result.status).toBe("completed");
     expect(typeof runtime.resume).toBe("function");
   });
 

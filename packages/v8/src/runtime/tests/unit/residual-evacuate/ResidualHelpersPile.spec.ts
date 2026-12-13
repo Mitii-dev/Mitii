@@ -70,7 +70,7 @@ describe("residual helpers pile", () => {
       } as never,
       remindTodoUpdate: true,
     });
-    expect(block).toContain("## Checklist");
+    expect(block).toContain("## Active brief");
 
     const sticky = estimateStickyMutableChars([
       { role: "user", content: "hello" },

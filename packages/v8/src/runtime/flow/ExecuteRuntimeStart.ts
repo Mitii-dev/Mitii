@@ -26,6 +26,8 @@ import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import { buildRuntimeUsageSketch } from "../helpers/usage/BuildRuntimeUsageSketch";
 import type { RuntimeModelUsage } from "../ports/RuntimeModelPort";
 import { runThroughTurnLoop } from "./RunThroughTurnLoop";
+import { dispatchStartMetaCommand } from "../helpers/session-control/DispatchStartMetaCommand";
+import { selectedMemoryFactsFromItems } from "../helpers/memory/SelectedMemoryFacts";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
 import type { ContextBundleSketch } from "./steps/9-EnrichContext";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
@@ -53,6 +55,13 @@ export async function executeRuntimeStart(
 ): Promise<RuntimeRunResult> {
   const parsed = runtimeStartInputSchema.parse(input.start);
   const mode = input.mode ?? "agent";
+  const meta = await dispatchStartMetaCommand({
+    start: parsed,
+    mode,
+    runId: input.runId,
+    deps: input.deps,
+  });
+  if (meta) return meta;
   const admission = admitAutomationStart({
     mode,
     origin: parsed.origin,
@@ -279,6 +288,9 @@ export async function executeRuntimeStart(
     message: start.message,
     mode,
     gateKind: result.gateKind,
+    selectedMemoryFacts: selectedMemoryFactsFromItems(
+      (contextBundle ?? through.contextBundle)?.memory?.items,
+    ),
     ...continuityFields,
   });
 

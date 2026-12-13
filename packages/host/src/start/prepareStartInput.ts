@@ -68,6 +68,7 @@ export async function prepareStartInput(
     approvedPlanStrategy,
     taskList,
     completedPlanStepIds,
+    savedPlanPath,
     environment,
     budget,
     loopPolicy,
@@ -284,6 +285,7 @@ export async function prepareStartInput(
     ...(completedPlanStepIds && completedPlanStepIds.length > 0
       ? { completedPlanStepIds }
       : {}),
+    ...(savedPlanPath?.trim() ? { savedPlanPath: savedPlanPath.trim() } : {}),
     ...(environment && environment.length > 0 ? { environment } : {}),
     ...(budget ? { budget } : {}),
     ...(loopPolicy ? { loopPolicy } : {}),

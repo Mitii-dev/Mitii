@@ -36,6 +36,7 @@ export async function* streamPrompt(options: {
   approvedPlanStrategy?: unknown;
   taskList?: unknown;
   completedPlanStepIds?: string[];
+  savedPlanPath?: string;
   /** Prior plan markdown path — engine overwrites on Plan refine. */
   existingPlanMarkdownPath?: string;
   signal?: AbortSignal;
@@ -75,6 +76,9 @@ export async function* streamPrompt(options: {
       ...(options.taskList ? { taskList: options.taskList } : {}),
       ...(options.completedPlanStepIds?.length
         ? { completedPlanStepIds: options.completedPlanStepIds }
+        : {}),
+      ...(options.savedPlanPath?.trim()
+        ? { savedPlanPath: options.savedPlanPath.trim() }
         : {}),
       ...(options.existingPlanMarkdownPath?.trim()
         ? {

@@ -1,4 +1,8 @@
 import type { TaskList } from "../../contracts";
+import {
+  mutationsFromChangedPaths,
+  writeTargetSatisfiedByMutations,
+} from "../../helpers/MutationEvidence";
 
 const FILE_LIKE_PATH = /[A-Za-z0-9_./\\-]+\.\w{1,16}\b/g;
 
@@ -136,8 +140,9 @@ export function itemWriteTargetsMatchChangedFiles(
   }
   const write = uniquePaths(item.write ?? []);
   if (write.length > 0) {
-    return changedFiles.some((changed) =>
-      write.some((path) => taskPathsMatch(path, changed)),
+    const mutations = mutationsFromChangedPaths(changedFiles);
+    return write.some((path) =>
+      writeTargetSatisfiedByMutations(path, mutations),
     );
   }
 

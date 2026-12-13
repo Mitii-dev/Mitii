@@ -21,6 +21,7 @@ import {
 import { applyDiscoveryLoopResult } from "./applyDiscoveryLoopResult";
 import {
   discoveryEvidenceGrew,
+  discoveryEvidenceKey,
   emitDiscoveryLoopProgress,
   scoreDiscoveryLoopProgress,
   snapshotDiscoveryEvidence,
@@ -208,6 +209,26 @@ export async function runDiscoveryModelLoop(
   let idleTurns = 0;
   let lastProgress: DiscoveryLlmProgress | undefined;
   let lastGaps: string[] = [];
+  let lastScoredEvidenceKey: string | undefined;
+  /** Same coverage as the last score → same verdict; skip the model call. */
+  const scoreIfEvidenceChanged = async () => {
+    const key = discoveryEvidenceKey(observation);
+    if (lastProgress !== undefined && key === lastScoredEvidenceKey) {
+      reasonCodes.push("discovery_progress_memoized");
+      return undefined;
+    }
+    const result = await scoreDiscoveryLoopProgress({
+      assess,
+      llm: input.llm,
+      objective: input.objective,
+      observation,
+      eventSink: input.eventSink,
+      runId: input.runId,
+      reasonCodes,
+    });
+    lastScoredEvidenceKey = result.progress ? key : undefined;
+    return result;
+  };
   let stoppedForHardCap = false;
 
   for (let turn = 0; turn < limits.maxModelTurns; turn += 1) {
@@ -268,17 +289,7 @@ export async function runDiscoveryModelLoop(
       }
 
       idleTurns += 1;
-      const scored = keepDigging
-        ? await scoreDiscoveryLoopProgress({
-            assess,
-            llm: input.llm,
-            objective: input.objective,
-            observation,
-            eventSink: input.eventSink,
-            runId: input.runId,
-            reasonCodes,
-          })
-        : undefined;
+      const scored = keepDigging ? await scoreIfEvidenceChanged() : undefined;
       if (scored) {
         lastProgress = scored.progress;
         lastGaps = scored.gaps;
@@ -388,17 +399,7 @@ export async function runDiscoveryModelLoop(
       idleTurns += 1;
     }
 
-    const scored = keepDigging
-      ? await scoreDiscoveryLoopProgress({
-          assess,
-          llm: input.llm,
-          objective: input.objective,
-          observation,
-          eventSink: input.eventSink,
-          runId: input.runId,
-          reasonCodes,
-        })
-      : undefined;
+    const scored = keepDigging ? await scoreIfEvidenceChanged() : undefined;
     if (scored) {
       lastProgress = scored.progress;
       lastGaps = scored.gaps;
@@ -475,11 +476,13 @@ export async function runDiscoveryModelLoop(
       afterHardCap: true,
     });
     reasonCodes.push(...finalAssess.reasonCodes);
-    lastProgress = {
-      progressPct: finalAssess.progressPct,
-      readyToDraft: finalAssess.readyToDraft,
-    };
-    emitDiscoveryLoopProgress(input.eventSink, input.runId, finalAssess);
+    if (finalAssess.scored !== false) {
+      lastProgress = {
+        progressPct: finalAssess.progressPct,
+        readyToDraft: finalAssess.readyToDraft,
+      };
+      emitDiscoveryLoopProgress(input.eventSink, input.runId, finalAssess);
+    }
     if (finalAssess.gaps.length > 0) {
       observation.notes = [
         ...(observation.notes ?? []),

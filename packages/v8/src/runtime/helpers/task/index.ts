@@ -6,6 +6,7 @@ export type {
   UpdateTaskListOnSettleResult,
 } from "./UpdateTaskListOnSettle";
 export { extractChangedPathsFromToolArgs } from "./ExtractChangedPathsFromToolArgs";
+export { extractMutationEvidenceFromToolArgs } from "./ExtractMutationEvidenceFromToolArgs";
 export { applyTaskSettleToStore } from "./ApplyTaskSettleToStore";
 export { finalizeCampaignSliceOnFinish } from "./FinalizeCampaignSliceOnFinish";
 export {

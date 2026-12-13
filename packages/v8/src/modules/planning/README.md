@@ -7,7 +7,7 @@ The planner: it turns evidence into a clear, step-by-step `PlanArtifact` when a 
 - Picks a strategy with fixed rules (`follow_evidence`, `discover_and_plan`, `plan_from_ask`, `clarify`) — no strategy LLM. In `mode=plan`, soft unclear/ambiguous does **not** force `clarify`; research runs first.
 - **D17:** Hard A/B/C chips only for true multi-outcome fork language. Soft unclear digs first. Dig research leftover gaps stay on `discoveryReadiness` (not user `openQuestions` / evidence-gap clarify). Concrete drafted plans never bounce to “read cases/” clarify.
 - Drafts a deterministic skeleton from evidence, discovery brief, and skills.
-- Optionally uses one LLM call to draft Change + Verify steps, or to write clarify options (with a deterministic fallback).
+- Optionally uses one LLM draft call plus at most one corrective call (quality, extend, or improvise — never a third pass) to draft Change + Verify steps, or one call to write clarify options (with a deterministic fallback). Plan-mode draft thinking effort defaults to `medium` (`PLAN_DRAFT_REASONING_EFFORT`) and can be lowered per call.
 - Checks concreteness, applies working sets, and (agent/internal only) compacts the plan to a soft prompt budget.
 - Plan mode keeps the durable `.mitii/plans` MD full-fidelity — soft window budgets do not truncate step prose.
 - Saved MD uses a short title, Overview / Findings / **Rules** / **Proposed target structure** / **Output shape** / **Phases** / **Out of scope**, a Mermaid **Flow** only when the diagram branches, and a **Verification matrix** whose concern labels name what each command proves. Discovery progress stays off the finished plan.
@@ -15,7 +15,8 @@ The planner: it turns evidence into a clear, step-by-step `PlanArtifact` when a 
 - Discovery briefs keep bounded file excerpts, directory listings, and observed facts (scripts, commands, flags, emitted fields, nearby tests). Drafts cite those excerpts. Grounding rejects deferred decisions and contracts that omit observed identity fields when excerpts exist. Compile keeps at most 40 file reads and prefers sampled records when discovery exceeds that cap.
 - Planning helpers exposed for discovery: `retainDiscoveryExcerpt`, `collectObservedFacts`, `inspectPackageScripts`, `listObservedTests`, `extractImportPaths`.
 - Drafts sample record values, bind identity fields to observed values, inventory listings, and keep data-file excerpts. Grounding rejects invented flags, prose verification commands, unobserved cited paths, and identity examples that omit sampled ids.
-- A finished plan writes `plan_evidence` facts through the runtime memory commit port, including objective, observed facts, findings, rules, write targets, reads, and commands. Later plans recall those facts, plus bounded repository-context notes.
+- Step `write` lists are narrowed through the optional `PlanningWriteTargetPort`: paths the workspace's own `.gitignore` / `.mitiiignore` marks as ignored (generated output) stay in `targetRefs` as scope and leave `write`, so a phase can settle on files the agent actually edits. An explicit empty `write` is kept. A missing or failing port leaves the authored lists unchanged.
+- A finished plan writes compact typed plan facts through the runtime memory commit port, including objective, layout, rules, constraints, and commands. Discovery inventories and per-step write dumps stay out of durable memory. Later plans recall those facts by type, tags, and claim key, plus bounded repository-context notes. Recalled facts and context notes are clipped to the planning input length before drafting.
 - Discovery reads unread data samples and tests, records current command behavior, and selects verification check kinds from declared project commands. Import edges become impact reports when a repository graph is not available.
 - Draft readiness requires concrete Change + Verify with real commands; layout/canonicalize asks never scaffold-remap into a new `packages/*` tree. Phase-prefixed Change intents (or mermaid Phase N labels) materialize as Phase 1–N + Verify instead of one flat Change bucket.
 
@@ -50,7 +51,7 @@ Output (illustrative, abbreviated):
 ```
 
 ## Campaign attachment
-Phases are the heavy units of work. Task-list derives a **live desk for the active phase** only; hosts use `resolveCampaignSurface` for Continue / Build. Clarify skeletons (e.g. “Resolve remaining open questions…”) must not become execution Continue rows.
+Phases are the heavy units of work. Task-list derives a **live desk for the active phase** only. Hosts use `resolveCampaignSurface` for Fix verification and Build. Clarify skeletons do not become execution rows. Hollow plans do not offer Build.
 
 Optional `plan.capabilities` / `phase.capabilities` (skillIds, mcpIds, helpers) are stamped at draft time and consumed by runtime `getPhase(n)` execute packs — active phase body only; inactive phases stay titles in `fullPhaseIndex`.
 

@@ -50,6 +50,8 @@ export const runtimeVerifySketchSchema = z
       .optional(),
     reasonCodes: z.array(z.string().min(1)).max(24).optional(),
     checksRun: z.array(z.string().min(1)).max(32).optional(),
+    /** Agent test commands whose latest exit is still non-zero. */
+    agentVerifyFailed: z.boolean().optional(),
   })
   .strict();
 
@@ -107,6 +109,21 @@ export const runtimeProgressSketchSchema = z
     nextTitle: z.string().min(1).max(200).optional(),
     nextDetail: z.string().min(1).max(500).optional(),
     openTitles: z.array(z.string().min(1).max(200)).max(6).default([]),
+    activePhaseId: z.string().min(1).max(64).optional(),
+    completedPhaseIds: z.array(z.string().min(1).max(64)).max(24).optional(),
+    phaseStatus: z.enum(["running", "paused", "blocked", "done"]).optional(),
+    phases: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(64),
+            name: z.string().min(1).max(120),
+            status: z.enum(["pending", "active", "done", "paused", "blocked"]),
+          })
+          .strict(),
+      )
+      .max(24)
+      .optional(),
   })
   .strict();
 
@@ -180,6 +197,62 @@ export const runtimeRunResultSchema = z
     checkpointSaved: z.boolean().optional(),
     /** True when resume hydrated Store slices from a prior snapshot. */
     storeHydrated: z.boolean().optional(),
+    /** Intake meta-command outcome, including compacted conversation. */
+    sessionControl: z
+      .object({
+        command: z.string().min(1),
+        lifecycle: z.string().min(1),
+        answer: z.string(),
+        sessionAction: z.enum(["new", "clear"]).optional(),
+        compactedConversation: z
+          .array(
+            z
+              .object({
+                role: z.enum(["system", "user", "assistant", "tool"]),
+                content: z.string(),
+                name: z.string().min(1).optional(),
+                toolCallId: z.string().min(1).optional(),
+                toolCalls: z
+                  .array(
+                    z
+                      .object({
+                        id: z.string().min(1),
+                        name: z.string().min(1),
+                        arguments: z.string(),
+                        thoughtSignature: z.string().min(1).optional(),
+                      })
+                      .strict(),
+                  )
+                  .optional(),
+                attachments: z
+                  .array(
+                    z
+                      .object({
+                        kind: z.literal("image"),
+                        mimeType: z.string().min(1),
+                        data: z.string().min(1),
+                        name: z.string().min(1).optional(),
+                      })
+                      .strict(),
+                  )
+                  .optional(),
+              })
+              .strict(),
+          )
+          .optional(),
+        compactStats: z
+          .object({
+            beforeMessages: z.number().int().nonnegative(),
+            afterMessages: z.number().int().nonnegative(),
+            omittedTokens: z.number().int().nonnegative(),
+            pressure: z.string().min(1),
+            stagesApplied: z.array(z.string()),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
     reasonCodes: z.array(z.string()).default([]),
   })
   .strict();

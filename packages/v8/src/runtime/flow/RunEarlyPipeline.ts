@@ -3,6 +3,7 @@ import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import type { RuntimeStartInput } from "../contracts/input/RuntimeStartInput";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 import { hydrateStartTaskList } from "../helpers/task";
+import { commitUserTaughtMemory } from "../helpers/memory/CommitUserTaughtMemory";
 import { applyWindowPolicy } from "./steps/1-ApplyWindowPolicy";
 import { orientSituation } from "./steps/2-OrientSituation";
 import { attachPreDecideMaterialsStep } from "./steps/2b-AttachPreDecideMaterials";
@@ -45,6 +46,10 @@ export async function runEarlyPipeline(input: {
   applyWindowPolicy(ctx);
   // Host-carried checklist must land before decide so open items bias Continuity.
   hydrateStartTaskList({ store, start: input.start });
+  await commitUserTaughtMemory({
+    message: input.start.message,
+    commitPort: input.deps?.memoryCommit,
+  });
   orientSituation(ctx);
   await attachPreDecideMaterialsStep(ctx);
   await assessDirection(ctx);

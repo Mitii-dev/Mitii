@@ -38,13 +38,36 @@ function completedResult(taskList?: TaskList): AgentRunResult {
 }
 
 describe('CLI task list rendering', () => {
-  it('prints checkbox progress without claiming all items are done', () => {
-    const lines = formatTaskList(list);
-    expect(lines[0]).toContain('1/3 complete');
-    expect(lines.join('\n')).toContain('[x] Read module');
-    expect(lines.join('\n')).toContain('[>] Write fix');
-    expect(lines.join('\n')).toContain('[ ] Add test');
-    expect(lines.join('\n')).not.toMatch(/3\/3 complete/);
+  it('prints phase progress from host phase evidence and hides the todo list', () => {
+    const lines = formatTaskList(list, 'agent', {
+      activePhaseId: 'phase-change',
+      completedPhaseIds: ['phase-discover'],
+      phaseStatus: 'running',
+      phases: [
+        { id: 'phase-discover', name: 'Discover', status: 'done' },
+        { id: 'phase-change', name: 'Change', status: 'active' },
+        { id: 'phase-verify', name: 'Verify', status: 'pending' },
+      ],
+    });
+    expect(lines[0]).toBe('[phase] 2/3 Change');
+    expect(lines.join('\n')).toContain('done Discover');
+    expect(lines.join('\n')).toContain('active Change');
+    expect(lines.join('\n')).not.toContain('Write fix');
+    expect(formatTaskList(list)).toEqual([]);
+  });
+
+  it('names a paused phase without striking it done', () => {
+    const lines = formatTaskList(list, 'agent', {
+      activePhaseId: 'phase-change',
+      completedPhaseIds: [],
+      phaseStatus: 'paused',
+      phases: [
+        { id: 'phase-change', name: 'Change', status: 'paused' },
+        { id: 'phase-verify', name: 'Verify', status: 'pending' },
+      ],
+    });
+    expect(lines[0]).toBe('[phase] 1/2 Change paused');
+    expect(lines.join('\n')).toContain('paused Change');
   });
 
   it('hides campaign offers in ask mode even with an open desk', () => {

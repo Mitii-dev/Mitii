@@ -2,7 +2,7 @@ import type { MutationBudget } from "../../../modules/decision-policy";
 import type { TaskList } from "../../../modules/task-list";
 import {
   WORKING_SET_MARKER,
-  serializeWorkingSetChecklistLines,
+  serializeWorkingSetForLoop,
 } from "../../../modules/task-list";
 
 import type { EstablishedFact } from "../established-facts";
@@ -40,12 +40,21 @@ export function serializeRecoverabilityWorkingSet(
   const sections: string[] = [];
 
   const allowTodoTool = params.allowTodoTool !== false;
-  const checklist = serializeWorkingSetChecklistLines(params.taskList);
-  if (checklist.length > 0) {
-    sections.push("## Checklist", ...checklist);
+  const brief = serializeWorkingSetForLoop(params.taskList)
+    ?.replace(/^<working_set[^>]*>\n?/, "")
+    .replace(/\n?<\/working_set>$/, "")
+    .split("\n")
+    .filter(Boolean) ?? [];
+  if (brief.length > 0) {
+    sections.push("## Active brief", ...brief);
+    if (allowTodoTool) {
+      sections.push(
+        "Phase control: call record_phase_outcome when a write target needs no edit (declare it under `unchanged` after inspecting it), when verification passed, or for a real blocker. Prose never ends a phase.",
+      );
+    }
     if (params.remindTodoUpdate && allowTodoTool) {
       sections.push(
-        "Checklist may be stale. Patch update_todos now: mark finished work done, keep exactly one item active, and add any missing concrete file-scoped rows.",
+        "Runtime settles finished work from evidence. Continue the active brief; do not call update_todos to mark progress.",
       );
     } else if (params.remindTodoUpdate && !allowTodoTool) {
       sections.push(
@@ -54,23 +63,23 @@ export function serializeRecoverabilityWorkingSet(
     }
   } else if (params.mutationLocked) {
     sections.push(
-      "## Checklist",
+      "## Active brief",
       "Mutation required now. Prefer apply_patch/delete_file/move_file. Targeted read_file batches of write/mustRead paths are allowed while the evidence budget remains; then patch immediately. No list/glob/search.",
     );
   } else if (!allowTodoTool) {
     sections.push(
-      "## Checklist",
+      "## Active brief",
       "Plan mode: no live execute desk yet. Do not call update_todos. Draft the plan, then stop for Build.",
     );
   } else if (params.hasPlanArtifact) {
     sections.push(
-      "## Checklist",
+      "## Active brief",
       "No live desk yet. Follow approved plan Change/Verify steps; do not invent a parallel update_todos checklist.",
     );
   } else {
     sections.push(
-      "## Checklist",
-      "No live checklist yet. If this is a multi-step run, after the first read/diagnose tool turn call update_todos with type=replace. Each title must name a concrete file, failure, or user-visible behavior.",
+      "## Active brief",
+      "Runtime seeds the work brief for this ask. Do not call update_todos to create the checklist.",
     );
   }
 

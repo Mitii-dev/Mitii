@@ -55,7 +55,7 @@ export type ClarificationOptionView = z.infer<
 export const PlanStepViewSchema = z.object({
   id: z.string(),
   title: z.string(),
-  status: z.enum(['pending', 'active', 'done', 'skipped']),
+  status: z.enum(['pending', 'active', 'done', 'skipped', 'paused', 'blocked']),
   detail: z.string().optional(),
   riskLevel: z.string().optional(),
   /** D24 — safe to re-run without double-applying when true. */
@@ -73,6 +73,8 @@ export const PlanPhaseViewSchema = z.object({
   /** G10 — soft parallel marker; execute stays serial by default. */
   parallelizable: z.boolean().optional(),
   parallelGroup: z.string().optional(),
+  /** Host phase status from activePhaseId, completedPhaseIds, and phase evidence. */
+  status: z.enum(['pending', 'active', 'done', 'paused', 'blocked']).optional(),
   steps: z.array(PlanStepViewSchema),
 });
 export type PlanPhaseView = z.infer<typeof PlanPhaseViewSchema>;

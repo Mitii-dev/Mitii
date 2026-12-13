@@ -2,6 +2,7 @@ import type * as vscode from 'vscode';
 
 import type { MitiiResumeInput } from '@mitii/sdk';
 
+import type { PlanArtifact } from '@mitii/sdk';
 import type { FileChangeRunSnapshot } from '../fileChanges.js';
 import type {
   ActivityEventPayload,
@@ -33,6 +34,9 @@ export class SidebarSessionState {
   activeFileChangeSnapshot?: FileChangeRunSnapshot;
   /** Finding keys targeted by the in-flight fix-review-findings Agent run. */
   pendingFixFindingKeys: string[] = [];
+  /** Plan artifact used to paint live phase progress during execute. */
+  livePlan?: PlanArtifact;
+  livePlanPath?: string;
 
   isRunActive(): boolean {
     return this.runCancel !== undefined;

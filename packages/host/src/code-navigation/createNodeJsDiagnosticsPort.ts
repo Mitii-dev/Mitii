@@ -11,9 +11,11 @@ const LOAD_TIMEOUT_MS = 8_000;
  * Lightweight CLI diagnostics for plain Node JS/CJS/MJS files when no
  * TypeScript language service is available.
  *
- * Instantiates each module via `node --import` (with MITII_NO_LISTEN=1) and
- * maps instantiate/runtime failures to error diagnostics. Does not replace a
- * real language server for TypeScript.
+ * Parses each module with `node --check` (Node's own module-type resolution)
+ * and maps syntax errors to error diagnostics. It never executes workspace
+ * code: a diagnostics read runs after every edit, and a file the agent just
+ * wrote must not be able to run commands, start servers, or write files.
+ * Does not replace a real language server for TypeScript.
  */
 export function createNodeJsDiagnosticsPort(options: {
   workspaceRoot: string;
@@ -63,7 +65,7 @@ async function loadModuleError(
   workspaceRoot: string,
   relativePath: string,
 ): Promise<{ message: string; line?: number; column?: number; code?: string } | undefined> {
-  const result = await runNodeImport(workspaceRoot, relativePath);
+  const result = await runNodeCheck(workspaceRoot, relativePath);
   if (result.exitCode === 0) {
     return undefined;
   }
@@ -99,7 +101,7 @@ async function loadModuleError(
   };
 }
 
-function runNodeImport(
+function runNodeCheck(
   workspaceRoot: string,
   relativePath: string,
 ): Promise<{ exitCode: number | null; stdout: string; stderr: string }> {
@@ -110,18 +112,11 @@ function runNodeImport(
       relativePath.startsWith('/')
         ? relativePath
         : `./${relativePath}`;
-    const child = spawn(
-      process.execPath,
-      ['--import', importSpec, '-e', 'void 0'],
-      {
-        cwd: workspaceRoot,
-        env: {
-          ...process.env,
-          MITII_NO_LISTEN: process.env.MITII_NO_LISTEN?.trim() || '1',
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+    const child = spawn(process.execPath, ['--check', importSpec], {
+      cwd: workspaceRoot,
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => {

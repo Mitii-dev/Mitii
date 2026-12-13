@@ -19,6 +19,7 @@ import { estimateMemoryPromptBlock } from '../memoryStore.js';
 import { readTokenBudgetPolicyOverrides } from '../tokenBudgetSettings.js';
 import { resolveContextWindow } from './configValues.js';
 import type { SidebarContext } from './context.js';
+import { clearPendingPlan } from '../chatHistory.js';
 import { ensureActiveThread } from './handlers/threadHandlers.js';
 import { createRunHandlers } from './runHandlers.js';
 import {
@@ -135,7 +136,21 @@ export async function handleAsk(
     const approvedPlan = resolvePlanHandoff({
       mode: engineMode === 'database' ? 'ask' : engineMode,
       pendingPlan: activeThread?.pendingPlan,
+      message: prompt,
     });
+    if (
+      engineMode === 'agent' &&
+      activeThread?.pendingPlan &&
+      !approvedPlan &&
+      ctx.session.activeThreadId
+    ) {
+      await clearPendingPlan(
+        ctx.host.workspaceState,
+        ctx.session.activeThreadId,
+      );
+    }
+    ctx.session.livePlan = approvedPlan ?? activeThread?.pendingPlan;
+    ctx.session.livePlanPath = activeThread?.pendingPlanPath;
     const approvedPlanStrategy = resolvePlanStrategyHandoff({
       mode: engineMode === 'database' ? 'ask' : engineMode,
       pendingPlanStrategy: activeThread?.pendingPlanStrategy,
@@ -172,6 +187,9 @@ export async function handleAsk(
       conversation,
       approvedPlan,
       approvedPlanStrategy,
+      ...(activeThread?.pendingPlanPath
+        ? { savedPlanPath: activeThread.pendingPlanPath }
+        : {}),
       taskList: carriedTaskList,
       handlers: createRunHandlers(
         ctx,
@@ -183,6 +201,8 @@ export async function handleAsk(
   } catch (error) {
     await recordRunFailure(ctx, error, message, prompt);
   } finally {
+    ctx.session.livePlan = undefined;
+    ctx.session.livePlanPath = undefined;
     ctx.session.activeFileChangeSnapshot = undefined;
     ctx.session.runCancel?.dispose();
     ctx.session.runCancel = undefined;

@@ -113,6 +113,8 @@ export const agentEngineStartInputSchema = z
     taskList: taskListSchema.optional(),
     /** Plan step ids already completed across prior turns. */
     completedPlanStepIds: z.array(z.string().min(1)).max(64).optional(),
+    /** Workspace-relative markdown path of the saved plan file. */
+    savedPlanPath: z.string().min(1).max(240).optional(),
     /** Optional override; otherwise Engine uses default tool definitions. */
     tools: z.array(modelToolDefinitionSchema).optional(),
     budget: agentRunBudgetSchema.optional(),
@@ -279,12 +281,12 @@ export const agentEngineResumeInputSchema = z
         plan: planArtifactSchema.optional(),
         /**
          * W4 / D21 — when approving, drop dig transcript so execute seeds from
-         * plan / getPhase only. Hosts should default true on Build.
+         * plan / getPhase only. Build defaults to clear context unless false.
          */
         clearContextOnBuild: z.boolean().optional(),
         /**
-         * W9 / D19 — opt-in bounded living plan revise during execute
-         * (one soft twin update; hard drift → Steer).
+         * W9 / D19 — bounded living plan revise during execute
+         * (one soft twin update; hard drift → Steer). Defaults on for Build.
          */
         livingPlanReviseEnabled: z.boolean().optional(),
       })
@@ -305,6 +307,8 @@ export const agentEngineResumeInputSchema = z
       })
       .strict()
       .optional(),
+    /** Workspace-relative saved plan file, known after the host writes it. */
+    savedPlanPath: z.string().min(1).max(240).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

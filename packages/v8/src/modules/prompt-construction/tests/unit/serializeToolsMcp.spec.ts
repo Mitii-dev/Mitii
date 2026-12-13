@@ -62,6 +62,32 @@ const catalog: ModelToolDefinition[] = [
 ];
 
 describe("serializeTools MCP parity", () => {
+  it("omits update_todos from the advertised execute tools", () => {
+    const result = serializeTools({
+      decision: decision({
+        allowedTools: ["read_file", "apply_patch", "update_todos"],
+      }),
+      tools: [
+        ...catalog,
+        {
+          name: "update_todos",
+          description: "update checklist",
+          inputSchema: { type: "object" },
+        },
+        {
+          name: "apply_patch",
+          description: "patch",
+          inputSchema: { type: "object" },
+        },
+      ],
+      capabilities,
+      estimator,
+      budgetTokens: 10_000,
+    });
+    expect(result.tools?.map((tool) => tool.name)).not.toContain("update_todos");
+    expect(result.tools?.map((tool) => tool.name)).toContain("apply_patch");
+  });
+
   it("keeps mcp__* tools when write is granted", () => {
     const result = serializeTools({
       decision: decision({ maximumWorkspaceEffect: "write" }),

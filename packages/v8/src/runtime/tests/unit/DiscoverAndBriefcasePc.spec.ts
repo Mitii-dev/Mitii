@@ -283,7 +283,7 @@ describe("S3A-DISCOVER / S3A-TELEMETRY / S11-BRIEF PC", () => {
     expect(input.planText).toContain("packages/cases/src/index.ts");
     expect(input.planText).toContain("Later cleanup");
     expect(input.planText).not.toContain("legacy-secret");
-    expect(input.planText).not.toContain("t1:");
+    expect(input.planText).not.toContain("l1:");
   });
 
   it("mapSketchToPromptConstructionInput surfaces focus paths to the model", () => {

@@ -234,12 +234,15 @@ export function buildRuntimeBridgeEvents(params: {
     const hollowInline =
       Array.isArray(verify.reasonCodes) &&
       verify.reasonCodes.includes("verification_runner_inline");
-    const reallyPassed = runnerStatus === "passed" && !hollowInline;
+    const agentFailed = verify.agentVerifyFailed === true;
+    const reallyPassed = runnerStatus === "passed" && !hollowInline && !agentFailed;
     const status = verify.invalidated || !reallyPassed
       ? "implemented_unverified"
       : "verified_success";
     const reasonCodes = verify.invalidated
       ? (["stale_state_risk"] as const)
+      : agentFailed
+        ? (["checks_failed"] as const)
       : reallyPassed
         ? (["checks_passed"] as const)
         : runnerStatus === "failed" || runnerStatus === "blocked"

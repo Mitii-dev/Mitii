@@ -4,11 +4,15 @@
  */
 
 import {
-  serializeTaskListForPrompt,
   serializeWorkingSetForLoop,
   type TaskList,
   type TaskListSerializeOptions,
 } from "../../../modules/task-list";
+import {
+  carryTaskBrief,
+  type CarryTaskBriefAllocation,
+  type CarryTaskBriefContext,
+} from "../campaign/CarryTaskBrief";
 
 export interface FormatTaskListForBriefcaseResult {
   /** Full prompt block (instruction trust). */
@@ -20,12 +24,24 @@ export interface FormatTaskListForBriefcaseResult {
 
 export function formatTaskListForBriefcase(
   taskList: TaskList | undefined,
-  options?: TaskListSerializeOptions,
+  options?: TaskListSerializeOptions & {
+    allocation?: CarryTaskBriefAllocation;
+    nextPhaseTitle?: string;
+    briefContext?: CarryTaskBriefContext;
+  },
 ): FormatTaskListForBriefcaseResult {
   if (!taskList || taskList.items.length === 0) {
     return { reasonCodes: ["briefcase_task_list_empty"] };
   }
-  const promptBlock = serializeTaskListForPrompt(taskList, options);
+  const brief = carryTaskBrief(
+    taskList,
+    options?.allocation,
+    options?.nextPhaseTitle,
+    options?.briefContext,
+  );
+  const promptBlock = brief
+    ? `<task_brief trust="instruction">\n${brief}\n</task_brief>`
+    : undefined;
   const workingSet = serializeWorkingSetForLoop(taskList);
   return {
     promptBlock,

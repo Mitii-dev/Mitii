@@ -1,15 +1,19 @@
 /**
- * Thin deterministic key — hash(toolId + normalized args + taskId).
- * Uses a stable stringify; cryptographic hash can replace later.
+ * Thin deterministic key — hash(toolId + normalized args + taskId + epoch).
+ * `epoch` counts successful workspace mutations: the same call after the
+ * workspace changed is a new call, not a replay. Uses a stable stringify.
  */
 export function buildIdempotencyKey(params: {
   toolId: string;
   args: unknown;
   taskId?: string;
+  /** Workspace-state epoch (successful mutations so far in this run). */
+  epoch?: number;
 }): string {
   const normalized = stableStringify(params.args);
   const task = params.taskId ?? "";
-  return `${params.toolId}::${task}::${fnv1a(normalized)}`;
+  const epoch = params.epoch ?? 0;
+  return `${params.toolId}::${task}::${epoch}::${fnv1a(normalized)}`;
 }
 
 function stableStringify(value: unknown): string {

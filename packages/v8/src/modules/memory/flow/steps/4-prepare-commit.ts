@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { MemoryCommitParsedInput, MemoryFact } from "../../contracts";
 import { deriveConcepts } from "../../helpers/deriveConcepts";
+import { linkEntityNotes } from "../../helpers/extract/linkEntityNotes";
 import { MemoryContentPolicy } from "../../rules/contentPolicy";
 import { redactMemoryContent } from "../../helpers/privacy";
 import { MEMORY_THRESHOLDS } from "../../rules";
@@ -71,14 +72,49 @@ export function prepareMemoryCommit(params: {
     };
   }
 
+  const claimMatch =
+    !params.input.replacesId && params.input.claimKey
+      ? scoped.find(
+          (row) =>
+            row.claimKey === params.input.claimKey &&
+            row.scope.userId === params.input.scope.userId &&
+            row.privacy === params.input.privacy,
+        )
+      : undefined;
+  if (claimMatch && claimMatch.contentHash === contentHash) {
+    return {
+      ok: true,
+      fact: {
+        ...claimMatch,
+        content,
+        accessCount: claimMatch.accessCount + 1,
+        lastAccessedAt: createdAt,
+        accessLog: [...claimMatch.accessLog, createdAt].slice(
+          -MEMORY_THRESHOLDS.maxAccessLog,
+        ),
+        importance: Math.max(claimMatch.importance, params.input.importance),
+        sourceIds: [...new Set([...claimMatch.sourceIds, ...params.input.sourceIds])],
+        contentHash,
+        ...(params.input.pinned !== undefined ? { pinned: params.input.pinned } : {}),
+      },
+      reinforced: true,
+      redacted: redacted.redacted,
+    };
+  }
+
   const superseded = params.input.replacesId
     ? scoped.find(row => row.id === params.input.replacesId && row.scope.userId === params.input.scope.userId &&
-      row.privacy === params.input.privacy) : undefined;
+      row.privacy === params.input.privacy)
+    : claimMatch;
   if (params.input.replacesId && !superseded) return { ok: false, reason: "invalid_correction" };
 
+  const linked = linkEntityNotes({
+    content,
+    files: params.input.files,
+  });
   const concepts = deriveConcepts({
     tags: params.input.tags,
-    concepts: params.input.concepts,
+    concepts: [...params.input.concepts, ...linked.entities],
     title: params.input.title,
     content,
   });
@@ -93,7 +129,7 @@ export function prepareMemoryCommit(params: {
       id: params.id,
       content,
       scope: params.input.scope,
-      tags: [...params.input.tags],
+      tags: [...new Set([...params.input.tags, ...linked.tags])],
       privacy: params.input.privacy,
       createdAt,
       ...(expiresAt ? { expiresAt } : {}),
@@ -101,7 +137,7 @@ export function prepareMemoryCommit(params: {
       type: params.input.type,
       title,
       concepts,
-      files: [...params.input.files],
+      files: linked.files.length > 0 ? linked.files : [...params.input.files],
       importance: params.input.importance,
       sourceIds: [...params.input.sourceIds],
       version: superseded ? (superseded.version ?? 1) + 1 : 1,

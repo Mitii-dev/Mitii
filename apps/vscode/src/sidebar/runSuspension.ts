@@ -8,6 +8,7 @@ import type {
   SuspensionPayload,
   WebviewToHostMessage,
 } from '../protocol.js';
+import { loadHistory } from '../chatHistory.js';
 import type { SidebarContext } from './context.js';
 
 export function handleResume(
@@ -16,6 +17,11 @@ export function handleResume(
 ): void {
   if (!ctx.session.pendingResume) return;
   const { resolve } = ctx.session.pendingResume;
+  const pendingPlanPath =
+    ctx.session.pendingSuspension?.plan?.savedPlanPath?.trim() ||
+    loadHistory(ctx.host.workspaceState).threads.find(
+      (thread) => thread.id === ctx.session.activeThreadId,
+    )?.pendingPlanPath?.trim();
   ctx.session.pendingResume = undefined;
   ctx.session.pendingSuspension = undefined;
   if (message.clarificationAnswer?.trim()) {
@@ -43,10 +49,12 @@ export function handleResume(
   if (message.planDecision) {
     ctx.post({ type: 'run.resumed', runId: message.runId });
     ctx.session.lastSuspensionRunId = undefined;
+    ctx.session.pendingSuspension = undefined;
     resolve({
       schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
       runId: message.runId,
       planDecision: message.planDecision,
+      ...(pendingPlanPath ? { savedPlanPath: pendingPlanPath } : {}),
     });
     return;
   }

@@ -125,4 +125,20 @@ describe("forceCompactConversation", () => {
     expect(forced.compacted).toBe(true);
     expect(forced.messages.length).toBeLessThan(messages.length);
   });
+
+  it("reinjects the selected memory slice after compaction", () => {
+    const forced = forceCompactConversation({
+      messages: manyTurns(10),
+      estimator,
+      compactMessages: compactModelLoopMessages,
+      memoryFacts: [
+        { id: "map", content: "[procedural] logs live in .mitii/logs" },
+      ],
+    });
+    expect(
+      forced.messages.some((message) =>
+        message.content.includes("logs live in .mitii/logs"),
+      ),
+    ).toBe(true);
+  });
 });

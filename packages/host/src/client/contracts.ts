@@ -121,6 +121,8 @@ export interface HostMemoryOptions {
   store?: MemoryStorePort;
   /** Used to resolve the memory embedding port. */
   semanticIndex?: SemanticIndexSettings;
+  /** Host-registered operating locators. */
+  operatingMap?: CreateMitiiClientOptions['operatingMap'];
 }
 
 export interface HostRepositoryContextDeps {

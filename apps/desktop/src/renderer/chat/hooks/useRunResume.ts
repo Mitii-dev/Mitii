@@ -185,6 +185,7 @@ export function useRunResume(deps: Pick<
           completedPlanStepIds: resultCompletedIds,
           nextActionPrompt: resultNextActionPrompt,
           pendingCount: resultPendingCount,
+          status: resultStatus,
         } = streamResult;
 
         const mergedActivity = [...priorActivity, ...activity];
@@ -279,7 +280,19 @@ export function useRunResume(deps: Pick<
         } else if (!hasOpenSliceWork) {
           setPendingNextActionPrompt(null);
         }
-        if (resultPlan) {
+        const finishedAgentCampaign =
+          mode === 'agent' &&
+          resultStatus === 'completed' &&
+          !hasOpenSliceWork &&
+          nextSuspension?.kind !== 'plan_approval_required';
+        if (finishedAgentCampaign) {
+          setPendingPlan(null);
+          setPendingPlanPath(null);
+          setPendingPlanStrategy(null);
+          setPendingTaskList(null);
+          setCompletedPlanStepIds(new Set());
+          planPersist = { clearPendingPlan: true };
+        } else if (resultPlan) {
           setPendingPlan(resultPlan);
           setPendingPlanStrategy(resultPlanStrategy ?? null);
           setPendingTaskList(resultTaskList ?? null);

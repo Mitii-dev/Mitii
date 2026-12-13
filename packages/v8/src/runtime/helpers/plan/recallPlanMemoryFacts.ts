@@ -1,7 +1,26 @@
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
 
+function planMemoryBody(fact: string): string {
+  return fact
+    .replace(/^\[[^\]]+\]\s*/, "")
+    .replace(/^\[needs_revalidation\]\s*/, "")
+    .trim();
+}
+
+function isTypedPlanFact(fact: string): boolean {
+  const body = planMemoryBody(fact);
+  if (/\bdeclares script\b/i.test(body)) return false;
+  if (/^route=/.test(body) || /^outcome:/.test(body)) return false;
+  if (body.startsWith("plan:") || body.startsWith("plan_evidence:")) return true;
+  return (
+    /^\[(architecture|procedural|semantic|repository|preference)\]/i.test(
+      fact.trim(),
+    ) && /\bplan\b/i.test(body)
+  );
+}
+
 /**
- * Recall plan evidence previously written to memory.
+ * Recall typed plan facts previously written to memory.
  */
 export async function recallPlanMemoryFacts(
   deps: RuntimeDependencies | undefined,
@@ -14,9 +33,12 @@ export async function recallPlanMemoryFacts(
       query: query.trim() || "plan evidence",
       focusPaths,
       maxItems: 48,
+      route: "plan",
     });
     return result.facts
-      .filter((fact) => fact.startsWith("plan_evidence:"))
+      .filter(isTypedPlanFact)
+      .map((fact) => fact.trim().slice(0, 500))
+      .filter((fact) => fact.length > 0)
       .slice(0, 12);
   } catch {
     return [];

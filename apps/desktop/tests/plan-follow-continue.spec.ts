@@ -15,9 +15,23 @@ describe('planFollowNeedsContinue', () => {
     ],
   };
 
-  it('is true when idle with open steps', () => {
-    expect(planFollowNeedsContinue(plan, false)).toBe(true);
+  it('stays hidden for leftover open steps', () => {
+    expect(planFollowNeedsContinue(plan, false)).toBe(false);
     expect(currentPlanStep(plan)?.step.title).toBe('Add React cases');
+  });
+
+  it('is true when the current phase is paused', () => {
+    expect(
+      planFollowNeedsContinue(
+        {
+          steps: [
+            { id: '1', title: 'Change', status: 'paused' },
+            { id: '2', title: 'Verify', status: 'pending' },
+          ],
+        },
+        false,
+      ),
+    ).toBe(true);
   });
 
   it('is false while running', () => {

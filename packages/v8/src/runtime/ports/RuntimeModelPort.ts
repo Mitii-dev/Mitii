@@ -21,6 +21,8 @@ export interface RuntimeModelRequest {
   messages: RuntimeModelMessage[];
   tools: string[];
   systemPrefix?: string;
+  /** Per-turn output ceiling from the run's window budget (never above the provider maximum). */
+  maximumOutputTokens?: number;
 }
 
 /** Provider token usage for one complete() call (generic — not vendor-shaped). */

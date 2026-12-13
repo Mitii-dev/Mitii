@@ -118,6 +118,9 @@ export function toAgentEngineStartInput(
     ...(parsed.completedPlanStepIds?.length
       ? { completedPlanStepIds: parsed.completedPlanStepIds }
       : {}),
+    ...(parsed.savedPlanPath?.trim()
+      ? { savedPlanPath: parsed.savedPlanPath.trim() }
+      : {}),
     budget: resolveStartBudget(parsed),
     model: parsed.model,
     temperature: parsed.temperature,

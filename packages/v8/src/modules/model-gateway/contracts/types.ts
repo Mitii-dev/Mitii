@@ -213,6 +213,12 @@ export interface ModelCapabilities {
    * endpoints that 400 on forced tool choice). Omit/true = allowed.
    */
   supportsForcedToolChoice?: boolean;
+  /**
+   * Request-body fragment this provider accepts to switch thinking off. Merged
+   * into the wire body when a request sets `reasoning.enabled === false`.
+   * Absent = the provider has no documented switch; nothing extra is sent.
+   */
+  reasoningOffBody?: Readonly<Record<string, unknown>>;
 
   agenticTier?: ModelAgenticTier;
 }
@@ -232,6 +238,7 @@ export interface ResolveModelCapabilitiesInput {
   supportsPromptCaching?: boolean;
   supportsEmbeddings?: boolean;
   supportsForcedToolChoice?: boolean;
+  reasoningOffBody?: Readonly<Record<string, unknown>>;
 
   agenticTier?: ModelAgenticTier;
 }

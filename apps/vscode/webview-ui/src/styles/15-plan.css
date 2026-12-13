@@ -1,20 +1,13 @@
 .plan-follow {
   --plan-follow-accent: var(--mitii-accent);
+  font-family: var(--mitii-font-ui);
   display: grid;
-  gap: 8px;
-  padding: 10px 11px 11px;
-  border: 1px solid
-    color-mix(in srgb, var(--plan-follow-accent) 38%, var(--mitii-border));
-  border-radius: 8px;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--plan-follow-accent) 15%, var(--mitii-panel)),
-      color-mix(in srgb, var(--plan-follow-accent) 8%, var(--mitii-panel))
-    );
-  box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 4%, transparent) inset,
-    0 8px 20px color-mix(in srgb, #000 10%, transparent);
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg, 6px);
+  background: var(--mitii-panel);
+  box-shadow: var(--mitii-shadow-soft);
 }
 
 .plan-follow__top,
@@ -229,6 +222,10 @@
 .plan-follow__steps-item--done .plan-follow__steps-index {
   background: color-mix(in srgb, var(--mitii-ok) 18%, transparent);
   color: color-mix(in srgb, var(--mitii-ok) 78%, var(--mitii-text));
+}
+
+.plan-follow__count {
+  font-family: var(--mitii-font-mono);
 }
 
 .plan-follow__steps-item--done .plan-follow__steps-title {

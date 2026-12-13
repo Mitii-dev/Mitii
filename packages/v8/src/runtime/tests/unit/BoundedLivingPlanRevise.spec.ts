@@ -139,6 +139,32 @@ describe("boundedLivingPlanRevise (W9 / D19)", () => {
     store.setSlice("planArtifact", samplePlan());
     store.setSlice("livingPlanReviseEnabled", true);
     store.setSlice("livingPlanReviseCount", 0);
+    store.setSlice("campaignState", {
+      schemaVersion: 1,
+      objective: "Fix login null crash",
+      activePhaseId: "p1",
+      activePhaseName: "Change",
+      completedPhaseIds: [],
+      deskOpen: true,
+    });
+    store.setSlice("taskList", {
+      schemaVersion: 1,
+      source: "plan",
+      purpose: "execution",
+      title: "Fix login null crash",
+      items: [
+        {
+          id: "s1",
+          title: "Patch Login.ts null guard",
+          status: "active",
+          sourceRef: "s1",
+          phaseId: "p1",
+          write: ["src/auth/Login.ts"],
+          actionSummary: "Add null check before submit",
+          doneWhen: "No crash on empty form",
+        },
+      ],
+    });
 
     const result = applyLivingPlanReviseOnPathDeny({
       store,
@@ -150,5 +176,12 @@ describe("boundedLivingPlanRevise (W9 / D19)", () => {
     const next = store.getSlice<PlanArtifact>("planArtifact");
     expect(next?.phases[0].steps[0].targetRefs).toContain("src/auth/Form.ts");
     expect(store.getSlice<number>("livingPlanReviseCount")).toBe(1);
+    expect(store.getSlice<string>("activePlanBrief") ?? "").toContain(
+      "src/auth/Form.ts",
+    );
+    expect(
+      store.getSlice<{ items: Array<{ write?: string[] }> }>("taskList")?.items[0]
+        ?.write,
+    ).toContain("src/auth/Form.ts");
   });
 });

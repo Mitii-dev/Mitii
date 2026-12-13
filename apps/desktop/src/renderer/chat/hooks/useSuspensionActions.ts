@@ -17,6 +17,7 @@ export function useSuspensionActions(deps: Pick<
     | 'setPendingPlanStrategy'
     | 'setPendingTaskList'
     | 'setCompletedPlanStepIds'
+    | 'pendingPlanPath'
   > &
   Pick<
     ReturnType<typeof useRunResume>,
@@ -42,6 +43,7 @@ export function useSuspensionActions(deps: Pick<
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
+    pendingPlanPath,
     runResume,
     approvalMode,
     pendingAutoContinue,
@@ -65,6 +67,8 @@ export function useSuspensionActions(deps: Pick<
         return;
       }
       setMode('agent');
+      const savedPlanPath =
+        suspension.savedPlanPath?.trim() || pendingPlanPath?.trim() || '';
       void runResume({
         runId: suspension.runId,
         // D21 — Build from plan/`getPhase` only; dig chat stays out of execute.
@@ -74,6 +78,7 @@ export function useSuspensionActions(deps: Pick<
           clearContextOnBuild: true,
           livingPlanReviseEnabled: true,
         },
+        ...(savedPlanPath ? { savedPlanPath } : {}),
       });
       return;
     }

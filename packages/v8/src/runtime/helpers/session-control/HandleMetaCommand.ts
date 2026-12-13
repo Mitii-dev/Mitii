@@ -18,6 +18,8 @@ export interface HandleMetaCommandInput {
   sessionId?: string;
   /** Engine injects `compactModelLoopMessages`. */
   compactMessages: CompactModelLoopMessagesPort;
+  /** Selected memory slice to reinject after compaction. */
+  memoryFacts?: readonly { id: string; content: string }[];
 }
 
 /**
@@ -66,6 +68,7 @@ export function handleMetaCommand(
         estimator: input.estimator,
         windowPolicy: input.windowPolicy,
         compactMessages: input.compactMessages,
+        ...(input.memoryFacts ? { memoryFacts: input.memoryFacts } : {}),
       });
       if ((input.conversation?.length ?? 0) === 0) {
         return {

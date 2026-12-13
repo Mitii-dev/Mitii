@@ -186,6 +186,7 @@ describe("S13 TaskList handoff", () => {
     store.setSlice("planArtifact", {
       id: "plan-1",
       objective: "Linked handoffs",
+      phases: [],
     });
 
     const bundle = enrichContext({

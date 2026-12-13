@@ -69,6 +69,7 @@ export interface CreateMitiiClientOptions {
   skillsCatalog?: SkillsCatalogPort;
   memoryStore?: MemoryStorePort;
   memoryEmbedding?: MemoryEmbeddingPort;
+  operatingMap?: ComposeAgentEngineOptions['operatingMap'];
   toolDefinitions?: ComposeAgentEngineOptions['toolDefinitions'];
   /**
    * When true (default), create an in-memory checkpoint store if none is
@@ -166,6 +167,7 @@ export class MitiiClient {
       skillsCatalog: options.skillsCatalog,
       memoryStore: options.memoryStore,
       memoryEmbedding: options.memoryEmbedding,
+      operatingMap: options.operatingMap,
       toolDefinitions: options.toolDefinitions,
       taskListAutoAdvance: options.taskListAutoAdvance,
       adversary: options.adversary,

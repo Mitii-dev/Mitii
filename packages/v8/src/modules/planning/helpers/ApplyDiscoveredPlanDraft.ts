@@ -33,7 +33,6 @@ import { preferDeclaredVerificationCommands } from "./preferDeclaredVerification
 import { reviseGroundedDimensions } from "./reviseGroundedDimensions";
 import { fillStepMustRead } from "./fillStepMustRead";
 import { groundOutputShape } from "./groundOutputShape";
-import { filterStepWriteTargets } from "./filterStepWriteTargets";
 import { attachStepSymbols } from "./attachStepSymbols";
 import { cleanVerificationCommands } from "./cleanVerificationCommands";
 import { dropInventedFlagCommands } from "./dropInventedFlagCommands";
@@ -163,13 +162,17 @@ export function applyDiscoveredPlanDraft(params: {
     openQuestions,
     phases: phases.map((phase) => ({
       ...phase,
-      steps: phase.steps.map((step) => ({
-        ...step,
-        targetRefs: filterStepWriteTargets(
-          step.targetRefs,
-          `${step.intent} ${step.actionSummary}`,
-        ),
-      })),
+      steps: phase.steps.map((step) => {
+        const write =
+          step.write && step.write.length > 0
+            ? [...step.write]
+            : [...step.targetRefs];
+        return {
+          ...step,
+          targetRefs: [...step.targetRefs],
+          ...(write.length > 0 ? { write } : {}),
+        };
+      }),
     })),
     risks: params.skeleton.risks.filter((risk) => !isGenericRisk(risk.summary)),
     ...(params.skeleton.rollback && !isGenericRollback(params.skeleton.rollback)
@@ -218,6 +221,20 @@ function sanitizeDraft(params: {
     targetRefs: stripInvented
       ? filterInventedPackageTargets(step.targetRefs, params.observedRoots)
       : [...step.targetRefs],
+    ...(step.write
+      ? {
+          write: stripInvented
+            ? filterInventedPackageTargets(step.write, params.observedRoots)
+            : [...step.write],
+        }
+      : {}),
+    ...(step.mustRead
+      ? {
+          mustRead: stripInvented
+            ? filterInventedPackageTargets(step.mustRead, params.observedRoots)
+            : [...step.mustRead],
+        }
+      : {}),
   }));
 
   let proposedStructure = params.draft.proposedStructure;
@@ -291,18 +308,28 @@ function replacePhaseSteps(params: {
   const drafted: PlanStep[] = params.entries
     .filter((entry) => !isDiscoveryEvidenceOnlyDraft(entry))
     .slice(0, limit)
-    .map((entry, index) => ({
-      id: `${params.phase.id}-draft-${index + 1}`.slice(0, 64),
-      intent: entry.intent,
-      actionSummary: entry.actionSummary,
-      targetRefs:
-        entry.targetRefs.length > 0 ? entry.targetRefs : [...fallbackTargets],
-      expectedOutcome: entry.expectedOutcome,
-      riskLevel: fallbackRisk,
-      ...(typeof entry.retrySafe === "boolean"
-        ? { retrySafe: entry.retrySafe }
-        : {}),
-    }));
+    .map((entry, index) => {
+      const targetRefs =
+        entry.targetRefs.length > 0 ? entry.targetRefs : [...fallbackTargets];
+      const write =
+        entry.write && entry.write.length > 0 ? [...entry.write] : [...targetRefs];
+      const mustRead = (entry.mustRead ?? []).filter(
+        (path) => !write.includes(path),
+      );
+      return {
+        id: `${params.phase.id}-draft-${index + 1}`.slice(0, 64),
+        intent: entry.intent,
+        actionSummary: entry.actionSummary,
+        targetRefs,
+        ...(write.length > 0 ? { write } : {}),
+        ...(mustRead.length > 0 ? { mustRead } : {}),
+        expectedOutcome: entry.expectedOutcome,
+        riskLevel: fallbackRisk,
+        ...(typeof entry.retrySafe === "boolean"
+          ? { retrySafe: entry.retrySafe }
+          : {}),
+      };
+    });
   const coveredTargets = new Set(
     drafted.flatMap((step) => step.targetRefs.map(normalizePath)),
   );
@@ -349,11 +376,16 @@ function groupByPhase(
     if (isDiscoveryEvidenceOnlyDraft(step)) {
       continue;
     }
+    const targetRefs = filterTargetRefs(step.targetRefs, allowlist, input);
+    const write = filterTargetRefs(step.write ?? [], allowlist, input);
+    const mustRead = filterTargetRefs(step.mustRead ?? [], allowlist, input);
     const entry: DiscoveredPlanStep = {
       phaseHint: step.phaseHint,
       intent: step.intent.trim(),
       actionSummary: step.actionSummary.trim(),
-      targetRefs: filterTargetRefs(step.targetRefs, allowlist, input),
+      targetRefs,
+      ...(write.length > 0 ? { write } : {}),
+      ...(mustRead.length > 0 ? { mustRead } : {}),
       expectedOutcome: step.expectedOutcome.trim(),
       ...(typeof step.retrySafe === "boolean"
         ? { retrySafe: step.retrySafe }

@@ -58,7 +58,7 @@ describe("buildSliceProgressHandoff", () => {
     expect(handoff.leftoverAnswer).toBeUndefined();
   });
 
-  it("builds progress + continue_checklist nextAction for plan-backed open items", () => {
+  it("builds progress for plan-backed open items without a Continue action", () => {
     const handoff = buildSliceProgressHandoff({
       plan: {
         objective: "HTTP + React",
@@ -86,10 +86,7 @@ describe("buildSliceProgressHandoff", () => {
       nextTitle: "Add React cases",
       openTitles: ["Add React cases"],
     });
-    expect(handoff.nextAction).toEqual({
-      kind: "continue_checklist",
-      prompt: "Continue: finish Add React cases",
-    });
+    expect(handoff.nextAction).toBeUndefined();
     expect(handoff.completedPlanStepIds).toEqual(["s1"]);
     expect(handoff.leftoverAnswer).toMatch(
       /Implementation of \*\*HTTP desugar\*\* is done/i,
@@ -97,7 +94,10 @@ describe("buildSliceProgressHandoff", () => {
     expect(handoff.leftoverAnswer).toMatch(
       /Next we still have \*\*Add React cases\*\* to implement/i,
     );
-    expect(handoff.leftoverAnswer).toMatch(/say \*\*continue\*\* to finish/i);
+    expect(handoff.leftoverAnswer).toMatch(
+      /Remaining work continues in this phase: \*\*Add React cases\*\*/i,
+    );
+    expect(handoff.leftoverAnswer).not.toMatch(/say \*\*continue\*\* to finish/i);
     expect(handoff.leftoverAnswer).not.toMatch(/start the next slice/i);
   });
 
@@ -147,16 +147,13 @@ describe("buildSliceProgressHandoff", () => {
       appendLeftover: true,
       advancedThisTurnIds: ["t1"],
     });
-    expect(handoff.nextAction).toEqual({
-      kind: "continue_checklist",
-      prompt: "Continue phase Change: finish remaining checklist (2 open)",
-    });
+    expect(handoff.nextAction).toBeUndefined();
     expect(handoff.leftoverAnswer).toMatch(
-      /Open checklist items remain — say \*\*continue\*\* to finish them this phase/i,
+      /Remaining work continues in this phase: \*\*Wire suite.js/i,
     );
   });
 
-  it("offers next phase only after the desk drains", () => {
+  it("starts the next phase without a Continue offer after the desk drains", () => {
     const handoff = buildSliceProgressHandoff({
       plan: {
         objective: "HTTP + React",
@@ -197,10 +194,7 @@ describe("buildSliceProgressHandoff", () => {
       },
       completedPlanStepIds: ["s1", "s2"],
     });
-    expect(handoff.nextAction).toEqual({
-      kind: "next_campaign_scope",
-      prompt: "Continue with the next phase: Verify",
-    });
+    expect(handoff.nextAction).toBeUndefined();
   });
 
   it("honest leftover only claims advancedThisTurnIds", () => {

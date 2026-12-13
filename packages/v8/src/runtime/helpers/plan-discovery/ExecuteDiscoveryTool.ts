@@ -11,6 +11,7 @@ import {
   isPlanningDiscoveryHelper,
   runPlanningDiscoveryHelper,
 } from "./planningDiscoveryHelperTools";
+import { isDigLoopReadReason } from "./PlanDiscoveryQuality";
 import { DISCOVERY_PRECISION_TOOLS } from "./BuildReadonlyDiscoveryGrant";
 
 export type DiscoveryToolKind =
@@ -70,6 +71,19 @@ export async function executeDiscoveryTool(params: {
     args = {};
   }
 
+  const repeatedPath = alreadyFullyRead(
+    params.call.name,
+    args,
+    params.observation,
+  );
+  if (repeatedPath) {
+    return {
+      kind: "other",
+      path: repeatedPath,
+      outputText: `already read in full during this research pass: ${repeatedPath}. Read a different file or search instead.`,
+    };
+  }
+
   const result = await params.tools.execute({
     toolId: params.call.name,
     args,
@@ -127,6 +141,25 @@ export async function executeDiscoveryTool(params: {
     return { kind: "precision", path, toolId: params.call.name, outputText };
   }
   return { kind: "other", path, outputText };
+}
+
+const RANGE_ARGS = ["offset", "startLine", "start_line", "endLine", "end_line", "limit", "range"];
+
+/** A whole-file read of a path this pass already read completely adds nothing. */
+function alreadyFullyRead(
+  toolName: string,
+  args: Record<string, unknown>,
+  observation: DiscoveryObservation | undefined,
+): string | undefined {
+  if (toolName !== "read_file" || !observation) return undefined;
+  if (RANGE_ARGS.some((key) => args[key] !== undefined)) return undefined;
+  const path = typeof args.path === "string" ? args.path.trim() : "";
+  if (!path) return undefined;
+  const prior = (observation.filesRead ?? []).find(
+    (file) =>
+      file.path === path && !file.truncated && isDigLoopReadReason(file.reason),
+  );
+  return prior ? path : undefined;
 }
 
 export function recordDiscoveryDryRunCheck(params: {

@@ -14,7 +14,7 @@ import {
 
 export async function assembleFinishRunSummary(input: {
   mode: "ask" | "plan" | "agent";
-  finishStatus: "completed" | "cancelled" | "suspended" | "failed";
+  finishStatus: "completed" | "cancelled" | "suspended" | "failed" | "partially_completed";
   userGoal: string;
   route?: string;
   maximumWorkspaceEffect?: "read" | "write" | "none";

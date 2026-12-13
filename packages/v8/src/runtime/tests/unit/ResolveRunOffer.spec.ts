@@ -62,7 +62,7 @@ describe("resolveRunOffer", () => {
     }
   });
 
-  it("returns plan_continue for open campaign items", () => {
+  it("does not offer Continue for leftover open campaign items", () => {
     const offer = resolveRunOffer({
       taskList: {
         schemaVersion: TASK_LIST_SCHEMA_VERSION,
@@ -75,7 +75,6 @@ describe("resolveRunOffer", () => {
         ],
       },
     });
-    expect(offer.kind).toBe("plan_continue");
-    expect(offer.label).toBe("Session continuity");
+    expect(offer.kind).toBe("none");
   });
 });

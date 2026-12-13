@@ -87,6 +87,7 @@ export {
   PROCESS_TOOL_IDS,
   READ_ONLY_TOOL_IDS,
   TOOL_FAMILIES,
+  WORKSPACE_MUTATION_TOOL_IDS,
   expandToolFamilies,
 } from "./rules/tool-families";
 export type { ToolFamilyId } from "./rules/tool-families";
@@ -212,7 +213,7 @@ export const DECISION_REASON_CODES = [
   "policy_llm_authority_write",
   /**
    * RU Officer taskSize / planningHint drove plan-then-finish depth
-   * (medium+ → internal/visible; not route=plan).
+   * (medium and large → visible; not route=plan).
    */
   "officer_task_size_plan",
   /**

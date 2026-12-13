@@ -18,3 +18,5 @@ export type {
   SyntheticObservation,
   SyntheticObservationInput,
 } from "./6-build-synthetic-draft";
+export { selectMemoryLanes } from "./7-select-lanes";
+export { forgetMemoryFacts } from "./8-forget-facts";

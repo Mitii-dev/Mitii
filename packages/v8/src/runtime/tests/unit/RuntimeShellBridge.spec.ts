@@ -8,6 +8,7 @@ import {
   mapRuntimeGateToSuspensionKind,
 } from "../../adapters/bridge/AgentRunHandleFromRuntimeResult";
 import { adaptEngineResumeToRuntime } from "../../adapters/bridge/AdaptEngineResumeToRuntime";
+import { agentEngineResumeInputSchema } from "../../contracts/host/input/AgentEngineInput";
 
 describe("runtime shell bridge", () => {
   it("maps mutation gate to approval_required", () => {
@@ -88,6 +89,29 @@ describe("runtime shell bridge", () => {
       kind: "continue_checklist",
       prompt: expect.stringContaining("React cases"),
     });
+  });
+
+  it("reports a run that ended with open desk work as completion=partial", async () => {
+    const partial = await createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "bridge-partial",
+      status: "partially_completed",
+      route: "execute",
+      answer: "Phase 1 landed.",
+      reasonCodes: ["runtime_start_completed"],
+    }).result;
+    expect(partial.status).toBe("completed");
+    expect(partial.completion).toBe("partial");
+
+    const full = await createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "bridge-full",
+      status: "completed",
+      route: "execute",
+      answer: "All done.",
+      reasonCodes: ["runtime_start_completed"],
+    }).result;
+    expect(full.completion).toBeUndefined();
   });
 
   it("attaches pendingApproval onto suspension for mutation gates", async () => {
@@ -174,6 +198,38 @@ describe("runtime shell bridge", () => {
     });
   });
 
+  it("adaptEngineResumeToRuntime defaults Build to clear context and living revise", () => {
+    const adapted = adaptEngineResumeToRuntime({
+      input: {
+        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+        runId: "r-build-default",
+        planDecision: { decision: "approved" },
+      },
+      fallbackMessage: "migrate packages/cases",
+      mode: "plan",
+    });
+    expect(adapted.clearContextOnBuild).toBe(true);
+    expect(adapted.livingPlanReviseEnabled).toBe(true);
+  });
+
+  it("adaptEngineResumeToRuntime keeps explicit Build opt-out", () => {
+    const adapted = adaptEngineResumeToRuntime({
+      input: {
+        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+        runId: "r-build-opt-out",
+        planDecision: {
+          decision: "approved",
+          clearContextOnBuild: false,
+          livingPlanReviseEnabled: false,
+        },
+      },
+      fallbackMessage: "migrate packages/cases",
+      mode: "plan",
+    });
+    expect(adapted.clearContextOnBuild).toBe(false);
+    expect(adapted.livingPlanReviseEnabled).toBe(false);
+  });
+
   it("adaptEngineResumeToRuntime maps livingPlanReviseEnabled (W9)", () => {
     const adapted = adaptEngineResumeToRuntime({
       input: {
@@ -193,6 +249,31 @@ describe("runtime shell bridge", () => {
       target: "plan",
       livingPlanReviseEnabled: true,
     });
+  });
+
+  it("adaptEngineResumeToRuntime keeps the saved plan path on Build", () => {
+    const adapted = adaptEngineResumeToRuntime({
+      input: {
+        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+        runId: "r-path",
+        planDecision: {
+          decision: "approved",
+          clearContextOnBuild: true,
+        },
+        savedPlanPath: " .mitii/plans/notes-plan.md ",
+      },
+      fallbackMessage: "migrate packages/cases",
+      mode: "plan",
+    });
+    expect(adapted.savedPlanPath).toBe(".mitii/plans/notes-plan.md");
+    expect(
+      agentEngineResumeInputSchema.parse({
+        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+        runId: "r-path",
+        planDecision: { decision: "approved" },
+        savedPlanPath: ".mitii/plans/notes-plan.md",
+      }).savedPlanPath,
+    ).toBe(".mitii/plans/notes-plan.md");
   });
 
   it("preferRuntimeShell routes engine.start through runtime", async () => {

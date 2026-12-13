@@ -37,12 +37,13 @@ describe('planArtifactToFollowView desk owner', () => {
     ).toBeNull();
   });
 
-  it('prefers sealed taskList titles over plan phase steps', () => {
+  it('shows phase names instead of desk titles', () => {
     const view = planArtifactToFollowView(
       {
         objective: 'Campaign',
         phases: [
           {
+            id: 'phase-1',
             name: 'Phase',
             steps: [
               { id: 'p1', intent: 'Plan title A' },
@@ -63,10 +64,7 @@ describe('planArtifactToFollowView desk owner', () => {
         ],
       },
     );
-    expect(view?.steps?.map((step) => step.title)).toEqual([
-      'Desk title A',
-      'Desk title B',
-    ]);
+    expect(view?.steps?.map((step) => step.title)).toEqual(['Phase']);
   });
 
   it('does not paint Fix→Re-verify as the Plan strip without a plan', () => {
@@ -101,6 +99,7 @@ describe('planArtifactToFollowView desk owner', () => {
         objective: 'HTTP redesign',
         phases: [
           {
+            id: 'phase-change',
             name: 'Change',
             steps: [
               { id: 'p1', intent: 'Desugar nested http.start' },
@@ -131,12 +130,146 @@ describe('planArtifactToFollowView desk owner', () => {
       },
       new Set(['p1']),
     );
-    expect(view?.steps?.map((step) => step.title)).toEqual([
-      'Change: Desugar nested http.start',
-      'Change: Session continuity',
-      'Change: Scaffold three React cases',
+    expect(view?.steps?.map((step) => step.title)).toEqual(['Change']);
+    expect(view?.steps?.[0]?.status).not.toBe('done');
+  });
+
+  it('uses host phase progress for the active and paused phase', () => {
+    const view = planArtifactToFollowView(
+      {
+        objective: 'Campaign',
+        phases: [
+          {
+            id: 'phase-change',
+            name: 'Change',
+            steps: [{ id: 'c1', intent: 'Patch login' }],
+          },
+          {
+            id: 'phase-verify',
+            name: 'Verify',
+            steps: [{ id: 'v1', intent: 'Run checks' }],
+          },
+        ],
+      },
+      false,
+      null,
+      undefined,
+      undefined,
+      {
+        activePhaseId: 'phase-verify',
+        completedPhaseIds: ['phase-change'],
+        phaseStatus: 'paused',
+        phases: [
+          { id: 'phase-change', status: 'done' },
+          { id: 'phase-verify', status: 'paused' },
+        ],
+      },
+    );
+    expect(view?.steps?.map((step) => [step.title, step.status])).toEqual([
+      ['Change', 'done'],
+      ['Verify', 'paused'],
     ]);
-    expect(view?.steps?.[0]?.status).toBe('done');
+  });
+
+  it('hides Discover after planning already discovered, and keeps it when still execute work', () => {
+    const hidden = planArtifactToFollowView(
+      {
+        objective: 'Campaign',
+        phases: [
+          {
+            id: 'phase-discover',
+            name: 'Discover',
+            steps: [{ id: 'd1', intent: 'Locate current behavior' }],
+          },
+          {
+            id: 'phase-change',
+            name: 'Change',
+            steps: [{ id: 'c1', intent: 'Patch login' }],
+          },
+        ],
+      },
+      false,
+    );
+    expect(hidden?.steps?.map((step) => step.title)).toEqual(['Change']);
+
+    const shown = planArtifactToFollowView(
+      {
+        objective: 'Campaign',
+        phases: [
+          {
+            id: 'phase-discover',
+            name: 'Discover',
+            steps: [
+              {
+                id: 'd1',
+                intent: 'Inspect login callers',
+                targetRefs: ['src/auth/Login.ts'],
+              },
+            ],
+          },
+          {
+            id: 'phase-change',
+            name: 'Change',
+            steps: [{ id: 'c1', intent: 'Patch login' }],
+          },
+        ],
+      },
+      false,
+      {
+        schemaVersion: 1,
+        source: 'plan',
+        purpose: 'execution',
+        items: [
+          {
+            id: 'd1',
+            title: 'Inspect login callers',
+            status: 'active',
+            sourceRef: 'd1',
+          },
+        ],
+      },
+    );
+    expect(shown?.steps?.map((step) => step.title)).toEqual([
+      'Discover',
+      'Change',
+    ]);
+  });
+
+  it('does not mark a phase done from completed plan step ids alone', () => {
+    const view = planArtifactToFollowView(
+      {
+        objective: 'Campaign',
+        phases: [
+          {
+            id: 'phase-change',
+            name: 'Change',
+            steps: [{ id: 'c1', intent: 'Patch login' }],
+          },
+          {
+            id: 'phase-verify',
+            name: 'Verify',
+            steps: [{ id: 'v1', intent: 'Run checks' }],
+          },
+        ],
+      },
+      true,
+      null,
+      new Set(['c1']),
+      undefined,
+      {
+        activePhaseId: 'phase-change',
+        completedPhaseIds: [],
+        phaseStatus: 'running',
+        phases: [
+          { id: 'phase-change', status: 'active' },
+          { id: 'phase-verify', status: 'pending' },
+        ],
+      },
+    );
+    expect(view?.steps?.map((step) => [step.title, step.status])).toEqual([
+      ['Change', 'active'],
+      ['Verify', 'pending'],
+    ]);
   });
 
   it('returns null when plan has no structured steps (Build banner only)', () => {

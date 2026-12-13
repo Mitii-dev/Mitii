@@ -52,10 +52,15 @@ export function executeViaToolRuntime(params: {
       });
 
       const ok = result.status === "succeeded";
+      const warnings = (result.warnings ?? [])
+        .filter((w) => w.trim().length > 0)
+        .slice(0, 4)
+        .map((w) => w.slice(0, 600));
       return {
         ok,
         output: result.output,
         reasonCode: result.reasonCode,
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     },
   };

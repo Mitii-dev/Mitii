@@ -26,6 +26,7 @@ import type { SettingsStateApi } from './useSettingsState';
 import type { RunStreamApi } from './useRunStream';
 import type { ReviewStateApi } from './useReviewState';
 import type { SettingsActionsApi } from './useSettingsActions';
+import { planFollowVisible } from '../planFollowState';
 
 export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi & ReviewStateApi & SettingsActionsApi) {
   const {
@@ -730,17 +731,8 @@ export function useComposer(deps: IntensityApi & SettingsStateApi & RunStreamApi
     [running, turns, ui, reviewFindings],
   );
 
-  // Plan drafting + agent mid-campaign both own the follow strip.
-  const hasOpenPlanStep = Boolean(
-    plan?.steps.some(
-      (step) => step.status === 'pending' || step.status === 'active',
-    ),
-  );
-  const followingPlan =
-    Boolean(plan?.steps.length) &&
-    (mode === 'plan' || (mode === 'agent' && hasOpenPlanStep));
-  const showPlanContinue =
-    mode === 'agent' && !running && hasOpenPlanStep;
+  const followingPlan = planFollowVisible(plan, mode, running);
+  const showPlanContinue = false;
 
   return {
     prompt,

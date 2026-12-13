@@ -13,6 +13,10 @@ import {
   resolveWorkRoot,
 } from "../../helpers/orient";
 import type { StepContext } from "./StepContext";
+import {
+  dropLeftoverCampaignFocus,
+  isolateNewAsk,
+} from "../../helpers/campaign/IsolateNewAsk";
 
 /**
  * Step 2 — Orient → SituationPack (best-effort).
@@ -31,13 +35,31 @@ export function orientSituation(ctx: StepContext): SituationPack {
   // Host pins first — "explain this" with a pinned folder must orient there
   // even when the message has no path tokens. Dirty/.mitii are focus noise,
   // never labeled as pins downstream.
-  const focusPaths = [
-    ...(ctx.input.pinnedPaths ?? []),
-    ...extractFocusPaths(message),
-    ...(host?.focusedFile ? [host.focusedFile] : []),
-    ...(host?.selection?.path ? [host.selection.path] : []),
-    ...(host?.dirtyPaths ?? []).slice(0, 8),
-  ];
+  const isolation = isolateNewAsk({
+    turnKind: ctx.input.turnKind,
+    message,
+    pinnedPaths: ctx.input.pinnedPaths,
+    focusedFile: host?.focusedFile,
+    dirtyPaths: host?.dirtyPaths,
+  });
+  const leftoverPaths =
+    ctx.store.getSlice<string[]>("leftoverCampaignPaths") ?? [];
+  const leftover = new Set(leftoverPaths);
+  const dirtyPaths = (host?.dirtyPaths ?? [])
+    .filter((path) => !isolation.dropDirtyPaths || !leftover.has(path))
+    .slice(0, 8);
+  const focusPaths = dropLeftoverCampaignFocus({
+    drop: isolation.dropDirtyPaths,
+    message,
+    leftoverPaths,
+    keepPaths: ctx.input.pinnedPaths,
+    paths: [
+      ...isolation.focusHints,
+      ...extractFocusPaths(message),
+      ...(host?.selection?.path ? [host.selection.path] : []),
+      ...dirtyPaths,
+    ],
+  });
   const uniqueFocus = [
     ...new Set(
       focusPaths

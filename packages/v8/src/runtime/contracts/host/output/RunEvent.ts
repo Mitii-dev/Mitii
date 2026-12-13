@@ -208,6 +208,21 @@ export const runEventSchema = z.discriminatedUnion("type", [
         .array(z.string().min(1).max(120))
         .max(80)
         .optional(),
+      activePhaseId: z.string().min(1).max(64).optional(),
+      completedPhaseIds: z.array(z.string().min(1).max(64)).max(24).optional(),
+      phaseStatus: z.enum(["running", "paused", "blocked", "done"]).optional(),
+      phases: z
+        .array(
+          z
+            .object({
+              id: z.string().min(1).max(64),
+              name: z.string().min(1).max(120),
+              status: z.enum(["pending", "active", "done", "paused", "blocked"]),
+            })
+            .strict(),
+        )
+        .max(24)
+        .optional(),
       taskList: taskListSchema,
       at: z.string().datetime(),
     })

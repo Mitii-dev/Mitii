@@ -16,7 +16,10 @@ export function fillStepMustRead(
     phases: plan.phases.map((phase) => ({
       ...phase,
       steps: phase.steps.map((step) => {
-        const writeSet = new Set(step.targetRefs);
+        // Write paths are settlement targets — never promote them into mustRead.
+        const writePaths =
+          step.write !== undefined ? step.write : step.targetRefs;
+        const writeSet = new Set(writePaths);
         const existing = (step.mustRead ?? []).filter(
           (path) => !writeSet.has(path),
         );
@@ -42,7 +45,7 @@ export function fillStepMustRead(
         const stepText = `${step.intent} ${step.actionSummary}`.toLowerCase();
         const related = observed
           .filter((path) =>
-            step.targetRefs.some((target) => sharesNeighborhood(path, target)),
+            writePaths.some((target) => sharesNeighborhood(path, target)),
           )
           .filter((path) => !writeSet.has(path))
           .filter((path) => isStepRead(path, stepText, imported));
@@ -51,8 +54,7 @@ export function fillStepMustRead(
           ...imported.filter((path) => observedSet.has(path) && !writeSet.has(path)),
           ...related,
         ]).slice(0, 8);
-        const fallback = reads.length > 0 ? reads : step.targetRefs.filter((path) => observedSet.has(path)).slice(0, 8);
-        return fallback.length > 0 ? { ...step, mustRead: fallback } : step;
+        return reads.length > 0 ? { ...step, mustRead: reads } : step;
       }),
     })),
   };

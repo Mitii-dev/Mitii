@@ -1,33 +1,39 @@
 # Task List
 
-The run's small checklist: short, ordered, and only one item active at a time.
+The live work brief the agent carries: plan step body, files, done-when, verify, and progress.
 
 ## Does
-- Validates replace / patch / clear updates to the live checklist.
+- Validates replace / patch / clear updates to the live list. Runtime-seeded and plan-backed rows ignore model replace, patch, and clear, and settle from evidence. `update_todos` is hidden from the execute tool surface.
 - Creates a temporary discovery list.
-- Derives a list from a plan and refills it as the plan moves.
-- Serializes the list to markdown for prompts.
+- Derives plan-backed rows with the full step body, including likely-modify paths, and refills the next phase as the current phase drains. The live desk starts on the first incomplete implementation phase in plan order, includes that phase's verification, and advances only after the phase work and its checks finish. A later phase named Verify does not replace unfinished earlier work. When a plan artifact exists, answer prose does not seed the desk, and hollow plans do not become tasks.
+- Seeds a short brief for small agent work from the current ask, including named paths, expected files, and done-when. The loop working set carries that brief and progress ids.
+- Builds the active task brief and serializes it for prompts.
+- Settles completion from typed evidence, never from prose. The write list is authoritative (from plan `write`, or `targetRefs` minus `mustRead`). Typed mutation evidence (write / delete / move) satisfies those paths — including directory moves covering files under `from`/`to`. `mustRead` is context only and never blocks settle. A file already mutated earlier in the campaign satisfies a write target this step shares. A write target that needs no edit is declared explicitly through the runtime's `record_phase_outcome` claim (`PhaseOutcomeClaim`: `complete` with `unchanged[{path, reason}]` / `blocked`); `evaluatePhaseOutcome` accepts it only when each unchanged path is a declared target that was inspected this phase, and returns stable `PHASE_OUTCOME_REASON_CODES` otherwise. Verification rows settle when a passing command matches the row's declared `verify` command (`commandLineSatisfies`) or the claim's `verifiedBy` names such a run.
 - Enforces limits (default 8 items, cap 12; at most one active; empty replace rejected).
 
 ## Contract
 Works on a contract: validated input in → pipeline/steps → validated output out. Reason codes explain outcomes.
 
 **Input:** `TaskListApplyInput` (source + operation), or a `PlanArtifact` (optionally with the current `TaskList`).
-**Output:** `TaskListApplyResult` (status, resulting list, reason codes such as `task_list_replaced`).
-**Pipeline:** `TaskListPipeline` stages: `1-apply-update` | `2-create-discovery` | `3-derive-from-plan` | `4-refill-from-plan` (each facade method runs one of these)
+**Output:** `TaskListApplyResult` (status, resulting list, reason codes such as `task_list_replaced`), plus `TaskBrief` for the active row.
+**Pipeline:** `TaskListPipeline` stages: `1-apply-update` | `2-create-discovery` | `3-derive-from-plan` | `4-refill-from-plan` | `7-build-task-brief` | `8-seed-agent-brief`
 **Ports we offer / need:** none of its own; optional `ModuleLoggerPort`. No adapters are required.
 
 ## Dependencies
 **Upstream (this module uses):** planning (`PlanArtifact` type).
-**Downstream (who uses this):** the engine (`update_todos` handling, mutate-readiness, continue/stall logic).
+**Downstream (who uses this):** the runtime campaign, prompt packing, and host phase progress.
+
+## Exports
+`TaskListPipeline`, apply contracts, `TaskBrief`, `buildTaskBrief`, `seedAgentBrief`, `bindTaskEvidence`, and brief serialization helpers.
 
 ## How to use
 ```ts
-import { TaskListPipeline } from "@mitii/v8/modules/task-list";
+import { TaskListPipeline, buildTaskBrief } from "@mitii/v8/modules/task-list";
 
 const pipeline = new TaskListPipeline();
 const applied = pipeline.apply(input);
 const derived = pipeline.deriveFromPlan(plan);
+const brief = buildTaskBrief(derived.taskList);
 ```
 
 ## Example
@@ -53,10 +59,10 @@ Output (illustrative, abbreviated):
 ## Campaign attachment
 `deriveFromPlan` / refill scope to the **active plan phase** (heavy unit). Overflow refill advances to the next phase when the current window is exhausted. Discovery and open-questions skeletons never own Continue.
 
-Host **Continue** means finish the open desk this turn (all remaining rows). Human gates are **phase** boundaries (`Continue with the next phase: …`), not each checklist item.
+Host progress uses `activePhaseId`, `completedPhaseIds`, and phase status from evidence. `update_todos` is not the progress owner. The live brief stays on Continue turns and on execute follow-ups that continue the open work. New asks, steers, and unrelated follow-ups drop leftover campaign focus. Leftover rows do not ask Continue.
 
-The live desk is carried only on Continue turns/prompts (`shouldCarryCampaignDesk`). New / steer / unrelated follow-ups drop the sticky desk so leftover CTAs cannot hijack a new work unit.
+## Failure modes
+Hollow plans do not derive live rows. Path mismatch leaves the active row open. Blocked rows stay incomplete.
 
 ## Non-responsibilities
 Does not plan, run tools, verify work, or persist host UI state.
-

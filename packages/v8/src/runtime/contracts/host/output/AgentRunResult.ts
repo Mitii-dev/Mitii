@@ -131,6 +131,11 @@ export const agentRunResultSchema = z
     runId: z.string().min(1),
     requestId: z.string().min(1),
     status: agentRunStatusSchema,
+    /**
+     * `partial` when the run ended with execute-desk work still open
+     * (status stays `completed` for host compatibility). Absent = full.
+     */
+    completion: z.enum(["full", "partial"]).optional(),
     route: executionRouteSchema.optional(),
     planningDepth: planningDepthSchema.optional(),
     answer: z.string().optional(),
@@ -150,6 +155,21 @@ export const agentRunResultSchema = z
         nextTitle: z.string().min(1).max(200).optional(),
         nextDetail: z.string().min(1).max(500).optional(),
         openTitles: z.array(z.string().min(1).max(200)).max(6).default([]),
+        activePhaseId: z.string().min(1).max(64).optional(),
+        completedPhaseIds: z.array(z.string().min(1).max(64)).max(24).optional(),
+        phaseStatus: z.enum(["running", "paused", "blocked", "done"]).optional(),
+        phases: z
+          .array(
+            z
+              .object({
+                id: z.string().min(1).max(64),
+                name: z.string().min(1).max(120),
+                status: z.enum(["pending", "active", "done", "paused", "blocked"]),
+              })
+              .strict(),
+          )
+          .max(24)
+          .optional(),
       })
       .strict()
       .optional(),

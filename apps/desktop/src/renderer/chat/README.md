@@ -20,4 +20,6 @@ Not an activity-bar side — layout toggles (Chat / Code) live in `shell/AppTopb
 
 ## Containers and hooks
 
-`ChatPanel` → `ChatFeed` + `ApprovalCard` + `ChatComposer` (+ `SuggestMenu`). State and actions live in `hooks/` (`useRunSubmit`, `useRunResume`, `useRunStream`, `useThreadActions`, `useSuspensionActions`, `usePlanActions`, …) and are wired by `app/useAppModel.ts`.
+`ChatPanel` → `ChatFeed` + `NeedsPlanningCard` + `ApprovalCard` + `ChatComposer` (+ `SuggestMenu`). State and actions live in `hooks/` (`useRunSubmit`, `useRunResume`, `useRunStream`, `useThreadActions`, `useSuspensionActions`, `usePlanActions`, …) and are wired by `app/useAppModel.ts`.
+
+Agent runs that route to plan show **This task needs planning** while the plan is drafted. A ready plan suspends for review: the plan card lists phases and steps, **Open plan** opens `.mitii/plans/*.md`, and **Build** starts execution.

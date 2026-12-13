@@ -20,13 +20,7 @@ export function requireContinueOnBudgetOrStall(
       reasonCodes: ["gate_continue_stalled_or_blocked"],
     };
   }
-  if (ctx.incompleteProgress) {
-    return {
-      action: "suspend",
-      kind: "continue_required",
-      payload: { continueReason: "incomplete_progress" },
-      reasonCodes: ["gate_continue_incomplete_progress"],
-    };
-  }
+  // Leftover checklist rows keep looping while allocation is healthy.
+  void ctx.incompleteProgress;
   return undefined;
 }

@@ -54,9 +54,11 @@ export function requireClarificationAfterPlan(
   ctx: GateContext,
 ): GateVerdict | undefined {
   if (ctx.hollowPlan) {
-    // Agent: never hollow-clarify before/instead of research. Callers continue
-    // internally so discovery + execute can proceed without a "go ahead" loop.
-    if (ctx.mode === "agent") {
+    const visibleAgentPlan =
+      ctx.mode === "agent" &&
+      (ctx.route === "plan" || ctx.planningDepth === "visible");
+    // Internal agent plans continue. Visible / route=plan suspends for repair.
+    if (ctx.mode === "agent" && !visibleAgentPlan) {
       return undefined;
     }
     return {

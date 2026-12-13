@@ -49,11 +49,16 @@ export function syncCampaignStateOnStore(input: {
     ),
   );
 
+  const openPhaseId = taskList?.items.find(
+    (item) =>
+      (item.status === "pending" || item.status === "active") && item.phaseId,
+  )?.phaseId;
+
   let campaign = buildCampaignState({
     plan,
     taskList,
     completedStepIds,
-    preferredPhaseId: prior?.activePhaseId,
+    preferredPhaseId: openPhaseId ?? prior?.activePhaseId,
   });
 
   let advanced = false;
@@ -68,6 +73,23 @@ export function syncCampaignStateOnStore(input: {
       campaign = next;
       advanced = true;
     }
+  }
+  if (
+    prior &&
+    campaign &&
+    campaign.activePhaseId !== prior.activePhaseId
+  ) {
+    campaign = {
+      ...campaign,
+      completedPhaseIds: [
+        ...new Set([
+          ...prior.completedPhaseIds,
+          ...campaign.completedPhaseIds,
+          prior.activePhaseId,
+        ]),
+      ],
+    };
+    advanced = true;
   }
 
   if (!campaign) {

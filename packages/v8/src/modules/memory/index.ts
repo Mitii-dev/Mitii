@@ -3,6 +3,7 @@ export {
   MEMORY_SCOPES,
   MEMORY_PRIVACY_LEVELS,
   MEMORY_FACT_TYPES,
+  MEMORY_LANES,
   MEMORY_RETRIEVAL_STATUSES,
   MEMORY_COMMIT_STATUSES,
   MEMORY_OMISSION_REASONS,
@@ -35,6 +36,8 @@ export {
   memoryRetrieveInputSchema,
   memoryCommitInputSchema,
   memoryConsolidateInputSchema,
+  memoryForgetInputSchema,
+  memoryForgetResultSchema,
   memoryScopeSchema,
   memoryPrivacySchema,
   memoryFactSchema,
@@ -52,6 +55,8 @@ export type {
   MemoryRetrieveInput,
   MemoryCommitInput,
   MemoryConsolidateInput,
+  MemoryForgetInput,
+  MemoryForgetResult,
   MemoryScope,
   MemoryPrivacy,
   MemoryFact,
@@ -77,7 +82,7 @@ export {
   knowledgeGraphEntitySchema,
   knowledgeGraphRelationSchema,
   knowledgeGraphSchema,
-} from "./graph";
+} from "./adapters/graph";
 export type {
   KnowledgeGraph,
   KnowledgeGraphEntity,
@@ -86,7 +91,13 @@ export type {
   KnowledgeGraphStorePort,
   KnowledgeGraphDeleteEntitiesResult,
   KnowledgeGraphAddObservationsResult,
-} from "./graph";
+} from "./adapters/graph";
+export {
+  extractUserFacts,
+  extractEpisode,
+  formatMemoryInject,
+} from "./flow/MemoryPublic";
+export type { ExtractedUserFact } from "./flow/MemoryPublic";
 export { buildSyntheticMemoryDraft } from "./flow/steps";
 export type {
   SyntheticObservation,

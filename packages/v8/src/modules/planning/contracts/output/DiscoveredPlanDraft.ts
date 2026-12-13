@@ -10,7 +10,12 @@ export const discoveredPlanStepSchema = z
     phaseHint: z.enum(["change", "verify"]),
     intent: z.string().min(1).max(1_000),
     actionSummary: z.string().min(1).max(4_000),
+    /** Scope / grounding. Prefer `write` for paths the step must mutate. */
     targetRefs: z.array(z.string().min(1).max(500)).max(16),
+    /** Paths this Change step must mutate (patch/move/delete). */
+    write: z.array(z.string().min(1).max(500)).max(16).optional(),
+    /** Read-only context for the step — never settlement writes. */
+    mustRead: z.array(z.string().min(1).max(500)).max(8).optional(),
     expectedOutcome: z.string().min(1).max(2_000),
     /** Optional — true when re-running this step is safe (D24). */
     retrySafe: z.boolean().optional(),

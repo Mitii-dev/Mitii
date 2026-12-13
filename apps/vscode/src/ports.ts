@@ -301,6 +301,13 @@ export async function createVscodeClient(
               options.workspaceState,
               ports.workspaceId,
             ),
+            operatingMap: {
+              currentRun: '.mitii',
+              logs: '.mitii/logs',
+              plans: '.mitii/plans',
+              chatHistory: '.mitii',
+              modelIo: '.mitii/logs',
+            },
             ...(semanticIndex ? { semanticIndex } : {}),
           },
         }

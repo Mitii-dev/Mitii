@@ -149,11 +149,35 @@ describe("clear-context Build execute prompt (W11 / C1)", () => {
       decision: executeDecision(),
       planArtifact: cleared.slices.planArtifact as PlanArtifact,
       campaignState: cleared.slices.campaignState as never,
+      taskList: {
+        schemaVersion: 1,
+        source: "plan",
+        purpose: "execution",
+        items: [
+          {
+            id: "s1",
+            title: "Move entry",
+            status: "active",
+            actionSummary: "Relocate entrypoint",
+            doneWhen: "Entrypoint resolves",
+            write: ["packages/cases/src/index.ts"],
+          },
+        ],
+      },
       // No dig contextBundle / priorMessages — clear-context Build contract.
     });
     const planText = pcInput.planText ?? "";
     expect(planText).not.toMatch(/discovery_tool_read/);
     expect(planText).not.toMatch(/HUGE_DIG_TRANSCRIPT/);
     expect(planText.length).toBeGreaterThan(0);
+    expect(planText).toContain("Execute pack");
+    expect(planText).toContain(
+      "Build authorizes implementation of the approved plan.",
+    );
+    expect(pcInput.userMessage).toContain("Implement the approved plan.");
+    expect(pcInput.userMessage).toContain("Build the approved plan");
+    expect(planText).toContain("Active task: Move entry");
+    expect(planText).toContain("Relocate entrypoint");
+    expect(planText).not.toContain("<task_list");
   });
 });

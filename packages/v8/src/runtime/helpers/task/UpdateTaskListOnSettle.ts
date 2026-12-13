@@ -53,6 +53,15 @@ export function updateTaskListOnSettle(
     };
   }
 
+  if (active.status === "blocked") {
+    return {
+      taskList: input.taskList,
+      handoffs: [...(input.handoffs ?? [])],
+      advanced: false,
+      reasonCodes: ["task_settle_blocked"],
+    };
+  }
+
   const matches = itemWriteTargetsMatchChangedFiles(active, changed);
   if (!matches) {
     return {

@@ -75,6 +75,15 @@ export function serializeTaskListForPrompt(
         for (const line of activeWorkingSetLines(item)) {
           lines.push(line);
         }
+        if (item.actionSummary) {
+          lines.push(`  action: ${item.actionSummary}`);
+        }
+        if (item.doneWhen) {
+          lines.push(`  done when: ${item.doneWhen}`);
+        }
+        if (item.verify) {
+          lines.push(`  verify: ${item.verify}`);
+        }
       }
     }
     lines.push("</task_list>");
@@ -82,23 +91,24 @@ export function serializeTaskListForPrompt(
   }
   const lines = [
     "<task_list trust=\"instruction\">",
-    options?.hasPlanArtifact
-      ? "Live working list derived from the approved plan. Prefer patch by id to mark plan steps done; do not replace with a parallel invented checklist."
-      : "Live working list for this run. Use update_todos to keep it current as soon as the work is concrete.",
-    options?.hasPlanArtifact
-      ? "If the list is empty, follow Change/Verify steps on the approved plan — do not invent rows with update_todos."
-      : "If this is a multi-step run and the list is empty after the first read/diagnose tool turn, call update_todos type=replace with concrete titles naming a file, failure, or behavior.",
-    "Keep exactly one item active. Before finishing a slice, patch the active item to done and the next pending item to active.",
-    "When the user says Continue or asks to finish the remaining checklist, complete every open item this turn before stopping. Stop early only for a hard blocker. Phase Continue (next phase) is the intentional human gate — not each checklist row.",
-    "Prefer short titles (~5–7 words) that still name a concrete file, failure, or behavior.",
-    "Do not copy Discover/Change/Verify process labels into titles. If a plan-derived list is still process-shaped, replace it with type=replace and items (or todos) using title (or content); otherwise prefer patch by id.",
-    "Do not mark remaining items done just because the turn is ending. Skip update_todos only for trivial single-step work.",
+    "Runtime owns progress from evidence. Do not call update_todos to mark work done or to invent a parallel checklist.",
+    "Execute the active brief. Stay on it until its done-when holds or a hard blocker appears.",
+    "Do not mark remaining items done just because the turn is ending.",
   ];
   for (const item of taskList.items) {
     lines.push(`- [${STATUS_MARK[item.status]}] ${item.id}: ${item.title}`);
     if (item.status === "active") {
       for (const line of activeWorkingSetLines(item)) {
         lines.push(line);
+      }
+      if (item.actionSummary) {
+        lines.push(`  action: ${item.actionSummary}`);
+      }
+      if (item.doneWhen) {
+        lines.push(`  done when: ${item.doneWhen}`);
+      }
+      if (item.verify) {
+        lines.push(`  verify: ${item.verify}`);
       }
     }
   }
@@ -147,15 +157,38 @@ export function serializeWorkingSetChecklistLines(taskList?: TaskList): string[]
  * Only open items are reinjected (done/skipped stay out of the loop context).
  */
 export function serializeWorkingSetForLoop(taskList?: TaskList): string | undefined {
-  const checklist = serializeWorkingSetChecklistLines(taskList);
-  if (checklist.length === 0) {
+  const lines = serializeWorkingSetBriefLines(taskList);
+  if (lines.length === 0) {
     return undefined;
   }
   return [
     WORKING_SET_MARKER,
-    ...checklist,
+    ...lines,
     "</working_set>",
   ].join("\n");
+}
+
+/** Active brief plus progress ids. Terminal lists emit nothing. */
+export function serializeWorkingSetBriefLines(taskList?: TaskList): string[] {
+  if (!taskList || taskList.items.length === 0) {
+    return [];
+  }
+  const open = taskList.items.filter((item) => OPEN_STATUS.has(item.status));
+  if (open.length === 0) {
+    return [];
+  }
+  const active = open.find((item) => item.status === "active") ?? open[0]!;
+  const progress = taskList.items
+    .map((item) => `${item.id}:${item.status}`)
+    .slice(0, 12);
+  return [
+    `Active task: ${active.title}`,
+    ...(active.actionSummary ? [`Action: ${active.actionSummary}`] : []),
+    ...(active.doneWhen ? [`Done when: ${active.doneWhen}`] : []),
+    ...(active.verify ? [`Verify: ${active.verify}`] : []),
+    ...activeWorkingSetLines(active).map((line) => line.trim()),
+    `Progress: ${progress.join(", ")}`,
+  ];
 }
 
 function activeWorkingSetLines(item: TaskItem): string[] {
@@ -201,13 +234,8 @@ export function serializeTaskListGuidance(
   }
   return [
     "<task_list trust=\"instruction\">",
-    "No live working list yet. Once the task is clear, immediately call update_todos with type=replace and capture both explicit requirements and implied follow-through (tests, callers, verification).",
-    "If this is a multi-step run, do that after the first read/diagnose tool turn at latest.",
-    "Each title must name a concrete file, failure, or user-visible behavior.",
-    "Do not copy Discover/Change/Verify process labels or skill playbook bullets into titles.",
-    "Keep exactly one item active. Before finishing a slice, patch the active item to done and the next pending item to active.",
-    "When the user says Continue or asks to finish the remaining checklist, complete every open item this turn before stopping. Stop early only for a hard blocker.",
-    "Skip update_todos only for trivial single-step work.",
+    "Runtime seeds the work brief for this ask. Do not call update_todos to create or advance the checklist.",
+    "Follow the active brief until its done-when holds or a hard blocker appears.",
     "</task_list>",
   ].join("\n");
 }

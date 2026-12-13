@@ -22,6 +22,12 @@ describe('extractPlanFromRunResult progress', () => {
         pendingCount: 1,
         nextTitle: 'React',
         openTitles: ['React'],
+        activePhaseId: 'phase-change',
+        completedPhaseIds: ['phase-discover'],
+        phaseStatus: 'paused',
+        phases: [
+          { id: 'phase-change', name: 'Change', status: 'paused' },
+        ],
       },
       nextAction: {
         kind: 'continue_checklist',
@@ -32,6 +38,10 @@ describe('extractPlanFromRunResult progress', () => {
     expect(extracted.taskList?.items).toHaveLength(2);
     expect(extracted.completedPlanStepIds).toEqual(['s1']);
     expect(extracted.progress?.pendingCount).toBe(1);
+    expect(extracted.progress?.activePhaseId).toBe('phase-change');
+    expect(extracted.progress?.completedPhaseIds).toEqual(['phase-discover']);
+    expect(extracted.progress?.phaseStatus).toBe('paused');
+    expect(extracted.progress?.phases?.[0]?.status).toBe('paused');
     expect(extracted.nextAction?.prompt).toContain('React');
   });
 });

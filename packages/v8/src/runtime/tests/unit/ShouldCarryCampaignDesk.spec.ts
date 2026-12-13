@@ -18,6 +18,34 @@ describe("shouldCarryCampaignDesk", () => {
     ).toEqual({ carry: true, reasonCode: "desk_carry_continue_turn" });
   });
 
+  it("does not carry on a follow-up even when the text names open files", () => {
+    expect(
+      shouldCarryCampaignDesk({
+        message: "finish remaining work in docs/CASE_LAYOUT.md",
+        turnKind: "follow_up",
+        taskList: {
+          items: [
+            {
+              title: "Migrate layout",
+              status: "active",
+              write: ["docs/CASE_LAYOUT.md"],
+            },
+          ],
+        },
+      }),
+    ).toEqual({ carry: false, reasonCode: "desk_drop_non_continue_turn" });
+  });
+
+  it("carries a recover turn that has open work", () => {
+    expect(
+      shouldCarryCampaignDesk({
+        message: "retry",
+        turnKind: "recover",
+        taskList: { items: [{ title: "x", status: "active" }] },
+      }).carry,
+    ).toBe(true);
+  });
+
   it("drops desk on new/steer/follow_up without Continue", () => {
     expect(
       shouldCarryCampaignDesk({

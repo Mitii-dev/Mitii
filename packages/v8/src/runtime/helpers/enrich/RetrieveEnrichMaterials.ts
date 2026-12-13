@@ -11,6 +11,7 @@ export interface RetrieveEnrichMaterialsInput {
   query?: string;
   focusPaths?: readonly string[];
   route?: string;
+  indexOnly?: boolean;
   maxSkills?: number;
   maxMemory?: number;
   maxRepo?: number;
@@ -51,6 +52,8 @@ export async function retrieveEnrichMaterials(
       query,
       focusPaths,
       maxItems: input.maxMemory ?? 24,
+      ...(input.route ? { route: input.route } : {}),
+      ...(input.indexOnly ? { indexOnly: true } : {}),
     });
     memoryFacts = result.facts;
     reasonCodes.push("enrich_memory_port", ...result.reasonCodes);

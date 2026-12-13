@@ -6,6 +6,10 @@ import type { TaskList } from "../../../modules/task-list";
 import { toModelToolSurface } from "../../tools/ToModelToolSurface";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { formatTaskListForBriefcase } from "../task/FormatTaskListForBriefcase";
+import type {
+  CarryTaskBriefAllocation,
+  CarryTaskBriefContext,
+} from "../campaign/CarryTaskBrief";
 import {
   cacheBreakpointsForCapability,
   flattenBriefcaseSlots,
@@ -27,6 +31,11 @@ export interface PackTurnInput {
   contextBundle?: ContextBundle;
   /** Live TaskList for workingMaterials (S11-TASK). */
   taskList?: TaskList;
+  /** Remaining allocation carried with the active brief. */
+  phaseAllocation?: CarryTaskBriefAllocation;
+  /** Title of the next plan phase, without that phase's step body. */
+  nextPhaseTitle?: string;
+  briefContext?: CarryTaskBriefContext;
   /** Plan mode / route=plan: never pressure update_todos (W3b). */
   allowTodoTool?: boolean;
   /** Soften desk guidance when a PlanArtifact is carried. */
@@ -90,6 +99,9 @@ export function packTurn(input: PackTurnInput): ModelRequestSketch {
   const taskFmt = formatTaskListForBriefcase(input.taskList, {
     allowTodoTool: input.allowTodoTool,
     hasPlanArtifact: input.hasPlanArtifact,
+    ...(input.phaseAllocation ? { allocation: input.phaseAllocation } : {}),
+    ...(input.nextPhaseTitle ? { nextPhaseTitle: input.nextPhaseTitle } : {}),
+    ...(input.briefContext ? { briefContext: input.briefContext } : {}),
   });
   reasonCodes.push(...taskFmt.reasonCodes);
 

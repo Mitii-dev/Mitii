@@ -3,11 +3,15 @@
  */
 
 import type { PlanArtifact } from "../../../modules/planning";
+import { TaskListPipeline, type TaskList } from "../../../modules/task-list";
 import {
   boundedLivingPlanRevise,
   type BoundedLivingPlanReviseResult,
 } from "./BoundedLivingPlanRevise";
 import { extractChangedPathsFromToolArgs } from "../task/ExtractChangedPathsFromToolArgs";
+import { carryTaskBrief } from "../campaign/CarryTaskBrief";
+import { nextPhaseTitle } from "../campaign/NextPhaseTitle";
+import { resolvePlanBriefPath } from "./ResolvePlanBriefPath";
 
 export type LivingPlanStorePort = {
   getSlice: <T>(key: string) => T | undefined;
@@ -58,6 +62,80 @@ export function applyLivingPlanReviseOnPathDeny(input: {
     if (result.contentFingerprint) {
       input.store.setSlice("planContentFingerprint", result.contentFingerprint);
     }
+    const current = input.store.getSlice<TaskList>("taskList");
+    const activePhaseId = campaign?.activePhaseId;
+    let nextList = current;
+    if (current?.source === "plan") {
+      const steps = new Map<
+        string,
+        {
+          targetRefs: readonly string[];
+          actionSummary: string;
+          expectedOutcome: string;
+          verification?: string;
+          mustRead?: readonly string[];
+          affected?: readonly string[];
+          likelyModify?: readonly string[];
+        }
+      >();
+      for (const phase of result.plan.phases) {
+        if (activePhaseId && phase.id !== activePhaseId) continue;
+        for (const step of phase.steps) steps.set(step.id, step);
+      }
+      const refreshed = current.items.map((item) => {
+        const step = item.sourceRef ? steps.get(item.sourceRef) : undefined;
+        if (!step) return item;
+        return {
+          ...item,
+          ...(step.targetRefs.length > 0
+            ? { write: step.targetRefs.slice(0, 8) }
+            : {}),
+          actionSummary: step.actionSummary,
+          doneWhen: step.expectedOutcome,
+          ...(step.verification ? { verify: step.verification } : {}),
+          ...(step.mustRead && step.mustRead.length > 0
+            ? { mustRead: step.mustRead.slice(0, 8) }
+            : {}),
+          ...(step.affected && step.affected.length > 0
+            ? { affected: step.affected.slice(0, 8) }
+            : {}),
+          ...(step.likelyModify && step.likelyModify.length > 0
+            ? { likelyModify: step.likelyModify.slice(0, 8) }
+            : {}),
+        };
+      });
+      nextList = { ...current, items: refreshed };
+      if (refreshed.length === 0) {
+        const derived = new TaskListPipeline().deriveFromPlan(result.plan);
+        if (derived.taskList) {
+          nextList = {
+            ...derived.taskList,
+            items: derived.taskList.items.filter(
+              (item) => !activePhaseId || item.phaseId === activePhaseId,
+            ),
+          };
+        }
+      }
+      input.store.setSlice("taskList", nextList);
+    }
+    const brief = carryTaskBrief(
+      nextList,
+      undefined,
+      nextPhaseTitle(result.plan, campaign),
+      {
+        objective: result.plan.objective,
+        ...(activePhaseId
+          ? {
+              phaseName: result.plan.phases.find((phase) => phase.id === activePhaseId)
+                ?.name,
+            }
+          : {}),
+        planPath: resolvePlanBriefPath(
+          input.store.getSlice<string>("savedPlanPath"),
+        ),
+      },
+    );
+    if (brief) input.store.setSlice("activePlanBrief", brief);
   } else if (result.action === "hard_drift_suspend") {
     input.store.setSlice("livingPlanHardDrift", {
       path,

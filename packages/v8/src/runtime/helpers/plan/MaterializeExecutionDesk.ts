@@ -6,6 +6,7 @@
 
 import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
+import { rejectHollowPlan } from "./RejectHollowPlan";
 import {
   deriveTaskListAfterPlan,
   isWeakSeededTaskList,
@@ -58,6 +59,22 @@ export function materializeExecutionDesk(
     };
   }
 
+  if (input.plan) {
+    const hollow = rejectHollowPlan({
+      title: input.plan.objective,
+      openQuestions: input.plan.openQuestions,
+      phases: input.plan.phases,
+    });
+    if (!hollow.ok) {
+      return {
+        status: "rejected",
+        softSeeded: false,
+        clearedWeak: isWeakSeededTaskList(input.current),
+        reasonCodes: ["tasklist_derive_rejected_hollow", hollow.reasonCode],
+      };
+    }
+  }
+
   const derived = deriveTaskListAfterPlan({
     plan: input.plan,
     maxTasks: input.maxTasks,
@@ -86,7 +103,8 @@ export function materializeExecutionDesk(
     }
   }
 
-  const seedText = input.seedText?.trim() ?? "";
+  // A plan artifact owns the desk. Answer prose must not invent campaign rows.
+  const seedText = input.plan ? "" : (input.seedText?.trim() ?? "");
   if (seedText.length > 0) {
     const fromText = seedExecutionTaskListFromObjective(seedText);
     if (
@@ -171,10 +189,8 @@ export function reconcileExecutionDeskOnFinish(input: {
     };
   }
 
-  const objective = input.plan.objective?.trim() ?? "";
   const materialized = materializeExecutionDesk({
     plan: input.plan,
-    ...(objective.length > 0 ? { seedText: objective } : {}),
     current: input.current,
   });
   if (

@@ -166,6 +166,10 @@ describe("seedExecutionTaskListFromPlanArtifact", () => {
     expect(seeded.taskList?.items.length).toBe(3);
     expect(seeded.taskList?.source).toBe("plan");
     expect(seeded.taskList?.items[0]?.status).toBe("active");
+    expect(seeded.taskList?.items[0]?.actionSummary).toBe(
+      "Return [start, http, stop]",
+    );
+    expect(seeded.taskList?.items[0]?.phaseId).toBe("change");
     expect(seeded.reasonCodes).toContain("tasklist_seeded_from_plan_steps");
   });
 });

@@ -2,10 +2,12 @@ import type {
   AgentMode,
   AgentRunResult,
   RunEvent,
-  TaskItemStatus,
   TaskList,
 } from '@mitii/sdk';
-import { resolveCampaignSurface, taskListProgress } from '@mitii/sdk';
+import {
+  isWeakSeededTaskList,
+  resolveCampaignSurface,
+} from '@mitii/sdk';
 
 /** Format run usage for TTY / OutputChannel (cost/budget view). */
 export function formatUsageLine(result: AgentRunResult): string {
@@ -81,30 +83,57 @@ export function formatContextInspection(events: RunEvent[]): string[] {
   return lines;
 }
 
-const TASK_MARK: Record<TaskItemStatus, string> = {
-  pending: '[ ]',
-  active: '[>]',
-  done: '[x]',
-  skipped: '[-]',
-  blocked: '[!]',
-};
+export interface HostPhaseProgress {
+  activePhaseId?: string;
+  completedPhaseIds?: string[];
+  phaseStatus?: string;
+  phases?: Array<{ id: string; name: string; status: string }>;
+}
 
-/** Render a live task list for TTY / OutputChannel. */
+/** Render host phase progress for TTY / OutputChannel. */
 export function formatTaskList(
   taskList: TaskList,
   mode: AgentMode = 'agent',
+  progress?: HostPhaseProgress,
 ): string[] {
   const surface = resolveCampaignSurface({ mode, taskList });
-  // Ask/plan/weak desks must not own the CLI checklist.
-  if (!surface.allowPersistDesk || surface.offer.kind === 'none') return [];
-  const progress = taskListProgress(taskList);
-  const lines = [
-    `[tasks] ${progress.completedCount}/${progress.totalCount} complete${
-      taskList.source ? ` source=${taskList.source}` : ''
-    }`,
-  ];
-  for (const item of taskList.items) {
-    lines.push(`  ${TASK_MARK[item.status]} ${item.title}`);
+  if (!surface.allowPersistDesk || isWeakSeededTaskList(taskList)) return [];
+  if (taskList.purpose === 'discovery' || taskList.source === 'discovery') {
+    return [];
+  }
+  const phases = progress?.phases ?? [];
+  if (phases.length === 0) return [];
+  const completed = new Set(progress?.completedPhaseIds ?? []);
+  const visible = phases.filter((phase) => phase.name.trim().length > 0);
+  if (visible.length === 0) return [];
+  const activeIndex = Math.max(
+    0,
+    visible.findIndex(
+      (phase) =>
+        phase.id === progress?.activePhaseId ||
+        phase.status === 'active' ||
+        phase.status === 'paused' ||
+        phase.status === 'blocked',
+    ),
+  );
+  const current = visible[activeIndex] ?? visible[0]!;
+  const state =
+    progress?.phaseStatus === 'paused' || current.status === 'paused'
+      ? ' paused'
+      : progress?.phaseStatus === 'blocked' || current.status === 'blocked'
+        ? ' blocked'
+        : '';
+  const lines = [`[phase] ${activeIndex + 1}/${visible.length} ${current.name}${state}`];
+  for (const phase of visible) {
+    const done = phase.status === 'done' || completed.has(phase.id);
+    const mark = done
+      ? 'done'
+      : phase.status === 'paused' || phase.status === 'blocked'
+        ? phase.status
+        : phase.id === progress?.activePhaseId || phase.status === 'active'
+          ? 'active'
+          : 'pending';
+    lines.push(`  ${mark} ${phase.name}`);
   }
   return lines;
 }

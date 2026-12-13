@@ -30,7 +30,7 @@ describe("resolvePlanningDepth", () => {
     expect(result.reasonCodes).toContain("large_implementation_visible_plan");
   });
 
-  it("keeps routine package feature work on internal planning", () => {
+  it("routes routine package feature work to a visible plan", () => {
     const understanding = createUnderstanding({
       primaryTaskIntent: "feature",
       taskAnalysis: {
@@ -51,8 +51,8 @@ describe("resolvePlanningDepth", () => {
       } as never,
     });
 
-    expect(result.planningDepth).toBe("internal");
-    expect(result.reasonCodes).toContain("multi_file_internal_plan");
+    expect(result.planningDepth).toBe("visible");
+    expect(result.reasonCodes).toContain("officer_task_size_plan");
     expect(result.reasonCodes).not.toContain("large_implementation_visible_plan");
   });
 
@@ -132,7 +132,33 @@ describe("resolvePlanningDepth", () => {
     expect(result.planningDepth).toBe("none");
   });
 
-  it("honors Officer medium taskSize with short planningHint as internal", () => {
+  it("keeps small simple work off the plan route even with repository scope", () => {
+    const understanding = createUnderstanding({
+      primaryTaskIntent: "config",
+      taskAnalysis: {
+        scope: "repository",
+        complexity: "trivial",
+        taskSize: "small",
+        planningHint: "none",
+        risk: "low",
+      },
+    });
+
+    const result = resolvePlanningDepth({
+      mode: "agent",
+      route: "execute",
+      understanding,
+      message: "clear staged files",
+      windowPolicy: {
+        planning: { visiblePlanAffordable: true, changeImpactAffordable: true },
+      } as never,
+    });
+
+    expect(result.planningDepth).toBe("none");
+    expect(result.reasonCodes).not.toContain("architecture_visible_plan");
+  });
+
+  it("routes Officer medium taskSize to a visible plan", () => {
     const understanding = createUnderstanding({
       primaryTaskIntent: "bugfix",
       taskAnalysis: {
@@ -154,7 +180,7 @@ describe("resolvePlanningDepth", () => {
       } as never,
     });
 
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("visible");
     expect(result.reasonCodes).toContain("officer_task_size_plan");
   });
 
@@ -256,7 +282,7 @@ describe("resolvePlanningDepth", () => {
     expect(result.reasonCodes).toContain("officer_task_size_plan");
   });
 
-  it("forces at least internal short plan for agent execute small asks", () => {
+  it("keeps small agent execute asks on the short brief path", () => {
     const understanding = createUnderstanding({
       primaryTaskIntent: "bugfix",
       taskAnalysis: {
@@ -283,9 +309,8 @@ describe("resolvePlanningDepth", () => {
       } as never,
     });
 
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("none");
     expect(result.reasonCodes).not.toContain("broad_repair_visible_plan");
     expect(result.reasonCodes).not.toContain("change_impact_recommended");
-    expect(result.reasonCodes).toContain("officer_task_size_plan");
   });
 });

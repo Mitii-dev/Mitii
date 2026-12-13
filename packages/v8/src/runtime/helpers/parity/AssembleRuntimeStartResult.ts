@@ -8,39 +8,36 @@ import type { RuntimeStartInput } from "../../contracts/input/RuntimeStartInput"
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
 import { saveRuntimeGateCheckpoint } from "../checkpoint/SaveRuntimeGateCheckpoint";
 import { assembleFinishConverge } from "./AssembleFinishConverge";
-import { assembleFinishMemoryCommit } from "./AssembleFinishMemoryCommit";
+import { assembleFinishMemoryCommit, finishMemoryStoreFields } from "./AssembleFinishMemoryCommit";
 import { mintPlanFingerprintOnSuspend } from "./MintPlanFingerprintOnSuspend";
 import { resolveFinishGrantEffect } from "./ResolveFinishGrantEffect";
 import { buildPendingApprovalFromStore } from "./BuildPendingApprovalFromStore";
 import type { RuntimeParityFields } from "./AssembleRuntimeParityFields";
-import {
-  formatVerifyNote,
-  mergeAnswerWithLeftover,
-  sliceProgressFields,
-} from "./SliceProgressFields";
+import { formatVerifyNote, mergeAnswerWithLeftover, sliceProgressFields } from "./SliceProgressFields";
 import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { VerifyFinishSketch } from "../../flow/steps/11-VerifyFinish";
-import {
-  verifyFinish,
-  verifyFinishAsync,
-} from "../../flow/steps/11-VerifyFinish";
+import { verifyFinish, verifyFinishAsync } from "../../flow/steps/11-VerifyFinish";
 import type { RunThroughTurnLoopResult } from "../../flow/RunThroughTurnLoop";
 import { pushRuntimeProgressEvents } from "../events/PushRuntimeProgressEvents";
 import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import { buildRuntimeUsageSketch } from "../usage/BuildRuntimeUsageSketch";
 import type { TaskList } from "../../../modules/task-list";
 import { finalizeCampaignSliceOnFinish } from "../task/FinalizeCampaignSliceOnFinish";
+import { resolveCampaignFinishStatus } from "../campaign/FinishTaskCampaign";
+import { settleCampaignFinishStatus } from "../campaign/SettleCampaignFinishStatus";
+import { collectOpenTaskTitles } from "../campaign/CollectOpenTaskTitles";
+import { assembleCampaignEndingAnswer } from "../campaign/AssembleCampaignEndingAnswer";
+import { planReviewCheckpointFields } from "../plan/PlanReviewCheckpointFields";
 import { hasOpenExecutionChecklist } from "../task/HydrateStartTaskList";
 import { applyFinishDeskPolicy } from "../task/ApplyFinishDeskPolicy";
+import { isVerifyRepairDesk, shouldSealVerifyRepairDesk } from "../task/SealVerifyRepairDesk";
 import {
-  isVerifyRepairDesk,
-  shouldSealVerifyRepairDesk,
-} from "../task/SealVerifyRepairDesk";
-import { extractAgentVerifyEvidence } from "../task/SummarizeAgentVerifyEvidence";
+  agentTestChecksFailed,
+  extractAgentVerifyEvidence,
+} from "../task/SummarizeAgentVerifyEvidence";
 import { assembleFinishRunSummary } from "./AssembleFinishRunSummary";
 
 type UsageSketch = ReturnType<typeof buildRuntimeUsageSketch>;
-
 export async function assembleRuntimeStartResult(input: {
   start: RuntimeStartInput;
   mode: "ask" | "plan" | "agent";
@@ -143,10 +140,16 @@ export async function assembleRuntimeStartResult(input: {
       through.planGate.kind === "plan_approval_required" && planArtifact
         ? formatPlanAsAnswer(planArtifact as unknown as PlanArtifact)
         : undefined;
+    const sliced = sliceProgressFields(through.store, { mode });
     const {
       leftoverAnswer: _planLeftover,
-      ...planProgressFields
-    } = sliceProgressFields(through.store, { mode });
+      taskList: awaitingBuildDesk,
+      ...planProgressRest
+    } = sliced;
+    const planProgressFields =
+      through.planGate.kind === "plan_approval_required"
+        ? planProgressRest
+        : { ...planProgressRest, ...(awaitingBuildDesk ? { taskList: awaitingBuildDesk } : {}) };
     return runtimeRunResultSchema.parse({
       schemaVersion: 1,
       runId,
@@ -256,13 +259,13 @@ export async function assembleRuntimeStartResult(input: {
               args: pendingApproval.arguments,
             }
           : {}),
+        ...planReviewCheckpointFields(mutationGate.kind, through.store),
       },
       storeSnapshot: through.store.snapshot(),
       liveStore: through.store,
     });
     return runtimeRunResultSchema.parse({
-      schemaVersion: 1,
-      runId,
+      schemaVersion: 1, runId,
       status: "suspended",
       route: decision.route,
       plateId: decision.plateId,
@@ -274,6 +277,7 @@ export async function assembleRuntimeStartResult(input: {
       usage: usageSketch.usage,
       toolInvocations: usageSketch.toolInvocations,
       ...(pendingApproval ? { pendingApproval } : {}),
+      ...planReviewCheckpointFields(mutationGate.kind, through.store),
       mcpServerIds: parity.mcpServerIds,
       handoff: parity.handoff,
       context: parity.context,
@@ -369,16 +373,19 @@ export async function assembleRuntimeStartResult(input: {
         ...(verify.outcome?.checksRun?.length
           ? { checksRun: [...verify.outcome.checksRun].slice(0, 16) }
           : {}),
+        ...(agentTestChecksFailed(usageSketch.toolInvocations)
+          ? { agentVerifyFailed: true }
+          : {}),
       }
     : undefined;
 
-  const finishStatus = through.store.isCancelling()
-    ? ("cancelled" as const)
-    : verify?.suspendContinue
-      ? ("suspended" as const)
-      : runnerStatus === "blocked"
-        ? ("failed" as const)
-        : ("completed" as const);
+  const finishStatus = resolveCampaignFinishStatus({
+    cancelling: through.store.isCancelling(),
+    suspendContinue: Boolean(verify?.suspendContinue),
+    blockedRunner: runnerStatus === "blocked",
+    taskList: through.store.getSlice("taskList"),
+    phaseStatus: through.store.getSlice<string>("phaseStatus"),
+  });
 
   const changedFiles =
     through.store.getSlice<string[]>("changedFiles") ??
@@ -431,13 +438,7 @@ export async function assembleRuntimeStartResult(input: {
 
   // Advance the campaign slice before any repair seal so the last item can
   // finish, and mid-plan verify fails do not freeze Plan Continue.
-  const campaignFinalize =
-    finishStatus === "completed" && mode === "agent" && !alreadyRepairing
-      ? finalizeCampaignSliceOnFinish({
-          store: through.store,
-          editsLanded,
-        })
-      : { advanced: false, advancedIds: [] as string[], reasonCodes: [] as string[] };
+  const campaignFinalize = (finishStatus === "completed" || finishStatus === "partially_completed") && mode === "agent" && !alreadyRepairing ? finalizeCampaignSliceOnFinish({ store: through.store, editsLanded }) : { advanced: false, advancedIds: [] as string[], reasonCodes: [] as string[] };
 
   // Seal / defer after finalize — open campaign → defer; exhausted → seal.
   const deskSeal = evidenceWantsRepair
@@ -465,29 +466,37 @@ export async function assembleRuntimeStartResult(input: {
   const advancedThisTurn =
     through.store.getSlice<string[]>("campaignAdvancedThisTurn") ??
     campaignFinalize.advancedIds;
+  const settledFinishStatusRaw = settleCampaignFinishStatus({
+    finishStatus,
+    cancelling: through.store.isCancelling(),
+    suspendContinue: Boolean(verify?.suspendContinue),
+    blockedRunner: runnerStatus === "blocked",
+    taskList: through.store.getSlice("taskList"),
+    phaseStatus: through.store.getSlice<string>("phaseStatus"),
+  });
   const openAfter =
     hasOpenExecutionChecklist(through.store.getSlice<TaskList>("taskList"));
+  // Open campaign desk must never look fully done — even if an earlier
+  // empty-list finish path resolved to completed.
+  const settledFinishStatus =
+    settledFinishStatusRaw === "completed" && openAfter
+      ? "partially_completed"
+      : settledFinishStatusRaw;
   const verifyNote = formatVerifyNote({
     ranVerify: verify?.ranVerify,
     runnerStatus,
     reasonCodes: runnerCodes,
     ...(agentEvidence?.note ? { agentEvidence: agentEvidence.note } : {}),
   });
-  const openTitles =
-    through.store
-      .getSlice<TaskList>("taskList")
-      ?.items.filter(
-        (item) => item.status === "pending" || item.status === "active",
-      )
-      .map((item) => item.title)
-      .filter((title): title is string => Boolean(title?.trim()))
-      .slice(0, 12) ?? [];
+  const openTitles = collectOpenTaskTitles(
+    through.store.getSlice<TaskList>("taskList"),
+  );
 
   const grantEffect = resolveFinishGrantEffect(decision);
 
   const runSummary = await assembleFinishRunSummary({
     mode,
-    finishStatus,
+    finishStatus: settledFinishStatus,
     userGoal: start.message?.trim() || trimmed || "Complete the requested work",
     ...(decision.route ? { route: decision.route } : {}),
     ...(grantEffect ? { maximumWorkspaceEffect: grantEffect } : {}),
@@ -507,28 +516,19 @@ export async function assembleRuntimeStartResult(input: {
 
   const progressFields = sliceProgressFields(through.store, {
     mode,
-    appendLeftover:
-      !usedLlmSummary &&
-      finishStatus === "completed" &&
-      openAfter &&
-      (editsLanded || campaignFinalize.advanced || sealRepair),
+    appendLeftover: !usedLlmSummary && (settledFinishStatus === "completed" || settledFinishStatus === "partially_completed") && openAfter && (editsLanded || campaignFinalize.advanced || sealRepair),
     ...(advancedThisTurn.length > 0
       ? { advancedThisTurnIds: advancedThisTurn }
       : {}),
     ...(editsLanded ? { changedFiles } : {}),
     verifyNote,
   });
-  const {
-    leftoverAnswer,
-    ...progressForResult
-  } = progressFields;
-  const finalAnswer = usedLlmSummary
-    ? runSummary.mergedAnswer
-    : mergeAnswerWithLeftover(trimmed, leftoverAnswer);
+  const { leftoverAnswer, ...progressForResult } = progressFields;
+  const finalAnswer = assembleCampaignEndingAnswer({ answer: usedLlmSummary ? runSummary.mergedAnswer : mergeAnswerWithLeftover(trimmed, leftoverAnswer), status: settledFinishStatus, phaseStatus: through.store.getSlice<string>("phaseStatus"), phaseName: through.store.getSlice<{ activePhaseName?: string }>("campaignState")?.activePhaseName, taskList: through.store.getSlice("taskList"), changedFiles, verifyNote, remainingTitles: openTitles });
 
   const memory = await assembleFinishMemoryCommit({
     mode,
-    finishStatus,
+    finishStatus: settledFinishStatus,
     decision,
     verify,
     deps,
@@ -536,13 +536,12 @@ export async function assembleRuntimeStartResult(input: {
     runId,
     trimmedAnswer: finalAnswer,
     journal: through.turnLoop?.journal ?? [],
-    planObjective: through.store.getSlice<{ objective?: string }>(
-      "planArtifact",
-    )?.objective,
+    planObjective: through.store.getSlice<{ objective?: string }>("planArtifact")?.objective,
+    ...finishMemoryStoreFields(through.store, start.host?.dirtyPaths),
   });
 
   const converge = assembleFinishConverge({
-    finishStatus,
+    finishStatus: settledFinishStatus,
     mode,
     store: through.store,
     changedFiles,
@@ -553,7 +552,7 @@ export async function assembleRuntimeStartResult(input: {
   return runtimeRunResultSchema.parse({
     schemaVersion: 1,
     runId,
-    status: finishStatus,
+    status: settledFinishStatus,
     route: decision.route,
     plateId: decision.plateId,
     grantProfile: decision.grantProfile,
@@ -572,9 +571,7 @@ export async function assembleRuntimeStartResult(input: {
     storeHydrated,
     ...progressForResult,
     ...(converge ? { converge } : {}),
-    ...(finishStatus === "suspended"
-      ? { gateKind: "continue_required" as const }
-      : {}),
+    ...(settledFinishStatus === "suspended" ? { gateKind: "continue_required" as const } : {}),
     reasonCodes: [
       ...decision.reasonCodes,
       ...(through.turnLoop?.reasonCodes ?? []),
@@ -585,15 +582,11 @@ export async function assembleRuntimeStartResult(input: {
       ...input.heartbeatReasonCodes,
       ...runSummary.reasonCodes,
       ...(storeHydrated ? ["runtime_store_hydrated"] : []),
-      ...(progressForResult.nextAction
-        ? ["runtime_slice_next_action"]
-        : []),
+    ...(progressForResult.nextAction ? ["runtime_slice_next_action"] : []),
       ...campaignFinalize.reasonCodes,
       ...desk.reasonCodes,
       ...(converge?.reasonCodes ?? []),
-      finishStatus === "completed"
-        ? "runtime_start_completed"
-        : `runtime_start_${finishStatus}`,
+      settledFinishStatus === "completed" ? "runtime_start_completed" : `runtime_start_${settledFinishStatus}`,
     ],
   });
 }

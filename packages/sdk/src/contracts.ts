@@ -116,6 +116,7 @@ export const mitiiStartInputSchema = z
     approvedPlanStrategy: planStrategyDecisionSchema.optional(),
     taskList: taskListSchema.optional(),
     completedPlanStepIds: z.array(z.string().min(1)).max(64).optional(),
+    savedPlanPath: z.string().min(1).max(240).optional(),
     budget: agentRunBudgetSchema.optional(),
     /**
      * Host wall-time budget for this run (ms). Merged into `budget` so the

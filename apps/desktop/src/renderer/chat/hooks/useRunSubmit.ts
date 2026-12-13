@@ -8,8 +8,8 @@ import {
   type TaskList,
   resolvePlanHandoff,
   resolvePlanStrategyHandoff,
-  synthesizePlanArtifactFromAnswer,
 } from '../../../shared/planFormat.js';
+import { applyPlanPersistAfterRun } from './applyPlanPersistAfterRun.js';
 import { postHistory, streamPrompt } from '../../api.js';
 import { deriveLiveTokenBudgetPreview, shouldOfferAskPlanHint } from '@mitii/ui-core';
 import { resolveEffectiveContextWindow } from '../../../shared/contextWindow.js';
@@ -242,7 +242,15 @@ export function useRunSubmit(deps: Pick<
         resolvePlanHandoff({
           mode: carryMode,
           pendingPlan,
+          message: prompt,
         });
+      if (carryMode === 'agent' && pendingPlan && !approvedPlan) {
+        setPendingPlan(null);
+        setPendingPlanPath(null);
+        setPendingPlanStrategy(null);
+        setPendingTaskList(null);
+        setCompletedPlanStepIds(new Set());
+      }
       const approvedPlanStrategy =
         override && 'approvedPlanStrategy' in override
           ? override.approvedPlanStrategy ?? undefined
@@ -312,6 +320,7 @@ export function useRunSubmit(deps: Pick<
             ...(runMode === 'plan' && pendingPlanPath
               ? { existingPlanMarkdownPath: pendingPlanPath }
               : {}),
+            ...(pendingPlanPath ? { savedPlanPath: pendingPlanPath } : {}),
             ...(snap.authToken ? { token: snap.authToken } : {}),
           }),
           assistantId,
@@ -349,6 +358,7 @@ export function useRunSubmit(deps: Pick<
         completedPlanStepIds: resultCompletedIds,
         nextActionPrompt: resultNextActionPrompt,
         pendingCount: resultPendingCount,
+        status: resultStatus,
       } = streamResult;
 
       const resolvedChanges = await resolveFileChanges(mutatedPaths, {
@@ -421,116 +431,27 @@ export function useRunSubmit(deps: Pick<
         ),
       );
 
-      const usedPlanHandoff = Boolean(approvedPlan) && runMode === 'agent';
-      const hasOpenSliceWork =
-        Boolean(offerNextActionPrompt) ||
-        (typeof resultPendingCount === 'number' && resultPendingCount > 0) ||
-        Boolean(
-          resultTaskList?.items.some(
-            (item) => item.status === 'pending' || item.status === 'active',
-          ),
-        );
-      let planPersist:
-        | {
-            pendingPlan?: PlanArtifact | null;
-            pendingPlanStrategy?: PlanStrategyDecision | null;
-            pendingTaskList?: TaskList | null;
-            completedPlanStepIds?: string[] | null;
-            pendingNextActionPrompt?: string | null;
-            clearPendingPlan?: boolean;
-          }
-        | undefined;
-
-      // Visible plan UI (PlanFollowStrip / PendingPlanBanner) needs pendingPlan
-      // for both Plan and Agent — Agent used to drop the artifact entirely.
-      // Never promote a clarify/continue suspension into a Build-ready plan.
-      const clarifyOrContinue =
-        nextSuspension?.kind === 'clarification_required' ||
-        nextSuspension?.kind === 'continue_required';
-      const pendingFromRun = clarifyOrContinue
-        ? undefined
-        : resultPlan ??
-          (runMode === 'plan'
-            ? synthesizePlanArtifactFromAnswer(finalAssistant)
-            : undefined);
-
-      if (resultCompletedIds?.length) {
-        setCompletedPlanStepIds(new Set(resultCompletedIds));
-      }
-      if (offerNextActionPrompt) {
-        setPendingNextActionPrompt(offerNextActionPrompt);
-      } else if (!hasOpenSliceWork) {
-        setPendingNextActionPrompt(null);
-      }
-
-      if (pendingFromRun) {
-        setPendingPlan(pendingFromRun);
-        setPendingPlanStrategy(resultPlanStrategy ?? null);
-        setPendingTaskList(resultTaskList ?? null);
-        planPersist = {
-          pendingPlan: pendingFromRun,
-          pendingPlanStrategy: resultPlanStrategy ?? null,
-          pendingTaskList: resultTaskList ?? null,
-          ...(resultCompletedIds?.length
-            ? { completedPlanStepIds: resultCompletedIds }
-            : {}),
-          ...(offerNextActionPrompt
-            ? { pendingNextActionPrompt: offerNextActionPrompt }
-            : hasOpenSliceWork
-              ? {}
-              : { pendingNextActionPrompt: null }),
-        };
-      } else if (hasOpenSliceWork) {
-        // Partial slice — keep the checklist / next CTA; do not clear on Build handoff.
-        if (resultTaskList) setPendingTaskList(resultTaskList);
-        planPersist = {
-          ...(resultTaskList ? { pendingTaskList: resultTaskList } : {}),
-          ...(resultCompletedIds?.length
-            ? { completedPlanStepIds: resultCompletedIds }
-            : {}),
-          ...(offerNextActionPrompt
-            ? { pendingNextActionPrompt: offerNextActionPrompt }
-            : {}),
-        };
-      } else if (usedPlanHandoff || override?.clearPendingPlanAfter) {
-        setPendingPlan(null);
-        setPendingPlanPath(null);
-        setPendingPlanStrategy(null);
-        setPendingTaskList(null);
-        setCompletedPlanStepIds(new Set());
-        setPendingNextActionPrompt(null);
-        planPersist = { clearPendingPlan: true };
-      } else if (resultTaskList || offerNextActionPrompt) {
-        const deskFinished =
-          typeof resultPendingCount === 'number' &&
-          resultPendingCount === 0 &&
-          Boolean(resultTaskList?.items.length);
-        if (deskFinished) {
-          // Finished checklist — drop sticky "Plan complete" desk.
-          setPendingTaskList(null);
-          setPendingNextActionPrompt(null);
-          planPersist = {
-            pendingTaskList: null,
-            pendingNextActionPrompt: null,
-            ...(resultCompletedIds?.length
-              ? { completedPlanStepIds: resultCompletedIds }
-              : {}),
-          };
-        } else {
-          if (resultTaskList) setPendingTaskList(resultTaskList);
-          planPersist = {
-            ...(resultTaskList ? { pendingTaskList: resultTaskList } : {}),
-            ...(resultCompletedIds?.length
-              ? { completedPlanStepIds: resultCompletedIds }
-              : {}),
-            ...(offerNextActionPrompt
-              ? { pendingNextActionPrompt: offerNextActionPrompt }
-              : hasOpenSliceWork
-                ? {}
-                : { pendingNextActionPrompt: null }),
-          };
-        }
-      }
+      const planPersist = applyPlanPersistAfterRun({
+        runMode,
+        resultStatus,
+        approvedPlan: Boolean(approvedPlan),
+        clearPendingPlanAfter: override?.clearPendingPlanAfter,
+        suspensionKind: nextSuspension?.kind,
+        resultPlan,
+        resultPlanStrategy,
+        resultTaskList,
+        resultCompletedIds,
+        resultPendingCount,
+        phaseStatus: undefined,
+        offerNextActionPrompt,
+        finalAssistant,
+        setPendingPlan,
+        setPendingPlanPath,
+        setPendingPlanStrategy,
+        setPendingTaskList,
+        setCompletedPlanStepIds,
+        setPendingNextActionPrompt,
+      });
 
       await persistMessages(
         nextMessages.map((m) =>

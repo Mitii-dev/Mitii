@@ -25,7 +25,7 @@ function thinPlan() {
 }
 
 describe("gatesAfterPlan", () => {
-  it("plan mode with artifact suspends plan_approval_required (never hollow clarify)", async () => {
+  it("plan mode with a concrete artifact suspends plan_approval_required", async () => {
     const store = StoreManager.create("gap-1");
     store.setSlice("decision", {
       route: "plan",
@@ -37,7 +37,7 @@ describe("gatesAfterPlan", () => {
     store.setSlice("planPipeline", {
       ran: true,
       planningStatus: "drafted",
-      hollowCheck: { ok: false, reasonCode: "plan_hollow_rejected" },
+      hollowCheck: { ok: true },
     });
     store.setSlice("planArtifact", thinPlan());
 
@@ -57,7 +57,67 @@ describe("gatesAfterPlan", () => {
     expect(result?.reasonCodes).toContain("plan_exit_host_build_via_suspend");
   });
 
-  it("plan mode never hollow-clarifies even when hollowCheck fails and artifact is thin", async () => {
+  it("agent route=plan with a concrete artifact suspends for Build", async () => {
+    const store = StoreManager.create("gap-agent-plan");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "drafted",
+      hollowCheck: { ok: true },
+    });
+    store.setSlice("planArtifact", thinPlan());
+
+    const ctx: StepContext = {
+      input: { message: "plan notes", runId: "gap-agent-plan" },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.status).toBe("suspended");
+    expect(result?.kind).toBe("plan_approval_required");
+    expect(result?.payload?.nextOnApprove).toBe("host_build");
+  });
+
+  it("agent route=plan clarifies instead of executing a hollow plan", async () => {
+    const store = StoreManager.create("gap-agent-hollow");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_quality_failed" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Thin objective only",
+      phases: [],
+    });
+
+    const ctx: StepContext = {
+      input: { message: "plan notes", runId: "gap-agent-hollow" },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.status).toBe("suspended");
+    expect(result?.kind).toBe("clarification_required");
+    expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
+  });
+
+  it("plan mode does not offer Build when hollowCheck fails", async () => {
     const store = StoreManager.create("gap-2");
     store.setSlice("decision", {
       route: "plan",
@@ -85,6 +145,6 @@ describe("gatesAfterPlan", () => {
 
     const result = await gatesAfterPlan(ctx);
     expect(result?.kind).not.toBe("clarification_required");
-    expect(result?.kind).toBe("plan_approval_required");
+    expect(result?.kind).not.toBe("plan_approval_required");
   });
 });

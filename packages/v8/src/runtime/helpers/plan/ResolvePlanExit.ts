@@ -38,9 +38,11 @@ export function resolvePlanExit(
   }
 
   if (input.hollow) {
-    // Agent keeps moving (research/execute) instead of a hollow "Plan needed"
-    // clarify that strips the original ask on go-ahead resume.
-    if (input.mode === "agent") {
+    const visibleAgentPlan =
+      input.mode === "agent" &&
+      (input.route === "plan" || input.planningDepth === "visible");
+    // Internal agent plans may continue. Visible / route=plan must not execute a skeleton.
+    if (input.mode === "agent" && !visibleAgentPlan) {
       return {
         kind: "continue_internal",
         reasonCodes: ["plan_exit_hollow_agent_continue"],

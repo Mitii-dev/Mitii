@@ -20,9 +20,44 @@ import { taskListApplyResultSchema, taskListSchema } from "../../contracts";
  * Apply a replace/patch/clear onto the current live task list.
  * Never stamps remaining items done.
  */
+function runtimeOwnedList(list: TaskList | undefined): boolean {
+  return Boolean(
+    list &&
+      list.purpose !== "discovery" &&
+      list.source !== "discovery" &&
+      (list.source === "plan" ||
+        list.source === "agent" ||
+        list.items.some((item) => Boolean(item.sourceRef))),
+  );
+}
+
 export function applyTaskListUpdate(
   input: TaskListApplyInput,
 ): TaskListApplyResult {
+  if (input.source === "agent" && runtimeOwnedList(input.current)) {
+    return parsedResult({
+      status: "rejected",
+      warnings: [
+        "Runtime owns progress from evidence. Model updates do not replace the work brief.",
+      ],
+      reasonCodes: [TASK_LIST_REASON.modelUpdateIgnored, TASK_LIST_REASON.invalid],
+    });
+  }
+  if (
+    input.source === "user" &&
+    input.current &&
+    (input.current.source === "plan" ||
+      input.current.items.some((item) => Boolean(item.sourceRef)))
+  ) {
+    return parsedResult({
+      status: "rejected",
+      warnings: [
+        "Plan-backed rows settle from evidence. Model updates do not replace campaign rows.",
+      ],
+      reasonCodes: [TASK_LIST_REASON.modelUpdateIgnored, TASK_LIST_REASON.invalid],
+    });
+  }
+
   if (input.operation.type === "clear") {
     return parsedResult({
       status: "applied",

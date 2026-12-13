@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   MEMORY_COMMIT_STATUSES,
+  MEMORY_LANES,
   MEMORY_OMISSION_REASONS,
   MEMORY_REASON_CODES,
   MEMORY_RETRIEVAL_STATUSES,
@@ -14,6 +15,7 @@ export const memoryInstructionBlockSchema = z
     title: z.string().min(1).optional(),
     content: z.string().min(1),
     priority: z.number().int().nonnegative().default(100),
+    lane: z.enum(MEMORY_LANES).default("semantic"),
     provenance: z
       .object({
         memoryId: z.string().min(1),
@@ -96,3 +98,16 @@ export const memoryConsolidateResultSchema = z
 export type MemoryConsolidateResult = z.infer<
   typeof memoryConsolidateResultSchema
 >;
+
+export const memoryForgetResultSchema = z
+  .object({
+    schemaVersion: z.literal(MEMORY_SCHEMA_VERSION),
+    status: z.enum(["forgotten", "missing", "rejected"]),
+    forgottenIds: z.array(z.string().min(1)),
+    warnings: z.array(z.string()),
+    reasonCodes: z.array(z.enum(MEMORY_REASON_CODES)),
+    durationMs: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export type MemoryForgetResult = z.infer<typeof memoryForgetResultSchema>;

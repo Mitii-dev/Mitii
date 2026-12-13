@@ -30,6 +30,10 @@ Do not emit silent `plan_ready_complete` terminals for live plan mode.
 | `plan_approval_suspended` | Engine reason | Emitted when plan-approval suspend fires |
 | `plan_discovery_capped_incomplete` | Dig readiness | Dig hit hard cap before ready; plan may still draft |
 | `plan_build_clear_context` | Build (D21) | Dig transcript stripped on clear-context Build |
+| `gate_hollow_plan_not_ready` | After plan | Hollow plan does not offer Build |
+| `gate_continue_phase_allocation` | Phase allocation | Last-resort pause after in-loop allocation refreshes are exhausted; Continue resumes that phase |
+| `gate_plan_hard_drift_review` | Living revise | Hard drift returns the run to plan review |
+| `continue_required` | Real wall | Continue is reserved for budget, stall, auth, user steer, or allocation pause |
 
 **Continue reasons (§10.3):** hosts see the trimmed `CONTINUE_REASONS` set.
 Legacy engine strings (`exploration_stall`, `unfulfilled_execute`, …) map via

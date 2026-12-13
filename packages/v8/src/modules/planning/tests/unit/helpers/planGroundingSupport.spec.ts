@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { assessPlanGrounding } from "../../../helpers/assessPlanGrounding";
 import { bindIdentityValues } from "../../../helpers/bindIdentityValues";
-import { buildPlanMemoryFacts } from "../../../helpers/buildPlanMemoryFacts";
+import { buildPlanMemoryFacts } from "../../../helpers/BuildPlanMemoryFacts";
 import { checkCitedPaths } from "../../../helpers/checkCitedPaths";
 import { cleanVerificationCommands } from "../../../helpers/cleanVerificationCommands";
 import { extractDeclaredSymbols } from "../../../helpers/extractDeclaredSymbols";
@@ -145,7 +145,10 @@ describe("plan grounding support", () => {
         ["README.md", "cases/js/tasks/fullstack/todo-board/task.yaml"],
         "Update README.md with the canonical grammar",
       ),
-    ).toEqual(["README.md"]);
+    ).toEqual([
+      "README.md",
+      "cases/js/tasks/fullstack/todo-board/task.yaml",
+    ]);
     expect(
       filterPlanOutOfScope([
         "Implementing the flag or tests in this planning pass.",
@@ -231,11 +234,13 @@ describe("plan grounding support", () => {
       confidence: "medium",
       observedFacts: ["catalog emits id"],
     });
-    expect(facts[0]?.content.startsWith("plan_evidence:")).toBe(true);
-    expect(facts.some((fact) => fact.content.includes("catalog emits id"))).toBe(true);
+    expect(facts[0]?.content.startsWith("plan:")).toBe(true);
+    expect(facts[0]?.tags).toContain("repository_note");
+    expect(facts.some((fact) => fact.content.includes("catalog emits id"))).toBe(false);
     expect(facts.some((fact) => fact.content.includes("packages/runner/src/catalog.js"))).toBe(
       true,
     );
+    expect(facts.some((fact) => fact.claimKey?.startsWith("plan:write:"))).toBe(false);
   });
 
   it("records command behavior, import impact, and verification checks", () => {

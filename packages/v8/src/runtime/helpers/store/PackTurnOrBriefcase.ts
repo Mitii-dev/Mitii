@@ -8,6 +8,9 @@ import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { RuntimePromptConstructionPort } from "../../ports/RuntimePromptConstructionPort";
 import type { TaskList } from "../../../modules/task-list";
 import type { CampaignState } from "../campaign";
+import type { CarryTaskBriefAllocation } from "../campaign/CarryTaskBrief";
+import { nextPhaseTitle } from "../campaign/NextPhaseTitle";
+import { buildCarryBriefContext } from "../campaign/BuildCarryBriefContext";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { buildBriefcaseViaPC } from "./BuildBriefcaseViaPC";
 import { packTurn, type ModelRequestSketch } from "./PackTurn";
@@ -44,6 +47,18 @@ export function packTurnOrBriefcase(input: {
   conversation?: Array<{ role: string; content: string }>;
   planArtifact?: PlanArtifact;
   campaignState?: CampaignState;
+  phaseAllocation?: CarryTaskBriefAllocation;
+  completedOutcomes?: ReadonlyArray<{
+    phaseId: string;
+    notes?: readonly string[];
+    keyOutcomes?: readonly string[];
+  }>;
+  savedPlanPath?: string;
+  taskEvidence?: {
+    readPaths?: readonly string[];
+    writtenPaths?: readonly string[];
+    lastVerify?: string;
+  };
 }): ModelRequestSketch {
   const priorMessages = priorMessagesForPack(
     input.conversation,
@@ -61,8 +76,15 @@ export function packTurnOrBriefcase(input: {
       ...(priorMessages.length > 0 ? { priorMessages } : {}),
       ...(input.planArtifact ? { planArtifact: input.planArtifact } : {}),
       ...(input.campaignState ? { campaignState: input.campaignState } : {}),
+      ...(input.phaseAllocation ? { phaseAllocation: input.phaseAllocation } : {}),
+      ...(input.completedOutcomes
+        ? { completedOutcomes: input.completedOutcomes }
+        : {}),
+      ...(input.taskEvidence ? { taskEvidence: input.taskEvidence } : {}),
+      ...(input.savedPlanPath ? { savedPlanPath: input.savedPlanPath } : {}),
     });
   }
+  const upcoming = nextPhaseTitle(input.planArtifact, input.campaignState);
   return packTurn({
     messages: [
       ...priorMessages.map((m) => ({
@@ -75,5 +97,14 @@ export function packTurnOrBriefcase(input: {
     contextBundleSummary: input.contextBundleSummary,
     ...(input.contextBundle ? { contextBundle: input.contextBundle } : {}),
     ...(input.taskList ? { taskList: input.taskList } : {}),
+    ...(input.phaseAllocation ? { phaseAllocation: input.phaseAllocation } : {}),
+    ...(upcoming ? { nextPhaseTitle: upcoming } : {}),
+    ...(input.planArtifact ? { hasPlanArtifact: true } : {}),
+    briefContext: buildCarryBriefContext({
+      campaign: input.campaignState,
+      plan: input.planArtifact,
+      savedPlanPath: input.savedPlanPath,
+      evidence: input.taskEvidence,
+    }),
   });
 }

@@ -20,8 +20,27 @@ export function hasOpenExecutionChecklist(
 ): boolean {
   if (!isExecutionChecklist(list)) return false;
   return list!.items.some(
-    (item) => item.status === "pending" || item.status === "active",
+    (item) =>
+      item.status === "pending" ||
+      item.status === "active" ||
+      item.status === "blocked",
   );
+}
+
+/**
+ * A blocker recorded by `record_phase_outcome` ends that run only. When the
+ * user continues, the blocked phase is the active one again.
+ */
+function reopenBlockedPhase(list: TaskList | undefined): TaskList | undefined {
+  if (!list || list.items.some((item) => item.status === "active")) return list;
+  const blocked = list.items.find((item) => item.status === "blocked");
+  if (!blocked) return list;
+  return {
+    ...list,
+    items: list.items.map((item) =>
+      item.id === blocked.id ? { ...item, status: "active" as const } : item,
+    ),
+  };
 }
 
 /**
@@ -39,19 +58,48 @@ export function hydrateStartTaskList(input: {
   const reasonCodes: string[] = [];
   // Fresh run: this-turn advance stamp must not leak across turns.
   input.store.setSlice("campaignAdvancedThisTurn", []);
+  if (input.start.savedPlanPath?.trim()) {
+    input.store.setSlice("savedPlanPath", input.start.savedPlanPath.trim());
+  }
 
+  const storeDesk = input.store.getSlice<TaskList>("taskList");
   const carry = shouldCarryCampaignDesk({
     message: input.start.message ?? "",
     turnKind: input.start.turnKind,
+    taskList: input.start.taskList ?? storeDesk,
   });
-  if (!carry.carry) {
+  // Checkpoint resume already hydrated the live desk. Continue must keep it
+  // even when the message is still the original ask.
+  const keepHydratedDesk =
+    input.start.turnKind === "continue" &&
+    hasOpenExecutionChecklist(storeDesk);
+  if (
+    (carry.carry || keepHydratedDesk) &&
+    input.start.approvedPlan &&
+    !input.store.getSlice("planArtifact")
+  ) {
+    input.store.setSlice("planArtifact", input.start.approvedPlan);
+    reasonCodes.push("plan_hydrated_from_start");
+  }
+  if (!carry.carry && !keepHydratedDesk) {
+    const leftover = (input.start.taskList?.items ?? []).flatMap((item) => [
+      ...(item.write ?? []),
+      ...(item.likelyModify ?? []),
+      ...(item.mustRead ?? []),
+      ...(item.affected ?? []),
+    ]);
+    input.store.setSlice("leftoverCampaignPaths", [...new Set(leftover)]);
     input.store.setSlice("taskList", undefined);
     input.store.setSlice("campaignState", undefined);
     input.store.setSlice("activePhaseId", undefined);
     reasonCodes.push(carry.reasonCode);
     return { hydrated: reasonCodes.length > 0, reasonCodes };
   }
-  reasonCodes.push(carry.reasonCode);
+  reasonCodes.push(
+    keepHydratedDesk && !carry.carry
+      ? "desk_carry_continue_hydrated"
+      : carry.reasonCode,
+  );
 
   const incoming = input.start.taskList;
   if (isExecutionChecklist(incoming)) {
@@ -60,6 +108,13 @@ export function hydrateStartTaskList(input: {
       input.store.setSlice("taskList", incoming);
       reasonCodes.push("tasklist_hydrated_from_start");
     }
+  }
+  input.store.setSlice("phaseBlocker", undefined);
+  const live = input.store.getSlice<TaskList>("taskList");
+  const reopened = reopenBlockedPhase(live);
+  if (reopened && reopened !== live) {
+    input.store.setSlice("taskList", reopened);
+    reasonCodes.push("desk_blocked_phase_reopened");
   }
 
   const completed = input.start.completedPlanStepIds;

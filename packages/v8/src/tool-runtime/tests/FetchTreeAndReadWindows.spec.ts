@@ -133,6 +133,8 @@ describe("P2 fetch policy + directory_tree + read head/tail", () => {
           node_modules: directory({
             pkg: directory({ "index.js": file("1") }),
           }),
+          dist: directory({ "bundle.js": file("1") }),
+          coverage: directory({ "lcov.info": file("1") }),
         }),
       ),
       process: new InMemoryProcessAdapter(async () => ({
@@ -161,5 +163,8 @@ describe("P2 fetch policy + directory_tree + read head/tail", () => {
     const tree = (result.output as { tree: Array<{ name: string }> }).tree;
     expect(tree.some((n) => n.name === "src")).toBe(true);
     expect(tree.some((n) => n.name === "node_modules")).toBe(false);
+    // Generated output follows the same ignore policy as search.
+    expect(tree.some((n) => n.name === "dist")).toBe(false);
+    expect(tree.some((n) => n.name === "coverage")).toBe(false);
   });
 });

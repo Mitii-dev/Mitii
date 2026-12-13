@@ -207,9 +207,8 @@ describe("resolvePlanningDepth change-impact recommend", () => {
       } as never,
     });
 
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("none");
     expect(result.reasonCodes).toContain("change_impact_recommended");
-    expect(result.reasonCodes).toContain("officer_task_size_plan");
   });
 
   it("flags change_impact_recommended on repository_answer blast-radius asks", () => {

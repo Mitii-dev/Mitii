@@ -92,10 +92,16 @@ export function ComposerDock({ api }: { api: AppApi }) {
         visible={
           Boolean(pendingPlan) &&
           (mode === 'plan' || mode === 'agent') &&
-          !showPlanContinue
+          !running &&
+          !followingPlan
         }
-        description="Type changes in chat, or switch to Agent to build."
-        primaryLabel="Switch to Agent"
+        primaryLabel="Build"
+        phaseCount={pendingPlan?.phases?.length}
+        onOpenPlan={
+          pendingPlan?.savedPlanPath
+            ? () => openFile(pendingPlan.savedPlanPath!)
+            : undefined
+        }
         onExecuteInAgent={executePendingPlan}
       />
       {pendingConverge && !running && !showPlanContinue ? (

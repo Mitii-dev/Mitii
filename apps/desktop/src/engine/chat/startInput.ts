@@ -58,6 +58,13 @@ export async function buildStartInput(
     : undefined;
   const taskListParse = taskListSchema.safeParse(body.taskList);
   const taskList = taskListParse.success ? taskListParse.data : undefined;
+  const savedPlanPath =
+    typeof body.savedPlanPath === 'string' && body.savedPlanPath.trim()
+      ? body.savedPlanPath.trim()
+      : typeof body.existingPlanMarkdownPath === 'string' &&
+          body.existingPlanMarkdownPath.trim()
+        ? body.existingPlanMarkdownPath.trim()
+        : undefined;
   const completedPlanStepIds = Array.isArray(body.completedPlanStepIds)
     ? body.completedPlanStepIds.filter(
         (id): id is string => typeof id === 'string' && id.trim().length > 0,
@@ -104,6 +111,7 @@ export async function buildStartInput(
     ...(completedPlanStepIds && completedPlanStepIds.length > 0
       ? { completedPlanStepIds }
       : {}),
+    ...(savedPlanPath ? { savedPlanPath } : {}),
     ...(extras.budget ? { budget: extras.budget } : {}),
     ...(extras.loopPolicy ? { loopPolicy: extras.loopPolicy } : {}),
     ...(extras.v8LoopPolicy ? { v8LoopPolicy: extras.v8LoopPolicy } : {}),

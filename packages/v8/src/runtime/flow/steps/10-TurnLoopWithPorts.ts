@@ -1,4 +1,4 @@
-import { packTurnOrBriefcase } from "../../helpers/store/PackTurnOrBriefcase";
+import { buildTurnPack, toPackedMessages } from "../../helpers/turn/BuildTurnPack";
 import { getOrCreateToolCallCache } from "../../helpers/store/ToolCallCache";
 import { evaluateSoftRails } from "../../helpers/rails";
 import { countTurnHeartbeats } from "../../helpers/heartbeat/CountTurnHeartbeats";
@@ -10,7 +10,11 @@ import {
 } from "../../helpers/turn";
 import { applyTurnLoopMutationResume } from "../../helpers/turn/ApplyTurnLoopMutationResume";
 import { completeWithAbort } from "../../helpers/turn/CompleteWithAbort";
-import { resolveMaxPortTurns } from "../../helpers/turn/ResolveMaxPortTurns";
+import { outputLimitField } from "../../helpers/turn/TurnOutputLimit";
+import {
+  resolveMaxPortTurns,
+  resolvePlanCampaignTurns,
+} from "../../helpers/turn/ResolveMaxPortTurns";
 import { forceTurnLoopFinalAnswer } from "../../helpers/turn/ForceTurnLoopFinalAnswer";
 import { runTurnLoopToolCalls } from "../../helpers/turn/RunTurnLoopToolCalls";
 import { parseRecoveredArgs } from "../../helpers/turn/TurnLoopToolEventHelpers";
@@ -21,9 +25,9 @@ import {
   pushRuntimeModelTurnEvent,
 } from "../../helpers/events/PushRuntimeModelEvents";
 import { pushRuntimeProgressEvents } from "../../helpers/events/PushRuntimeProgressEvents";
+import { emitTaskListProgress } from "../../helpers/events/EmitTaskListProgress";
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
 import type {
-  RuntimeModelMessage,
   RuntimeModelUsage,
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
@@ -32,7 +36,28 @@ import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
 import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import type { CampaignState } from "../../helpers/campaign";
-import type { ContextBundleSketch } from "./9-EnrichContext";
+import {
+  activeExecutionTask,
+  planOpenTaskReminder,
+} from "../../helpers/campaign/OpenTaskReminder";
+import { PHASE_BLOCKER_SLICE } from "../../helpers/campaign/RecordPhaseOutcome";
+import { PHASE_OUTCOME_TOOL_NAME } from "../../tools/PhaseOutcomeTool";
+import {
+  currentPackedPhaseId,
+  refreshActivePhasePack,
+  ensurePhaseAllocation,
+  phaseAllocationLimitsFromExecuteBudget,
+  planCampaignAllocationLimits,
+  pausePhaseAllocation,
+  phaseAllocationExhausted,
+  recordPhaseAllocation,
+  resumePhaseAllocation,
+  type PhaseAllocationState,
+} from "../../helpers/campaign";
+import type { TaskList as TaskListForAllocation } from "../../../modules/task-list";
+import { compactTurnLoopMessages } from "../../helpers/compaction/CompactTurnLoopMessages";
+import type { SelectedMemoryFact } from "../../helpers/memory/SelectedMemoryFacts";
+import type { WindowPolicy } from "../../../modules/window-budget";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { StepContext } from "./StepContext";
 import {
@@ -44,6 +69,18 @@ import {
   type TurnLoopGateSketch,
   type TurnLoopSketch,
 } from "./10-TurnLoop";
+
+/**
+ * Narration that accompanies tool calls is re-sent on every later call; the
+ * tool results carry the facts, so keep only the head of it in history.
+ */
+const MAX_TOOL_TURN_NARRATION_CHARS = 600;
+
+function clipToolTurnNarration(text: string): string {
+  return text.length > MAX_TOOL_TURN_NARRATION_CHARS
+    ? `${text.slice(0, MAX_TOOL_TURN_NARRATION_CHARS)}…`
+    : text;
+}
 
 /** Soft nudge after this many consecutive read-only tool turns on write routes. */
 const SOFT_READONLY_TURNS_BEFORE_NUDGE = 3;
@@ -73,32 +110,12 @@ export async function turnLoopWithPorts(
 
   const loopStartedAtMs = Date.now();
   const decision = ctx.store.getSlice<RuntimeDecisionSketch>("decision");
-  const bundle = ctx.store.getSlice<ContextBundleSketch>("contextBundle");
-  const taskList = ctx.store.getSlice<TaskList>("taskList");
   const grant: GrantSurface = opts?.grant ?? defaultGrantFromDecision(decision);
   const runId = ctx.store.getStore().runId;
   const toolCache = getOrCreateToolCallCache(ctx.store);
-  const windowTokens =
-    (ctx.store.getSlice<{ contextWindowTokens?: number }>("windowPolicy")
-      ?.contextWindowTokens as number | undefined) ?? undefined;
 
   const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
-  const campaignState = ctx.store.getSlice<CampaignState>("campaignState");
-  const packed = packTurnOrBriefcase({
-    message: ctx.input.message,
-    grant,
-    decision,
-    promptConstruction: deps.promptConstruction,
-    contextBundleSummary: bundle?.summary,
-    ...(bundle ? { contextBundle: bundle } : {}),
-    ...(taskList ? { taskList } : {}),
-    contextWindowTokens: windowTokens,
-    ...(ctx.input.conversation?.length
-      ? { conversation: ctx.input.conversation }
-      : {}),
-    ...(planArtifact ? { planArtifact } : {}),
-    ...(campaignState ? { campaignState } : {}),
-  });
+  let packed = buildTurnPack({ ctx, deps, grant, decision });
 
   let journal =
     ctx.store.getSlice<ToolInvocationRecord[]>("toolJournal") ?? [];
@@ -109,12 +126,14 @@ export async function turnLoopWithPorts(
   let modelCallCount = 0;
   let loopIterations = 0;
   let usageTotals: RuntimeModelUsage = {};
+  let lastInputTokens: number | undefined;
   let liveModelEvents = false;
   let liveContentDeltas = false;
   let liveToolEvents = false;
   const toolSummaries: NonNullable<TurnLoopSketch["toolSummaries"]> = [];
   let gate: TurnLoopGateSketch | undefined;
   const sink = deps.eventSink;
+  emitTaskListProgress({ sink, runId, store: ctx.store });
 
   if (packed.promptBudget) {
     ctx.store.setSlice("promptBudget", packed.promptBudget);
@@ -134,22 +153,24 @@ export async function turnLoopWithPorts(
     });
   }
 
-  const maxTurns = resolveMaxPortTurns(
+  const baseTurns = resolveMaxPortTurns(
     decision,
     grant,
     ctx.input.explorationDepth,
   );
+  const maxTurns =
+    planArtifact && planArtifact.phases.length > 0
+      ? resolvePlanCampaignTurns({
+          baseTurns,
+          phaseCount: planArtifact.phases.length,
+        })
+      : baseTurns;
+  if (maxTurns !== baseTurns) {
+    reasonCodes.push("turn_loop_plan_campaign");
+  }
   const writeCapable =
     grant.maximumWorkspaceEffect === "write" || decision?.route === "execute";
-  const packedMessages: RuntimeModelMessage[] = [
-    ...(packed.systemPrefix
-      ? [{ role: "system" as const, content: packed.systemPrefix }]
-      : []),
-    ...packed.messages.map((m) => ({
-      role: m.role as RuntimeModelMessage["role"],
-      content: m.content,
-    })),
-  ];
+  const packedMessages = toPackedMessages(packed);
   const resumed = applyTurnLoopMutationResume({
     getSlice: (k) => ctx.store.getSlice(k),
     setSlice: (k, v) => ctx.store.setSlice(k, v),
@@ -162,10 +183,23 @@ export async function turnLoopWithPorts(
     let usedMutationTool = false;
     let readonlyToolTurns = 0;
     let softNudged = false;
+    let packedPhaseId = currentPackedPhaseId(ctx.store);
     const effectiveMaxTurns = writeCapable ? maxTurns + 1 : maxTurns;
     for (let turn = 0; turn < effectiveMaxTurns; turn++) {
       if (ctx.store.isCancelling() || gate) break;
       if (ctx.abortSignal?.aborted || ctx.store.isCancelling()) break;
+
+      const compacted = compactTurnLoopMessages({
+        messages,
+        windowPolicy: ctx.store.getSlice<WindowPolicy>("windowPolicy"),
+        memoryFacts:
+          ctx.store.getSlice<SelectedMemoryFact[]>("selectedMemoryFacts") ??
+          [],
+      });
+      if (compacted.compacted) {
+        messages = compacted.messages;
+        reasonCodes.push("turn_loop_compacted");
+      }
 
       if (
         writeCapable &&
@@ -193,13 +227,19 @@ export async function turnLoopWithPorts(
         }
       }
 
+      const turnTools =
+        writeCapable &&
+        activeExecutionTask(ctx.store.getSlice<TaskList>("taskList"))
+          ? [...packed.tools, PHASE_OUTCOME_TOOL_NAME]
+          : packed.tools;
       const response = await completeWithAbort(
         ctx.abortSignal,
         deps.model.complete(
           {
             messages,
-            tools: packed.tools,
+            tools: turnTools,
             systemPrefix: packed.systemPrefix,
+            ...outputLimitField(packed.promptBudget, lastInputTokens),
           },
           {
             abortSignal: ctx.abortSignal,
@@ -219,9 +259,35 @@ export async function turnLoopWithPorts(
       );
       modelCallCount += 1;
       loopIterations += 1;
+      const allocationPhaseId =
+        ctx.store.getSlice<CampaignState>("campaignState")?.activePhaseId ??
+        "ask";
+      let allocation = ensurePhaseAllocation({
+        current: ctx.store.getSlice<PhaseAllocationState>("phaseAllocation"),
+        phaseId: allocationPhaseId,
+        limits: (planArtifact
+          ? planCampaignAllocationLimits
+          : phaseAllocationLimitsFromExecuteBudget)({
+          executeBudget: planArtifact
+            ? ctx.store.getSlice<{
+                executeBudget?: { maxModelCalls?: number; maxToolCalls?: number };
+              }>("windowBand")?.executeBudget
+            : undefined,
+          run: ctx.store.getSlice<{
+            run?: { maxModelCalls?: number; maxToolCalls?: number };
+          }>("windowPolicy")?.run,
+          grant: decision?.toolGrant?.limits,
+        }),
+      });
+      allocation = recordPhaseAllocation(allocation, {
+        modelCalls: 1,
+        loopIterations: 1,
+      });
+      ctx.store.setSlice("phaseAllocation", allocation);
       reasonCodes.push(...response.reasonCodes);
       assistantText = response.text;
       usageTotals = mergeRuntimeModelUsage(usageTotals, response.usage);
+      lastInputTokens = response.usage?.inputTokens ?? lastInputTokens;
 
       if (sink) {
         liveModelEvents = true;
@@ -239,7 +305,7 @@ export async function turnLoopWithPorts(
       if (toolCalls.length === 0 && response.text.trim().length > 0) {
         const recovered = recoverLeakedToolCallsFromMarkup({
           content: response.text,
-          allowedToolNames: new Set(packed.tools),
+          allowedToolNames: new Set(turnTools),
         });
         if (recovered.warnings.length > 0) {
           reasonCodes.push(
@@ -262,14 +328,27 @@ export async function turnLoopWithPorts(
         }
       }
 
-      if (toolCalls.length === 0) break;
+      if (toolCalls.length === 0) {
+        const reminder = planOpenTaskReminder({
+          store: ctx.store,
+          writeCapable,
+          assistantText: response.text,
+        });
+        if (reminder) {
+          messages.push(...reminder);
+          reasonCodes.push("turn_loop_open_task_reminder");
+          assistantText = "";
+          continue;
+        }
+        break;
+      }
 
       assistantText = "";
       messages.push({
         role: "assistant",
         content:
           response.text.trim().length > 0
-            ? response.text
+            ? clipToolTurnNarration(response.text)
             : `Calling tools: ${toolCalls.map((c) => c.toolId).join(", ")}`,
         toolCalls,
       });
@@ -282,6 +361,18 @@ export async function turnLoopWithPorts(
       }
 
       toolCallCount += toolCalls.length;
+      {
+        const currentAllocation =
+          ctx.store.getSlice<PhaseAllocationState>("phaseAllocation");
+        if (currentAllocation) {
+          ctx.store.setSlice(
+            "phaseAllocation",
+            recordPhaseAllocation(currentAllocation, {
+              toolCalls: toolCalls.length,
+            }),
+          );
+        }
+      }
       const batch = await runTurnLoopToolCalls({
         toolCalls,
         grant,
@@ -302,10 +393,90 @@ export async function turnLoopWithPorts(
       });
       journal = batch.journal;
       messages = batch.messages;
+      if (ctx.store.getSlice(PHASE_BLOCKER_SLICE)) {
+        reasonCodes.push("turn_loop_phase_blocked");
+        break;
+      }
+      const refreshed = refreshActivePhasePack({
+        store: ctx.store,
+        packedPhaseId,
+        savedPlanPath:
+          ctx.input.savedPlanPath ??
+          ctx.store.getSlice<string>("savedPlanPath"),
+      });
+      if (refreshed) {
+        // A finished phase's reads and tool traffic are not the next phase's
+        // context: its outcome lives in the phase notebook. Re-pack from the
+        // live store (what a fresh segment gets) instead of appending.
+        packed = buildTurnPack({ ctx, deps, grant, decision });
+        messages = toPackedMessages(packed);
+        messages.push({
+          role: "user",
+          content: messages.some((m) => m.content.includes(refreshed.phaseId))
+            ? "Continue the active phase now."
+            : refreshed.content,
+        });
+        packedPhaseId = refreshed.phaseId;
+        reasonCodes.push(
+          "turn_loop_phase_pack_refreshed",
+          "turn_loop_phase_repacked",
+        );
+      }
       if (batch.usedMutationTool) usedMutationTool = true;
       if (batch.liveToolEvents) liveToolEvents = true;
       if (batch.gate) {
         gate = batch.gate;
+        break;
+      }
+      const liveAllocation =
+        ctx.store.getSlice<PhaseAllocationState>("phaseAllocation");
+      const liveList = ctx.store.getSlice<TaskListForAllocation>("taskList");
+      const phaseOpen = Boolean(
+        liveList?.items.some(
+          (item) => item.status === "pending" || item.status === "active",
+        ),
+      );
+      if (
+        liveAllocation &&
+        phaseOpen &&
+        phaseAllocationExhausted(liveAllocation)
+      ) {
+        // Plan campaigns keep executing phase by phase. Refresh the phase
+        // allocation in-loop instead of stopping for Continue.
+        const autoResumes =
+          ctx.store.getSlice<number>("phaseAllocationAutoResumes") ?? 0;
+        const maxAutoResumes = Math.max(
+          2,
+          (planArtifact?.phases.length ?? 1) * 2,
+        );
+        if (writeCapable && planArtifact && autoResumes < maxAutoResumes) {
+          ctx.store.setSlice(
+            "phaseAllocation",
+            resumePhaseAllocation(liveAllocation),
+          );
+          ctx.store.setSlice("phaseStatus", "running");
+          ctx.store.setSlice("phaseAllocationAutoResumes", autoResumes + 1);
+          messages.push({
+            role: "user",
+            content:
+              "Phase allocation refreshed. Continue the active phase until it is done, then advance.",
+          });
+          reasonCodes.push("turn_loop_phase_allocation_refreshed");
+          emitTaskListProgress({ sink, runId, store: ctx.store });
+          continue;
+        }
+        ctx.store.setSlice(
+          "phaseAllocation",
+          pausePhaseAllocation(liveAllocation),
+        );
+        ctx.store.setSlice("phaseStatus", "paused");
+        emitTaskListProgress({ sink, runId, store: ctx.store });
+        gate = {
+          status: "suspended",
+          kind: "continue_required",
+          reasonCodes: ["gate_continue_phase_allocation"],
+        };
+        reasonCodes.push("gate_continue_phase_allocation");
         break;
       }
     }

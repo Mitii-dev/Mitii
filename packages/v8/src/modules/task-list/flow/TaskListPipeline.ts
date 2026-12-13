@@ -5,6 +5,7 @@ import {
   createDiscoveryTaskList,
   deriveTaskListFromPlan,
   refillTaskListFromPlan,
+  seedAgentBrief,
 } from "./steps";
 import type { TaskList } from "../contracts";
 import {
@@ -70,6 +71,10 @@ export class TaskListPipeline {
       },
     });
     return result;
+  }
+
+  public seedAgentBrief(message: string): TaskList | undefined {
+    return seedAgentBrief(message);
   }
 
   public createDiscoveryList(title?: string): TaskList {

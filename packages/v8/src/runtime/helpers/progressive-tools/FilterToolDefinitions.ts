@@ -32,7 +32,6 @@ export const CORE_DISCOVERY_FULL_SCHEMA_TOOL_IDS = [
   "file_metadata",
   "run_readonly_command",
   "run_command",
-  "update_todos",
 ] as const;
 
 /** Mutation tools that keep full progressive schemas (workspace write surface). */
@@ -181,6 +180,15 @@ export function filterToolDefinitions(params: {
   const fullSchemaIds = params.fullSchemaToolIds ?? FULL_SCHEMA_TOOL_IDS;
 
   const filtered = catalog.filter((tool) => {
+    if (
+      tool.name === "update_todos" ||
+      tool.name === "update_todo" ||
+      tool.name === "update_todo_list" ||
+      tool.name === "task_list_update" ||
+      tool.name === "update_task_list"
+    ) {
+      return false;
+    }
     if (allowed.has(tool.name)) {
       return true;
     }

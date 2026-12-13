@@ -20,14 +20,15 @@ describe("resolvePlatePlanningDepth (D8)", () => {
     expect(result.reasonCodes).toContain("plate_task_band_large_visible");
   });
 
-  it("keeps medium hint without large/arch as internal (no seal)", () => {
+  it("maps medium agent work to a visible plan", () => {
     const result = resolvePlatePlanningDepth({
       planningHint: "medium",
       taskBand: "medium",
       difficulty: "moderate",
       scope: "multi_file",
     });
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("visible");
+    expect(result.reasonCodes).toContain("plate_task_band_medium_visible");
   });
 
   it("keeps small / none as none", () => {
@@ -38,6 +39,31 @@ describe("resolvePlatePlanningDepth (D8)", () => {
       scope: "single_location",
     });
     expect(result.planningDepth).toBe("none");
+  });
+
+  it("keeps a small, trivial, no-hint ask small even with repository scope", () => {
+    const result = resolvePlatePlanningDepth({
+      planningHint: "none",
+      taskBand: "small",
+      difficulty: "trivial",
+      scope: "repository",
+      primaryTaskIntent: "config",
+      message: "clear staged files",
+    });
+    expect(result.planningDepth).toBe("none");
+  });
+
+  it("still plans repository-wide work the officer did not call small", () => {
+    for (const scope of ["repository", "workspace"] as const) {
+      const result = resolvePlatePlanningDepth({
+        planningHint: "short",
+        taskBand: "small",
+        difficulty: "simple",
+        scope,
+      });
+      expect(result.planningDepth).toBe("visible");
+      expect(result.reasonCodes).toContain("plate_scope_repo_visible");
+    }
   });
 
   it("treats migrate intent as visible-class", () => {
@@ -58,6 +84,6 @@ describe("resolvePlatePlanningDepth (D8)", () => {
       scope: "single_location",
       risk: "high",
     });
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("none");
   });
 });

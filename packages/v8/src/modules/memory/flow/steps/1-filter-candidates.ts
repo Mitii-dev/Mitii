@@ -1,4 +1,5 @@
 import { MemoryContentPolicy } from "../../rules/contentPolicy";
+import { memoryHashStale } from "../../helpers/rank/hashStaleness";
 import type {
   MemoryFact,
   MemoryOmission,
@@ -14,6 +15,7 @@ export function filterMemoryCandidates(params: {
   requesterUserId?: string;
   origin?: "user" | "automation" | "delegated";
   now: Date;
+  fileHashes?: Record<string, string>;
 }): {
   candidates: MemoryFact[];
   omissions: MemoryOmission[];
@@ -40,12 +42,23 @@ export function filterMemoryCandidates(params: {
     }
 
     if (
-      fact.validation === "needs_revalidation" ||
-      (fact.expiresAt &&
-        new Date(fact.expiresAt).getTime() <= params.now.getTime())
+      fact.expiresAt &&
+      new Date(fact.expiresAt).getTime() <= params.now.getTime()
     ) {
       omissions.push({ memoryId: fact.id, reason: "stale" });
       staleFiltered = true;
+      continue;
+    }
+
+    if (
+      fact.validation === "needs_revalidation" ||
+      memoryHashStale(fact, params.fileHashes)
+    ) {
+      staleFiltered = true;
+      candidates.push({
+        ...new MemoryContentPolicy().fact(fact),
+        validation: "needs_revalidation",
+      });
       continue;
     }
 

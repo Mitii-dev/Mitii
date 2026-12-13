@@ -89,11 +89,15 @@ export const NETWORK_TOOL_IDS = [
  * Mutation tools Decision Policy may grant by default.
  * `run_command` is executable but opt-in (explicit grant + commandRules).
  */
-export const MUTATION_TOOL_IDS = [
+export const WORKSPACE_MUTATION_TOOL_IDS = [
   "apply_patch",
   "delete_file",
   "delete_directory",
   "move_file",
+] as const;
+
+export const MUTATION_TOOL_IDS = [
+  ...WORKSPACE_MUTATION_TOOL_IDS,
   "memory_graph_update",
 ] as const;
 

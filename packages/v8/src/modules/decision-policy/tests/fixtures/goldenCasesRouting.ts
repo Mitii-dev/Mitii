@@ -176,7 +176,7 @@ export const GOLDEN_DECISION_CASES_ROUTING: GoldenDecisionCase[] = [
     }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
+      planningDepth: "none",
       maximumWorkspaceEffect: "write",
       reasonCodesIncludes: ["workspace_bug_execute", "mutation_execute"],
       forbidVisiblePlan: true,

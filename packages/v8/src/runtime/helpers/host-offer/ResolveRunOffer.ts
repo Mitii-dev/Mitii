@@ -69,40 +69,15 @@ export function resolveRunOffer(input: {
     };
   }
 
-  if (nextKind === "continue_checklist" || nextKind === "next_campaign_scope") {
-    const open = openItem(desk);
-    const openCount =
-      desk?.items.filter(
-        (item) => item.status === "pending" || item.status === "active",
-      ).length ?? 0;
-    return {
-      kind: "plan_continue",
-      label: open?.title?.trim() || nextPrompt || "Continue",
-      prompt:
-        nextPrompt ||
-        (openCount > 1
-          ? `Continue: finish remaining checklist (${openCount} open)`
-          : open
-            ? `Continue: finish ${open.title?.trim() || open.id}`
-            : "Continue: finish remaining checklist."),
-      ...(open?.detail ? { detail: open.detail } : {}),
-    };
+  if (nextKind === "continue_checklist") {
+    return { kind: "none", label: "", prompt: "" };
   }
 
-  const open = openItem(desk);
-  if (open) {
-    const openCount =
-      desk?.items.filter(
-        (item) => item.status === "pending" || item.status === "active",
-      ).length ?? 1;
+  if (nextKind === "next_campaign_scope") {
     return {
-      kind: "plan_continue",
-      label: open.title?.trim() || "Continue",
-      prompt:
-        openCount > 1
-          ? `Continue: finish remaining checklist (${openCount} open)`
-          : `Continue: finish ${open.title?.trim() || open.id}`,
-      ...(open.detail ? { detail: open.detail } : {}),
+      kind: "subtle_continue",
+      label: (nextPrompt || "Choose the next scope").slice(0, 80),
+      prompt: nextPrompt || "Say which remaining scope to tackle next.",
     };
   }
 

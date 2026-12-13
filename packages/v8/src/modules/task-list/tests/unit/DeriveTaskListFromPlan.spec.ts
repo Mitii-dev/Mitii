@@ -259,6 +259,117 @@ describe("deriveTaskListFromPlan", () => {
     expect(refilled.taskList?.items.map((item) => item.sourceRef)).toContain(
       "verify-widget",
     );
+    expect(
+      refilled.taskList?.items.find((item) => item.sourceRef === "verify-widget")
+        ?.settleOn,
+    ).toBe("verify");
+    expect(
+      refilled.taskList?.items.find((item) => item.sourceRef === "verify-widget")
+        ?.verify,
+    ).toBe("Check: Widget behavior is covered");
+  });
+
+  it("starts a named multi-phase plan on phase 1 and keeps that phase's verification", () => {
+    const plan = planWithSteps(1);
+    plan.phases = [
+      {
+        id: "phase-1",
+        name: "Canonicalize path resolution and add legacy filter",
+        purpose: "Resolve paths",
+        steps: [
+          {
+            id: "phase-1-paths",
+            intent: "Canonicalize loader paths",
+            targetRefs: ["packages/runner/src/paths.js", "packages/runner/src/loader.js"],
+            actionSummary: "Resolve case paths through one helper",
+            expectedOutcome: "Loader uses canonical paths",
+            riskLevel: "medium",
+          },
+        ],
+        dependencies: [],
+        successCriteria: ["Loader paths resolve"],
+      },
+      {
+        id: "phase-2",
+        name: "Add catalog path metadata",
+        purpose: "Catalog paths",
+        steps: [
+          {
+            id: "phase-2-catalog",
+            intent: "Add catalog path metadata",
+            targetRefs: ["packages/catalog/src/index.js"],
+            actionSummary: "Expose path metadata from the catalog",
+            expectedOutcome: "Catalog returns path metadata",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: ["phase-1"],
+        successCriteria: [],
+      },
+      {
+        id: "phase-verify",
+        name: "Verify",
+        purpose: "Prove each phase",
+        steps: [
+          {
+            id: "phase-verify-draft-1",
+            intent: "Phase 1 — Verify loader contract",
+            targetRefs: ["packages/runner/test/loader.test.js"],
+            actionSummary: "Run the loader contract test",
+            expectedOutcome: "Loader contract passes",
+            verification: "node --test packages/runner/test/loader.test.js",
+            riskLevel: "low",
+          },
+          {
+            id: "phase-verify-draft-2",
+            intent: "Phase 2 — Verify catalog metadata",
+            targetRefs: ["packages/catalog/test/catalog.test.js"],
+            actionSummary: "Run the catalog metadata test",
+            expectedOutcome: "Catalog metadata passes",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: ["phase-1", "phase-2"],
+        successCriteria: [],
+      },
+    ];
+
+    const result = pipeline.deriveFromPlan(plan);
+    expect(result.taskList?.items.map((item) => item.sourceRef)).toEqual([
+      "phase-1-paths",
+      "phase-verify-draft-1",
+    ]);
+    expect(result.taskList?.items.map((item) => item.phaseId)).toEqual([
+      "phase-1",
+      "phase-1",
+    ]);
+    expect(result.taskList?.items[0]?.status).toBe("active");
+    expect(result.taskList?.items.map((item) => item.sourceRef)).not.toContain(
+      "phase-verify-draft-2",
+    );
+
+    const afterPhaseOne = pipeline.refillFromPlan(
+      {
+        ...result.taskList!,
+        items: result.taskList!.items.map((item) => ({
+          ...item,
+          status: "done" as const,
+        })),
+      },
+      plan,
+      undefined,
+      ["phase-1-paths", "phase-verify-draft-1"],
+    );
+    expect(afterPhaseOne.taskList?.items.map((item) => item.sourceRef)).toContain(
+      "phase-2-catalog",
+    );
+    expect(afterPhaseOne.taskList?.items.map((item) => item.sourceRef)).toContain(
+      "phase-verify-draft-2",
+    );
+    expect(
+      afterPhaseOne.taskList?.items.find((item) => item.status === "active")
+        ?.sourceRef,
+    ).toBe("phase-2-catalog");
   });
 
   it("copies every plan step targetRef onto the derived write list", () => {
@@ -311,6 +422,57 @@ describe("deriveTaskListFromPlan", () => {
     expect(result.taskList?.items[0]?.affected).toEqual([
       "src/auth/LoginForm.tsx",
     ]);
+  });
+
+  it("prefers explicit step.write and keeps mustRead out of settlement writes", () => {
+    const plan = planWithSteps(1);
+    plan.phases[0] = {
+      ...plan.phases[0]!,
+      name: "Change",
+      steps: [
+        {
+          id: "audit-and-edit",
+          intent: "Phase 1 — Freeze layout audit",
+          targetRefs: [
+            "packages/runner/src/loader.js",
+            "cases/js/tasks/frontend/react/notes-api/task.yaml",
+          ],
+          write: ["packages/runner/src/loader.js"],
+          mustRead: ["cases/js/tasks/frontend/react/notes-api/task.yaml"],
+          actionSummary: "Edit loader.js; read case task.yaml for audit only",
+          expectedOutcome: "Audit helper lands",
+          riskLevel: "low",
+        },
+      ],
+    };
+    const result = pipeline.deriveFromPlan(plan);
+    expect(result.taskList?.items[0]?.write).toEqual([
+      "packages/runner/src/loader.js",
+    ]);
+    expect(result.taskList?.items[0]?.mustRead).toEqual([
+      "cases/js/tasks/frontend/react/notes-api/task.yaml",
+    ]);
+  });
+
+  it("keeps an explicit empty step.write so generated scope never becomes a settlement write", () => {
+    const plan = planWithSteps(1);
+    plan.phases[0] = {
+      ...plan.phases[0]!,
+      name: "Change",
+      steps: [
+        {
+          id: "regenerate",
+          intent: "Phase 2 — Regenerate catalog",
+          targetRefs: [".generated/catalog/catalog.json"],
+          write: [],
+          actionSummary: "Run the catalog generator",
+          expectedOutcome: "Catalog regenerated",
+          riskLevel: "low",
+        },
+      ],
+    };
+    const result = pipeline.deriveFromPlan(plan);
+    expect(result.taskList?.items[0]?.write ?? []).toEqual([]);
   });
 
   it("falls back to deferred discovery when no preferred work exists", () => {

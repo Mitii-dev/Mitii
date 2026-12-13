@@ -18,7 +18,7 @@ export const taskListDraftItemSchema = z
     id: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS).optional(),
     title: z.string().min(1).max(DEFAULT_MAX_TASK_TITLE_CHARS),
     status: taskItemStatusSchema.optional(),
-    detail: z.string().min(1).max(400).optional(),
+    detail: z.string().min(1).max(4_000).optional(),
   })
   .strict();
 
@@ -27,7 +27,7 @@ export const taskListPatchItemSchema = z
     id: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS),
     status: taskItemStatusSchema.optional(),
     title: z.string().min(1).max(DEFAULT_MAX_TASK_TITLE_CHARS).optional(),
-    detail: z.string().min(1).max(400).optional(),
+    detail: z.string().min(1).max(4_000).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

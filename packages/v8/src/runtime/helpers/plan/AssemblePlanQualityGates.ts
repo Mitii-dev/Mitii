@@ -33,6 +33,7 @@ export function assemblePlanQualityGates(
   const hollowCheck = artifact
     ? rejectHollowPlan({
         title: artifact.objective,
+        openQuestions: artifact.openQuestions,
         phases: artifact.phases?.map((phase) => ({
           name: phase.name,
           steps: phase.steps,

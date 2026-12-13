@@ -91,6 +91,49 @@ describe("CampaignState", () => {
     expect(campaign?.deskOpen).toBe(true);
   });
 
+  it("starts a named plan on the first implementation phase", () => {
+    const plan = multiPhasePlan();
+    plan.phases = [
+      {
+        id: "phase-1",
+        name: "Canonicalize path resolution",
+        purpose: "Resolve paths",
+        steps: [
+          {
+            id: "phase-1-paths",
+            intent: "Canonicalize loader paths",
+            targetRefs: ["src/paths.js"],
+            actionSummary: "Resolve paths",
+            expectedOutcome: "Paths resolve",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: [],
+        successCriteria: [],
+      },
+      {
+        id: "phase-verify",
+        name: "Verify",
+        purpose: "Check",
+        steps: [
+          {
+            id: "phase-verify-draft-1",
+            intent: "Phase 1 — Verify loader contract",
+            targetRefs: ["src/paths.test.js"],
+            actionSummary: "Run the loader test",
+            expectedOutcome: "Loader test passes",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: [],
+        successCriteria: [],
+      },
+    ];
+    const campaign = buildCampaignState({ plan });
+    expect(campaign?.activePhaseId).toBe("phase-1");
+    expect(campaign?.activePhaseName).toBe("Canonicalize path resolution");
+  });
+
   it("advances to Verify after Change drains", () => {
     const plan = multiPhasePlan();
     const current = buildCampaignState({

@@ -9,6 +9,7 @@ import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import type { RuntimePromptConstructionPort } from "../../ports/RuntimePromptConstructionPort";
 import type { TaskList } from "../../../modules/task-list";
 import type { CampaignState } from "../campaign";
+import type { CarryTaskBriefAllocation } from "../campaign/CarryTaskBrief";
 import { toModelToolSurface } from "../../tools/ToModelToolSurface";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { buildBriefcase, type BriefcaseSketch } from "./BuildBriefcase";
@@ -30,6 +31,18 @@ export interface BuildBriefcaseViaPCInput {
   supportsPromptCaching?: boolean;
   planArtifact?: PlanArtifact;
   campaignState?: CampaignState;
+  phaseAllocation?: CarryTaskBriefAllocation;
+  completedOutcomes?: ReadonlyArray<{
+    phaseId: string;
+    notes?: readonly string[];
+    keyOutcomes?: readonly string[];
+  }>;
+  savedPlanPath?: string;
+  taskEvidence?: {
+    readPaths?: readonly string[];
+    writtenPaths?: readonly string[];
+    lastVerify?: string;
+  };
 }
 
 /**
@@ -49,6 +62,12 @@ export function buildBriefcaseViaPC(
       conversation: input.priorMessages,
       ...(input.planArtifact ? { planArtifact: input.planArtifact } : {}),
       ...(input.campaignState ? { campaignState: input.campaignState } : {}),
+      ...(input.phaseAllocation ? { phaseAllocation: input.phaseAllocation } : {}),
+      ...(input.completedOutcomes
+        ? { completedOutcomes: input.completedOutcomes }
+        : {}),
+      ...(input.taskEvidence ? { taskEvidence: input.taskEvidence } : {}),
+      ...(input.savedPlanPath ? { savedPlanPath: input.savedPlanPath } : {}),
     });
     const result = input.promptConstruction.construct(pcInput);
     const request = result.request;

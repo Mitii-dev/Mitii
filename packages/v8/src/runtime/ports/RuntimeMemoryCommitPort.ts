@@ -10,6 +10,12 @@ export interface RuntimeMemoryCommitInput {
   files?: readonly string[];
   title?: string;
   runId?: string;
+  type?: "pattern" | "preference" | "architecture" | "bug" | "workflow" | "fact";
+  pinned?: boolean;
+  claimKey?: string;
+  source?: string;
+  privacy?: "private" | "shareable";
+  applicability?: { fileHashes: Record<string, string> };
 }
 
 export interface RuntimeMemoryCommitResult {
@@ -20,4 +26,10 @@ export interface RuntimeMemoryCommitResult {
 
 export interface RuntimeMemoryCommitPort {
   commit(input: RuntimeMemoryCommitInput): Promise<RuntimeMemoryCommitResult>;
+  /** Forget unused finish residue and consolidate the scoped store. */
+  pruneResidue?(input: {
+    workspaceId?: string;
+    projectId?: string;
+    now?: string;
+  }): Promise<{ forgotten: number; reasonCodes: string[] }>;
 }

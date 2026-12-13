@@ -7,6 +7,7 @@ import type { StoreSnapshot } from "../store/StoreSnapshot";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import type { RuntimeModelMessage } from "../../ports/RuntimeModelPort";
+import { applyTaskSettleToStore } from "../task/ApplyTaskSettleToStore";
 import { formatToolMessageContent } from "./TurnLoopToolEventHelpers";
 
 type PendingMutation = {
@@ -83,6 +84,27 @@ export async function settleApprovedMutationOnResume(input: {
     mutationSettledOnResume: true,
     turnLoopMessages: messages,
   };
+
+  // The approved write ran outside the turn loop — record it as evidence so the
+  // active task row settles like any other landed mutation.
+  if (executed.ok) {
+    const sliceStore = {
+      getSlice: <T>(key: string) => nextSlices[key] as T | undefined,
+      setSlice: (key: string, value: unknown) => {
+        nextSlices[key] = value;
+      },
+    };
+    reasonCodes.push(
+      ...applyTaskSettleToStore({
+        store: sliceStore,
+        args: pending.args ?? {},
+        effect: "mutate",
+        status: "succeeded",
+        toolId: pending.toolId,
+        output: executed.output,
+      }),
+    );
+  }
 
   const snapshot: StoreSnapshot | undefined = input.snapshot
     ? {

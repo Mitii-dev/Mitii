@@ -260,7 +260,14 @@ function streamEvents(
       } else if (event.type === 'tool_started') {
         io.writeStderr(`[mitii] tool ${event.toolName}…\n`);
       } else if (event.type === 'task_list_updated') {
-        for (const line of formatTaskList(event.taskList)) {
+        for (const line of formatTaskList(event.taskList, 'agent', {
+          ...(event.activePhaseId ? { activePhaseId: event.activePhaseId } : {}),
+          ...(event.completedPhaseIds
+            ? { completedPhaseIds: event.completedPhaseIds }
+            : {}),
+          ...(event.phaseStatus ? { phaseStatus: event.phaseStatus } : {}),
+          ...(event.phases ? { phases: event.phases } : {}),
+        })) {
           io.writeStderr(`${line}\n`);
         }
       } else if (event.type === 'suspended') {

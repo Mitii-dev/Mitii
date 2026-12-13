@@ -12,6 +12,7 @@ import type {
   RuntimeModelUsage,
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
+import { PHASE_OUTCOME_TOOL_DEFINITION } from "../../tools/PhaseOutcomeTool";
 
 export type CompleteViaLlmPortOptions = {
   /** Full tool schemas for names offered on the grant surface. */
@@ -51,6 +52,9 @@ export function completeViaLlmPort(
             : {}),
         })),
         tools: request.tools.map((name) => resolveToolDefinition(name, byName)),
+        ...(request.maximumOutputTokens !== undefined
+          ? { maximumOutputTokens: request.maximumOutputTokens }
+          : {}),
       };
 
       let text = "";
@@ -189,6 +193,8 @@ function indexToolDefinitions(
   definitions: readonly ModelToolDefinition[] | undefined,
 ): Map<string, ModelToolDefinition> {
   const map = new Map<string, ModelToolDefinition>();
+  // Runtime-owned control tools are always resolvable by name.
+  map.set(PHASE_OUTCOME_TOOL_DEFINITION.name, PHASE_OUTCOME_TOOL_DEFINITION);
   for (const def of definitions ?? []) {
     if (def.name) map.set(def.name, def);
   }

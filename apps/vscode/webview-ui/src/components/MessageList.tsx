@@ -289,6 +289,7 @@ export function MessageList({
                       : undefined
                   }
                   onShowInlineDiff={onShowInlineDiff}
+                  onOpenPlanFile={(path) => onOpenFile(path)}
                 />
               ) : null}
             </>

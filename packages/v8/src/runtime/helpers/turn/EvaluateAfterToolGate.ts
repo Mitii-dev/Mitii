@@ -23,6 +23,8 @@ export function evaluateAfterToolGate(input: {
   effect: ToolEffectClass;
   grant: GrantSurface;
   toolId?: string;
+  /** Delete whose target this run created itself. */
+  runCreatedTarget?: boolean;
   denyReason?: GrantDenyReason;
   enableExtendedGates?: boolean;
   /** External / network side-effect needing host OK. */
@@ -36,6 +38,7 @@ export function evaluateAfterToolGate(input: {
     effect: input.effect,
     grant: input.grant,
     toolId: input.toolId,
+    runCreatedTarget: input.runCreatedTarget,
   });
 
   if (

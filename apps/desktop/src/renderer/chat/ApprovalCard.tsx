@@ -25,11 +25,6 @@ function isHollowPlanNeed(suspension: DesktopSuspension): boolean {
   return text.includes('plan needed') || text.includes('plan is needed');
 }
 
-function planFileLabel(path: string): string {
-  const parts = path.replace(/\\/g, '/').split('/');
-  return parts[parts.length - 1] || path;
-}
-
 function groupPlanSteps(
   steps: NonNullable<DesktopSuspension['plan']>['steps'],
 ): Array<{ phase: string; items: typeof steps }> {
@@ -52,7 +47,7 @@ function groupPlanSteps(
 export function ApprovalCard({
   suspension,
   busy,
-  mode,
+  mode: _mode,
   onApprove,
   onDeny,
   onClarify,
@@ -70,13 +65,13 @@ export function ApprovalCard({
   const options = suspension.clarificationOptions ?? [];
   const planSteps = suspension.plan?.steps ?? [];
   const savedPlanPath = suspension.savedPlanPath?.trim() || undefined;
-  const switchToAgent = isPlan || (isHollowPlan && mode === 'plan');
-  const [planExpanded, setPlanExpanded] = useState(false);
   const phaseGroups = useMemo(() => groupPlanSteps(planSteps), [planSteps]);
 
   if (isPlan) {
-    const objective = suspension.plan?.objective?.trim() || 'Plan';
-    const phaseCount = phaseGroups.length;
+    const phaseCount = Math.max(
+      suspension.plan?.phaseCount ?? phaseGroups.length,
+      1,
+    );
     return (
       <div
         className="approval-card approval-card--plan"
@@ -84,73 +79,69 @@ export function ApprovalCard({
         aria-label="Plan ready"
       >
         <div className="approval-card__plan-head">
-          <span className="approval-card__plan-kicker">Plan</span>
-          {savedPlanPath && onOpenPlanFile ? (
-            <button
-              type="button"
-              className="approval-card__plan-open"
-              disabled={busy}
-              onClick={() => onOpenPlanFile(savedPlanPath)}
-              title={savedPlanPath}
-            >
-              Open
-            </button>
-          ) : null}
+          <span className="approval-card__plan-kicker">Plan ready</span>
+          <span className="pending-plan-banner__count">
+            {`${phaseCount} phase${phaseCount === 1 ? '' : 's'}`}
+          </span>
         </div>
-        <h3 className="approval-card__plan-title">{objective}</h3>
-        <p className="approval-card__plan-meta">
-          {phaseCount > 0
-            ? `${phaseCount} phase${phaseCount === 1 ? '' : 's'}`
-            : `${planSteps.length} step${planSteps.length === 1 ? '' : 's'}`}
-          {savedPlanPath ? ` · ${planFileLabel(savedPlanPath)}` : ''}
-        </p>
-        {planSteps.length > 0 ? (
-          <button
-            type="button"
-            className="approval-card__plan-toggle"
-            onClick={() => setPlanExpanded((value) => !value)}
-            aria-expanded={planExpanded}
-          >
-            {planExpanded ? 'Hide steps' : 'Show steps'}
-          </button>
+        {suspension.plan?.objective ? (
+          <p className="approval-card__plan-title">{suspension.plan.objective}</p>
         ) : null}
-        {planExpanded ? (
+        {savedPlanPath ? (
+          <p className="approval-card__plan-meta" title={savedPlanPath}>
+            {savedPlanPath}
+          </p>
+        ) : null}
+        {phaseGroups.length > 0 ? (
           <div className="approval-plan-panel">
-            {phaseGroups.length > 0 ? (
-              phaseGroups.map((group) => (
-                <section key={group.phase} className="approval-plan-phase">
-                  <h4>{group.phase}</h4>
-                  <ol>
-                    {group.items.map((step) => (
-                      <li key={step.id}>{step.title}</li>
-                    ))}
-                  </ol>
-                </section>
-              ))
-            ) : suspension.planText ? (
-              <pre className="approval-plan">{suspension.planText}</pre>
-            ) : null}
+            {phaseGroups.map((group) => (
+              <div className="approval-plan-phase" key={group.phase}>
+                <h4>{group.phase}</h4>
+                <ol>
+                  {group.items.map((step) => (
+                    <li key={step.id}>
+                      <strong>{step.title}</strong>
+                      {step.detail ? ` — ${step.detail}` : ''}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
           </div>
         ) : null}
         <div className="approval-actions approval-actions--plan">
           <p className="approval-card__plan-hint">
-            Type changes in chat, or switch to Agent to build.
+            Review the plan, then Build to execute it.
           </p>
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={busy}
-            onClick={onApprove}
-          >
-            Switch to Agent
-          </button>
+          <div className="pending-plan-banner__actions">
+            {savedPlanPath && onOpenPlanFile ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => onOpenPlanFile(savedPlanPath)}
+                title={savedPlanPath}
+                aria-label="Open plan"
+              >
+                Open plan
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy}
+              onClick={onApprove}
+            >
+              Build
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   const title = isHollowPlan
-    ? 'Plan'
+    ? 'Plan needs repair'
     : isClarify
       ? 'Clarification needed'
       : isContinue
@@ -160,7 +151,7 @@ export function ApprovalCard({
           : 'Approval required';
 
   const prompt = isHollowPlan
-    ? 'Review, then switch to Agent to build. Or type a follow-up in chat.'
+    ? 'This plan is not ready to Build. Repair the plan first.'
     : isClarify
       ? options.length > 0
         ? 'Pick a scope below to continue.'
@@ -224,7 +215,7 @@ export function ApprovalCard({
         </div>
       ) : null}
 
-      {(isClarify && !isHollowPlan) || isContinue ? (
+      {isClarify || isContinue ? (
         <div className="approval-clarify">
           <textarea
             value={clarifyText}
@@ -237,21 +228,7 @@ export function ApprovalCard({
       ) : null}
 
       <div className="approval-actions">
-        {isHollowPlan ? (
-          <>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy}
-              onClick={() => onClarify('go ahead')}
-            >
-              {switchToAgent ? 'Switch to Agent' : 'Build'}
-            </button>
-            <button type="button" className="btn-ghost" disabled={busy} onClick={onStop}>
-              Stop
-            </button>
-          </>
-        ) : isClarify ? (
+        {isHollowPlan || isClarify ? (
           <>
             <button
               type="button"

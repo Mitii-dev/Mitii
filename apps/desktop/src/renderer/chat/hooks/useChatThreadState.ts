@@ -10,6 +10,7 @@ import { type DesktopSuspension } from '../../../shared/suspension.js';
 import {
   type PlanArtifact,
   type PlanStrategyDecision,
+  type RunProgressSketch,
   type TaskList,
 } from '../../../shared/planFormat.js';
 import { type ReviewFinding } from '../../../shared/reviewFindings.js';
@@ -49,6 +50,9 @@ export function useChatThreadState() {
   const [completedPlanStepIds, setCompletedPlanStepIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
+
+  const [pendingPlanProgress, setPendingPlanProgress] =
+    useState<RunProgressSketch | null>(null);
 
   const [pendingNextActionPrompt, setPendingNextActionPrompt] = useState<
     string | null
@@ -98,6 +102,7 @@ export function useChatThreadState() {
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
+    setPendingPlanProgress,
     setPendingNextActionPrompt,
     setPendingConverge,
     setPendingAskPlanHint,
@@ -118,6 +123,7 @@ export function useChatThreadState() {
     pendingPlanStrategy,
     pendingTaskList,
     completedPlanStepIds,
+    pendingPlanProgress,
     pendingNextActionPrompt,
     pendingConverge,
     pendingAskPlanHint,

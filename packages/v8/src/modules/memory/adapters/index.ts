@@ -1,12 +1,12 @@
-export { InMemoryMemoryStore } from "./InMemoryMemoryStore";
-export { HashMemoryEmbedding } from "./HashMemoryEmbedding";
+export { InMemoryMemoryStore } from "./store/StoreAdapter";
+export { HashMemoryEmbedding } from "./hash/HashAdapter";
 export {
   KnowledgeGraphManager,
   InMemoryKnowledgeGraphStore,
   knowledgeGraphEntitySchema,
   knowledgeGraphRelationSchema,
   knowledgeGraphSchema,
-} from "../graph";
+} from "./graph";
 export type {
   KnowledgeGraph,
   KnowledgeGraphEntity,
@@ -15,4 +15,4 @@ export type {
   KnowledgeGraphStorePort,
   KnowledgeGraphDeleteEntitiesResult,
   KnowledgeGraphAddObservationsResult,
-} from "../graph";
+} from "./graph";

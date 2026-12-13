@@ -37,7 +37,6 @@ export interface SerializedTools {
 const WRITE_CRITICAL_TOOL_IDS = new Set<string>([
   ...MUTATION_TOOL_IDS,
   ...PROCESS_TOOL_IDS,
-  "update_todos",
 ]);
 
 /**
@@ -146,13 +145,18 @@ export function serializeTools(params: {
   // a read/write grant has a tool belt; attach list further scopes servers.
   const filtered = (params.tools ?? []).filter(
     (tool) =>
-      grantTools.has(tool.name) ||
+      tool.name !== "update_todos" &&
+      tool.name !== "update_todo" &&
+      tool.name !== "update_todo_list" &&
+      tool.name !== "task_list_update" &&
+      tool.name !== "update_task_list" &&
+      (grantTools.has(tool.name) ||
       (mcpAllowed &&
         tool.name.startsWith(MCP_TOOL_NAME_PREFIX) &&
         isMcpToolAttached(
           tool.name,
           params.decision.toolGrant.allowedMcpServerIds,
-        )),
+        ))),
   );
   if ((params.tools?.length ?? 0) > filtered.length) {
     reasonCodes.push("tools_filtered_by_grant");

@@ -287,6 +287,97 @@ describe("turn loop with model/tool ports", () => {
     expect(result.reasonCodes).toContain("turn_loop_forced_final_answer");
   });
 
+  it("reminds with the typed outcome tool when agent execute stops with text and work remains", async () => {
+    let sawOpenTaskNudge = false;
+    let modelTurns = 0;
+    const runtime = composeRuntime({
+      model: {
+        async complete(request) {
+          if (request.tools.length === 0 && request.messages.length <= 2) {
+            return {
+              text: JSON.stringify({
+                schemaVersion: 1,
+                primaryTaskIntent: "implementation",
+                interactionIntent: "request",
+                difficulty: "simple",
+                taskBand: "small",
+                risk: "low",
+                scope: "repo",
+                planningHint: "none",
+                clarityConfidence: "high",
+                askUserSuggested: false,
+                reasonCodes: ["scripted_assess"],
+              }),
+              toolCalls: [],
+              reasonCodes: ["scripted_assess"],
+            };
+          }
+          modelTurns += 1;
+          const lastUser = [...request.messages]
+            .reverse()
+            .find((m) => m.role === "user");
+          if (/Phase still open/i.test(lastUser?.content ?? "")) {
+            expect(request.tools).toContain("record_phase_outcome");
+            sawOpenTaskNudge = true;
+            return {
+              text: "",
+              toolCalls: [
+                {
+                  callId: "p-open",
+                  toolId: "apply_patch",
+                  args: { path: "src/login.ts" },
+                },
+              ],
+              reasonCodes: ["scripted_patch_after_open_task"],
+            };
+          }
+          if (modelTurns === 1) {
+            return {
+              text: "The login change looks finished.",
+              toolCalls: [],
+              reasonCodes: ["scripted_text_stop"],
+            };
+          }
+          return {
+            text: "Patched login.",
+            toolCalls: [],
+            reasonCodes: ["scripted_after_patch"],
+          };
+        },
+      },
+      tools: executeViaCallback(async () => ({
+        ok: true,
+        output: { path: "src/login.ts" },
+      })),
+    });
+
+    const result = await runtime.start({
+      start: {
+        message: "fix the login null crash in src/login.ts",
+        turnKind: "continue",
+        approvalMode: "every_mutation",
+        taskList: {
+          schemaVersion: 1,
+          source: "plan",
+          purpose: "execution",
+          items: [
+            {
+              id: "t1",
+              title: "Write login",
+              status: "active",
+              write: ["src/login.ts"],
+            },
+          ],
+        },
+      },
+      mode: "agent",
+      runId: "ports-open-task-text",
+    });
+
+    expect(sawOpenTaskNudge).toBe(true);
+    expect(result.reasonCodes).toContain("turn_loop_open_task_reminder");
+  });
+
   it("nudges agent execute toward apply_patch after read-only thrash", async () => {
     const executed: string[] = [];
     let sawMutationNudge = false;
@@ -371,7 +462,7 @@ describe("turn loop with model/tool ports", () => {
           c === "turn_loop_mutation_nudge",
       ),
     ).toBe(true);
-    expect(result.reasonCodes).toContain("turn_loop_max_12");
+    expect(result.reasonCodes).toContain("turn_loop_max_48");
     expect(result.status).toBe("suspended");
     expect(result.gateKind).toBe("mutation_approval_required");
     expect(executed).not.toContain("apply_patch");

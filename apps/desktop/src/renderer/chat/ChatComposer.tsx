@@ -27,6 +27,8 @@ export function ChatComposer({ m }: { m: AppModel }) {
     continueNextSlice,
     sendSelectedTodosToNewAgent,
     planFollowView,
+    pendingPlan,
+    pendingPlanPath,
     showPendingPlanBuild,
     followNeedsContinue,
     mcpStatusReady,
@@ -98,7 +100,17 @@ export function ChatComposer({ m }: { m: AppModel }) {
         }
         busy={busy}
         description="Type changes in chat, or switch to Agent to build."
-        primaryLabel="Switch to Agent"
+        primaryLabel="Build"
+        phaseCount={pendingPlan?.phases?.length}
+        onOpenPlan={
+          pendingPlanPath
+            ? () => {
+                setLayout('code');
+                setWorkspaceSide('explorer');
+                setOpenPathRequest({ path: pendingPlanPath, view: 'file' });
+              }
+            : undefined
+        }
         onExecuteInAgent={executePendingPlan}
       />
       {planFollowView ? (

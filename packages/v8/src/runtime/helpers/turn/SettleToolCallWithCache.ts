@@ -11,6 +11,7 @@ import { buildIdempotencyKey } from "../tool-journal/BuildIdempotencyKey";
 import { settleToolInvocation } from "../tool-journal/SettleToolInvocation";
 import { applyTaskSettleToStore } from "../task";
 import { extractChangedPathsFromToolArgs } from "../task/ExtractChangedPathsFromToolArgs";
+import { recordRunCreatedPaths } from "./RunCreatedPaths";
 import type { ToolCallCache } from "../store/ToolCallCache";
 import type { ToolEffectClass } from "../../tools/ClassifyToolEffect";
 
@@ -58,6 +59,9 @@ function mergeArgsWithOutputPaths(args: unknown, output: unknown): unknown {
   };
 }
 
+/** Counts successful workspace mutations; part of every idempotency key. */
+export const WORKSPACE_EPOCH_SLICE = "workspaceEpoch" as const;
+
 export async function settleToolCallWithCache(input: {
   journal: ToolInvocationRecord[];
   toolCache: ToolCallCache;
@@ -73,12 +77,15 @@ export async function settleToolCallWithCache(input: {
     ok: boolean;
     output?: unknown;
     reasonCode?: string;
+    warnings?: string[];
   }>;
 }): Promise<{
   journal: ToolInvocationRecord[];
   status: "succeeded" | "failed" | "skipped_cache" | "skipped_idempotent";
   reasonCodes: string[];
   denial?: string;
+  /** Invocation id of the earlier identical call (idempotent replays). */
+  repeatOf?: string;
 }> {
   const reasonCodes: string[] = [];
   if (input.effect === "read") {
@@ -92,9 +99,11 @@ export async function settleToolCallWithCache(input: {
     }
   }
 
+  const epoch = input.store.getSlice<number>(WORKSPACE_EPOCH_SLICE) ?? 0;
   const idempotencyKey = buildIdempotencyKey({
     toolId: input.toolId,
     args: input.args,
+    epoch,
   });
   const existing = findByIdempotencyKey(input.journal, idempotencyKey);
   if (existing?.status === "succeeded") {
@@ -102,6 +111,7 @@ export async function settleToolCallWithCache(input: {
       journal: input.journal,
       status: "skipped_idempotent",
       reasonCodes: ["tool_call_idempotent_replay"],
+      repeatOf: existing.invocationId,
     };
   }
 
@@ -124,6 +134,12 @@ export async function settleToolCallWithCache(input: {
     if (!result.ok) {
       status = "failed";
       denial = result.reasonCode;
+      // Keep rejection detail so the model can correct its next call.
+      output =
+        result.output ??
+        (result.warnings && result.warnings.length > 0
+          ? { issues: result.warnings }
+          : undefined);
     } else {
       output = result.output;
     }
@@ -152,6 +168,8 @@ export async function settleToolCallWithCache(input: {
       paths,
     });
   } else if (status === "succeeded" && input.effect === "mutate") {
+    input.store.setSlice(WORKSPACE_EPOCH_SLICE, epoch + 1);
+    recordRunCreatedPaths(input.store, output);
     const wiped = input.toolCache.invalidateContent(paths);
     reasonCodes.push(
       wiped > 0
@@ -177,6 +195,8 @@ export async function settleToolCallWithCache(input: {
       args: mergeArgsWithOutputPaths(input.args, output),
       effect: input.effect,
       status,
+      toolId: input.toolId,
+      output,
     }),
   );
 

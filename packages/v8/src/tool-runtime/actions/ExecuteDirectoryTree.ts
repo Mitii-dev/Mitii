@@ -12,6 +12,7 @@ import {
   PathContainmentError,
   resolveContainedPath,
 } from "../internal/PathContainment";
+import { SEARCH_WALK_SKIP_DIRECTORY_NAMES } from "../internal/SearchWalkIgnore";
 import {
   directoryTreeInputSchema,
   directoryTreeOutputSchema,
@@ -43,8 +44,12 @@ export async function executeDirectoryTree(params: {
 
   const maxDepth = input.maxDepth ?? DEFAULT_MAX_DEPTH;
   const maxEntries = input.maxEntries ?? DEFAULT_MAX_ENTRIES;
+  // Generated/vendored directories follow the same workspace ignore policy as
+  // search; they crowd source out of the tree. The requested root is never
+  // filtered, so an explicit path into one still lists it.
   const skipNames = new Set<string>([
     ...DEFAULT_GLOB_SKIP_DIRECTORY_NAMES,
+    ...SEARCH_WALK_SKIP_DIRECTORY_NAMES,
     ...(input.excludeNames ?? []),
   ]);
 

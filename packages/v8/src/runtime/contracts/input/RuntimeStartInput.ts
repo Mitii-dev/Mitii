@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { planArtifactSchema } from "../../../modules/planning";
 import { endingPostureSchema } from "../../../modules/request-understanding/contracts/continuity/EndingPosture";
 import { taskListSchema } from "../../../modules/task-list";
 
@@ -200,6 +201,10 @@ export const runtimeStartInputSchema = z
     taskList: taskListSchema.optional(),
     /** Plan step ids already completed across prior turns. */
     completedPlanStepIds: z.array(z.string().min(1)).max(64).optional(),
+    /** Workspace-relative markdown path of the saved plan file. */
+    savedPlanPath: z.string().min(1).max(240).optional(),
+    /** Approved plan carried into execute / Continue so later phases can refill. */
+    approvedPlan: planArtifactSchema.optional(),
   })
   .strict();
 

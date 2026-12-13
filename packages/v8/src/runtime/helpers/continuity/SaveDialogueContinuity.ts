@@ -13,12 +13,14 @@ export async function saveDialogueContinuity(
     priorTaskBand?: string;
     endingPosture: EndingPosture;
     gateKind?: string;
+    selectedMemoryFacts?: Array<{ id: string; content: string }>;
   },
 ): Promise<void> {
   const store = deps?.sessionStore;
   const sessionId = params.sessionId?.trim();
   if (!store || !sessionId) return;
 
+  const previous = await store.load(dialogueContinuityStoreKey(sessionId));
   await store.save({
     runId: dialogueContinuityStoreKey(sessionId),
     message: params.message,
@@ -27,6 +29,8 @@ export async function saveDialogueContinuity(
     priorRoute: params.priorRoute,
     priorTaskBand: params.priorTaskBand,
     endingPosture: params.endingPosture,
+    selectedMemoryFacts:
+      params.selectedMemoryFacts ?? previous?.selectedMemoryFacts,
     updatedAtMs: Date.now(),
   });
 }

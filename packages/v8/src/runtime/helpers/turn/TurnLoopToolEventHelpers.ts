@@ -96,16 +96,18 @@ export function compactProcessOutputPreview(
 
 export function formatToolMessageContent(
   output: unknown,
-  meta: { ok: boolean; reason?: string; status: string },
+  meta: { ok: boolean; reason?: string; status: string; note?: string },
 ): string {
   if (typeof output === "string" && output.trim().length > 0) {
-    return output.slice(0, 8_000);
+    const body = meta.note ? `[${meta.note}]\n${output}` : output;
+    return body.slice(0, 8_000);
   }
   try {
     return JSON.stringify({
       ok: meta.ok,
       status: meta.status,
       ...(meta.reason ? { reason: meta.reason } : {}),
+      ...(meta.note ? { note: meta.note } : {}),
       ...(output !== undefined ? { output } : {}),
     }).slice(0, 8_000);
   } catch {

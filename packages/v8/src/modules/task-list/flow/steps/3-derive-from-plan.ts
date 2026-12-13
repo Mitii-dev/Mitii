@@ -4,14 +4,22 @@ import { TASK_LIST_SCHEMA_VERSION,
   TASK_LIST_REASON,
 } from "../../constants";
 import {
+  DEFAULT_MAX_TASK_ACTION_CHARS,
   DEFAULT_MAX_TASK_DETAIL_CHARS,
+  DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_TITLE_CHARS,
+  DEFAULT_MAX_TASK_VERIFY_CHARS,
 } from "../../defaults";
 import { resolveMaxTasks, TASK_LIST_POLICY } from "../../rules";
 import type { TaskItem, TaskListApplyResult } from "../../contracts";
 import { taskListApplyResultSchema, taskListSchema } from "../../contracts";
 import { clipTaskTitle } from "./1-apply-update";
+import {
+  isDiscoveryPhaseName,
+  isVerificationPhaseName,
+  verificationStepsOwnedByPhase,
+} from "../../helpers/PlanPhaseOrder";
 
 /**
  * Compact a PlanArtifact into a live working list.
@@ -27,9 +35,10 @@ export function deriveTaskListFromPlan(
   const liveMaxTasks = resolveMaxTasks(maxTasks);
   const selected = collectConcretePlanStepCandidates(plan).slice(0, liveMaxTasks);
   const items: TaskItem[] = [];
-  for (const { phase, step } of selected) {
+  for (const { phase, step, ownerPhaseId } of selected) {
     const item = buildTaskItem({
       phaseName: phase.name,
+      phaseId: ownerPhaseId ?? phase.id,
       step,
       index: items.length,
       existing: items,
@@ -90,9 +99,45 @@ function isConcreteDisplayItem(
   return TASK_LIST_POLICY.concreteDisplayHint.test(hint);
 }
 
+function phaseStillHasWork(
+  phase: PlanArtifact["phases"][number],
+  completed: ReadonlySet<string>,
+  plan: PlanArtifact,
+): boolean {
+  const ownWork = phase.steps.some((step) => {
+    if (completed.has(step.id)) return false;
+    if (isProcessMetaStep(step.intent, step.actionSummary)) return false;
+    const preview = buildTaskItem({
+      phaseName: phase.name,
+      phaseId: phase.id,
+      step,
+      index: 0,
+      existing: [],
+    });
+    return isConcreteDisplayItem(preview, step.targetRefs);
+  });
+  if (ownWork) return true;
+  if (isVerificationPhaseName(phase.name) || isDiscoveryPhaseName(phase.name)) {
+    return false;
+  }
+  return verificationStepsOwnedByPhase(plan, phase.id).some(({ step }) => {
+    if (completed.has(step.id)) return false;
+    if (isProcessMetaStep(step.intent, step.actionSummary)) return false;
+    const preview = buildTaskItem({
+      phaseName: phase.name,
+      phaseId: phase.id,
+      step,
+      index: 0,
+      existing: [],
+    });
+    return isConcreteDisplayItem(preview, step.targetRefs);
+  });
+}
+
 /**
  * Pick the active heavy unit (phase) for the live desk.
- * Prefers Change/Verify/Implement work phases; skips empty/meta-only phases.
+ * Follows plan order: first incomplete implementation phase, then later
+ * verification. A later phase named Verify does not jump ahead of unfinished work.
  */
 export function resolveActivePlanPhaseId(
   plan: PlanArtifact,
@@ -107,29 +152,33 @@ export function resolveActivePlanPhaseId(
     (options?.completedStepIds ?? []).filter((id) => id.length > 0),
   );
   const phasesWithWork = plan.phases.filter((phase) =>
-    phase.steps.some((step) => {
-      if (completed.has(step.id)) return false;
-      if (isProcessMetaStep(step.intent, step.actionSummary)) return false;
-      const preview = buildTaskItem({
-        phaseName: phase.name,
-        step,
-        index: 0,
-        existing: [],
-      });
-      return isConcreteDisplayItem(preview, step.targetRefs);
-    }),
+    phaseStillHasWork(phase, completed, plan),
   );
   if (phasesWithWork.length === 0) return undefined;
-  if (options?.preferredPhaseId) {
-    const hit = phasesWithWork.find(
-      (phase) => phase.id === options.preferredPhaseId,
-    );
-    if (hit) return hit.id;
-  }
-  const preferred = phasesWithWork.find((phase) =>
-    TASK_LIST_POLICY.preferredPhaseNames.test(phase.name.trim()),
+
+  const executable = phasesWithWork.filter(
+    (phase) => !isDiscoveryPhaseName(phase.name),
   );
-  return (preferred ?? phasesWithWork[0])?.id;
+  const pool = executable.length > 0 ? executable : phasesWithWork;
+  const orderedId = pool[0]?.id;
+
+  if (options?.preferredPhaseId) {
+    const hit = pool.find((phase) => phase.id === options.preferredPhaseId);
+    if (hit) {
+      const hitIndex = plan.phases.findIndex((phase) => phase.id === hit.id);
+      const earlierWorkOpen = pool.some((phase) => {
+        const index = plan.phases.findIndex((entry) => entry.id === phase.id);
+        return (
+          index >= 0 &&
+          index < hitIndex &&
+          !isDiscoveryPhaseName(phase.name) &&
+          !isVerificationPhaseName(phase.name)
+        );
+      });
+      if (!earlierWorkOpen) return hit.id;
+    }
+  }
+  return orderedId;
 }
 
 /**
@@ -155,15 +204,21 @@ export function collectConcretePlanStepCandidates(
           completedStepIds: options?.completedStepIds,
         }));
 
+  const completed = new Set(
+    (options?.completedStepIds ?? []).filter((id) => id.length > 0),
+  );
+
   for (const phase of plan.phases) {
     if (activePhaseId && phase.id !== activePhaseId) continue;
     for (const step of phase.steps) {
+      if (completed.has(step.id)) continue;
       if (isProcessMetaStep(step.intent, step.actionSummary)) {
         continue;
       }
       const candidate = { phase, step };
       const preview = buildTaskItem({
         phaseName: phase.name,
+        phaseId: phase.id,
         step,
         index: 0,
         existing: [],
@@ -179,12 +234,41 @@ export function collectConcretePlanStepCandidates(
     }
   }
 
-  return preferred.length > 0 ? preferred : deferred;
+  const selected = preferred.length > 0 ? preferred : deferred;
+  if (!activePhaseId || options?.phaseId === null || selected.length === 0) {
+    return selected;
+  }
+  const activePhase = plan.phases.find((phase) => phase.id === activePhaseId);
+  if (!activePhase || isVerificationPhaseName(activePhase.name)) {
+    return selected;
+  }
+
+  const owned = verificationStepsOwnedByPhase(plan, activePhaseId).filter(
+    ({ step }) => {
+      if (completed.has(step.id)) return false;
+      if (isProcessMetaStep(step.intent, step.actionSummary)) return false;
+      const preview = buildTaskItem({
+        phaseName: activePhase.name,
+        phaseId: activePhaseId,
+        step,
+        index: 0,
+        existing: [],
+      });
+      return isConcreteDisplayItem(preview, step.targetRefs);
+    },
+  );
+  const seen = new Set(selected.map((candidate) => candidate.step.id));
+  return [
+    ...selected,
+    ...owned.filter((candidate) => !seen.has(candidate.step.id)),
+  ];
 }
 
 export type PlanStepCandidate = {
   phase: PlanArtifact["phases"][number];
   step: PlanArtifact["phases"][number]["steps"][number];
+  /** Work phase that owns a verification step pulled onto that phase's desk. */
+  ownerPhaseId?: string;
 };
 
 function isPreferredStep(phaseName: string, intent: string): boolean {
@@ -199,6 +283,7 @@ function isPreferredStep(phaseName: string, intent: string): boolean {
 
 export function buildTaskItem(params: {
   phaseName: string;
+  phaseId?: string;
   step: PlanArtifact["phases"][number]["steps"][number];
   index: number;
   existing: readonly TaskItem[];
@@ -221,14 +306,30 @@ export function buildTaskItem(params: {
       ? `Scope: ${params.step.targetRefs.slice(0, DEFAULT_MAX_TASK_PATHS).join(", ")}`
       : undefined,
     params.step.actionSummary,
+    params.step.expectedOutcome
+      ? `Done when: ${params.step.expectedOutcome}`
+      : undefined,
+    params.step.verification ? `Verify: ${params.step.verification}` : undefined,
   ].filter(Boolean);
-  const write = uniquePaths(params.step.targetRefs).slice(0, DEFAULT_MAX_TASK_PATHS);
+  // Settlement write list wins over mustRead on overlap.
+  // Explicit step.write preferred; else targetRefs. mustRead never blocks settle.
+  // An explicit (even empty) write list is authoritative: the planner decided
+  // which paths the agent edits, and generated output stays scope only.
+  const write = (
+    params.step.write !== undefined
+      ? uniquePaths(params.step.write)
+      : uniquePaths(params.step.targetRefs)
+  ).slice(0, DEFAULT_MAX_TASK_PATHS);
   const writeSet = new Set(write);
   const mustRead = uniquePaths(params.step.mustRead ?? [])
     .filter((path) => !writeSet.has(path))
     .slice(0, DEFAULT_MAX_TASK_PATHS);
+  const mustReadSet = new Set(mustRead);
   const affected = uniquePaths(params.step.affected ?? [])
-    .filter((path) => !writeSet.has(path) && !mustRead.includes(path))
+    .filter((path) => !writeSet.has(path) && !mustReadSet.has(path))
+    .slice(0, DEFAULT_MAX_TASK_PATHS);
+  const likelyModify = uniquePaths(params.step.likelyModify ?? [])
+    .filter((path) => !writeSet.has(path))
     .slice(0, DEFAULT_MAX_TASK_PATHS);
   return {
     id: uniqueId(params.step.id || `task-${params.index + 1}`, params.existing),
@@ -246,6 +347,26 @@ export function buildTaskItem(params: {
     ...(write.length > 0 ? { write } : {}),
     ...(mustRead.length > 0 ? { mustRead } : {}),
     ...(affected.length > 0 ? { affected } : {}),
+    ...(likelyModify.length > 0 ? { likelyModify } : {}),
+    actionSummary: (params.step.actionSummary || params.step.intent).slice(
+      0,
+      DEFAULT_MAX_TASK_ACTION_CHARS,
+    ),
+    ...(params.step.expectedOutcome
+      ? {
+          doneWhen: params.step.expectedOutcome.slice(
+            0,
+            DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
+          ),
+        }
+      : {}),
+    ...(params.step.verification || isVerificationPhaseName(params.phaseName)
+      ? {
+          verify: verificationText(params),
+        }
+      : {}),
+    ...(params.phaseId ? { phaseId: params.phaseId } : {}),
+    settleOn: isVerificationPhaseName(params.phaseName) ? "verify" : "writes",
   };
 }
 
@@ -259,6 +380,20 @@ function stripProcessPhasePrefix(intent: string): string {
     "",
   );
   return stripped.trim().length > 0 ? stripped.trim() : intent;
+}
+
+function verificationText(params: {
+  phaseName: string;
+  step: PlanArtifact["phases"][number]["steps"][number];
+}): string {
+  const body = (
+    params.step.verification ||
+    params.step.expectedOutcome ||
+    params.step.actionSummary ||
+    "verification"
+  ).slice(0, DEFAULT_MAX_TASK_VERIFY_CHARS);
+  if (!isVerificationPhaseName(params.phaseName)) return body;
+  return `Check: ${body}`.slice(0, DEFAULT_MAX_TASK_VERIFY_CHARS);
 }
 
 function basename(path: string): string {

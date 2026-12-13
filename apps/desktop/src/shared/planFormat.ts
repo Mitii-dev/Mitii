@@ -330,6 +330,22 @@ export interface RunNextAction {
   prompt: string;
 }
 
+export interface RunPhaseProgress {
+  id: string;
+  name: string;
+  status: 'pending' | 'active' | 'done' | 'paused' | 'blocked';
+}
+
+const RUN_PHASE_STATUSES = new Set(['pending', 'active', 'done', 'paused', 'blocked']);
+
+function parseRunPhaseProgress(phase: unknown): RunPhaseProgress[] {
+  if (!isRecord(phase)) return [];
+  const { id, name, status } = phase;
+  if (typeof id !== 'string' || typeof name !== 'string') return [];
+  if (typeof status !== 'string' || !RUN_PHASE_STATUSES.has(status)) return [];
+  return [{ id, name, status: status as RunPhaseProgress['status'] }];
+}
+
 export interface RunProgressSketch {
   planCompletedCount: number;
   planTotalCount: number;
@@ -338,6 +354,10 @@ export interface RunProgressSketch {
   nextTitle?: string;
   nextDetail?: string;
   openTitles?: string[];
+  activePhaseId?: string;
+  completedPhaseIds?: string[];
+  phaseStatus?: 'running' | 'paused' | 'blocked' | 'done';
+  phases?: RunPhaseProgress[];
 }
 
 /** Pull plan fields from an AgentRunResult-shaped object. */
@@ -375,6 +395,13 @@ export function extractPlanFromRunResult(result: unknown): {
         }
       : undefined;
   const progressRaw = isRecord(result.progress) ? result.progress : null;
+  const phaseStatus: RunProgressSketch['phaseStatus'] =
+    progressRaw?.phaseStatus === 'running' ||
+    progressRaw?.phaseStatus === 'paused' ||
+    progressRaw?.phaseStatus === 'blocked' ||
+    progressRaw?.phaseStatus === 'done'
+      ? progressRaw.phaseStatus
+      : undefined;
   const progress =
     progressRaw &&
     typeof progressRaw.planCompletedCount === 'number' &&
@@ -397,6 +424,22 @@ export function extractPlanFromRunResult(result: unknown): {
                 openTitles: progressRaw.openTitles.filter(
                   (t): t is string => typeof t === 'string',
                 ),
+              }
+            : {}),
+          ...(typeof progressRaw.activePhaseId === 'string'
+            ? { activePhaseId: progressRaw.activePhaseId }
+            : {}),
+          ...(Array.isArray(progressRaw.completedPhaseIds)
+            ? {
+                completedPhaseIds: progressRaw.completedPhaseIds.filter(
+                  (id): id is string => typeof id === 'string' && id.trim().length > 0,
+                ),
+              }
+            : {}),
+          ...(phaseStatus ? { phaseStatus } : {}),
+          ...(Array.isArray(progressRaw.phases)
+            ? {
+                phases: progressRaw.phases.flatMap(parseRunPhaseProgress),
               }
             : {}),
         }
@@ -508,14 +551,39 @@ export {
   resolvePlanDisplayText,
 } from './formatPlanMarkdown.js';
 
+export function agentAskContinuesPlan(
+  message: string,
+  plan?: { objective?: string } | null,
+): boolean {
+  const text = message.toLowerCase();
+  if (
+    /\b(implement the (approved|pending) plan|continue the|keep going|finish remaining|next phase|same files)\b/.test(
+      text,
+    )
+  ) {
+    return true;
+  }
+  const objective = plan?.objective?.trim().toLowerCase() ?? '';
+  return objective.length >= 8 && text.includes(objective);
+}
+
 export function resolvePlanHandoff(options: {
   mode: 'ask' | 'plan' | 'agent';
   pendingPlan: unknown;
+  message?: string;
 }): PlanArtifact | undefined {
   // Agent Build: carry as approved execute plan.
   // Plan mode: carry as priorPlan so refine merges instead of replacing.
   if (options.mode !== 'agent' && options.mode !== 'plan') return undefined;
-  return parsePlanArtifact(options.pendingPlan);
+  const plan = parsePlanArtifact(options.pendingPlan);
+  if (
+    options.mode === 'agent' &&
+    options.message !== undefined &&
+    !agentAskContinuesPlan(options.message, plan)
+  ) {
+    return undefined;
+  }
+  return plan;
 }
 
 export function resolvePlanStrategyHandoff(options: {

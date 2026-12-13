@@ -17,9 +17,9 @@ import {
 
 import { createHostLanguageServices } from '../code-navigation/createHostLanguageServices.js';
 import { createWorkspaceCheckpointStore } from '../ports/checkpoints.js';
-import { createWorkspaceMemoryStore } from '../ports/memoryStore.js';
+import { createWorkspaceMemoryStore } from '../ports/memory/store.js';
 import { createHostNetworkPort } from '../ports/network.js';
-import { resolveMemoryEmbeddingPort } from '../ports/resolveMemoryEmbedding.js';
+import { resolveMemoryEmbeddingPort } from '../ports/memory/resolveEmbedding.js';
 import { createOptionalSearchPort } from '../ports/search.js';
 import { createFileSystemSkillsCatalog } from '../ports/skillsCatalog.js';
 import { createWorkspaceKnowledgeGraph } from '../ports/knowledgeGraphStore.js';
@@ -332,6 +332,9 @@ export async function createHostClient(
     skillsCatalog,
     memoryStore,
     memoryEmbedding,
+    ...(options.memory?.operatingMap
+      ? { operatingMap: options.memory.operatingMap }
+      : {}),
     ...options.clientOptions,
   });
 

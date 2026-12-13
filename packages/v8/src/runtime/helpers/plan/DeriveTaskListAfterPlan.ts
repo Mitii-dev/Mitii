@@ -6,9 +6,12 @@
 
 import type { PlanArtifact } from "../../../modules/planning";
 import {
+  DEFAULT_MAX_TASK_ACTION_CHARS,
   DEFAULT_MAX_TASK_DETAIL_CHARS,
+  DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_TITLE_CHARS,
+  DEFAULT_MAX_TASK_VERIFY_CHARS,
   TASK_LIST_SCHEMA_VERSION,
   taskListSchema,
   TaskListPipeline,
@@ -110,6 +113,13 @@ export function seedExecutionTaskListFromPlanArtifact(plan: PlanArtifact): {
     detail?: string;
     sourceRef?: string;
     write?: string[];
+    mustRead?: string[];
+    affected?: string[];
+    likelyModify?: string[];
+    actionSummary?: string;
+    doneWhen?: string;
+    verify?: string;
+    phaseId?: string;
   }> = [];
   const seen = new Set<string>();
 
@@ -136,15 +146,47 @@ export function seedExecutionTaskListFromPlanArtifact(plan: PlanArtifact): {
         .map((path) => path.replace(/\\/g, "/").trim())
         .filter((path) => path.length > 0)
         .slice(0, DEFAULT_MAX_TASK_PATHS);
+      const writeSet = new Set(write);
+      const mustRead = (step.mustRead ?? [])
+        .map((path) => path.replace(/\\/g, "/").trim())
+        .filter((path) => path.length > 0 && !writeSet.has(path))
+        .slice(0, DEFAULT_MAX_TASK_PATHS);
+      const affected = (step.affected ?? [])
+        .map((path) => path.replace(/\\/g, "/").trim())
+        .filter((path) => path.length > 0 && !writeSet.has(path))
+        .slice(0, DEFAULT_MAX_TASK_PATHS);
+      const likelyModify = (step.likelyModify ?? [])
+        .map((path) => path.replace(/\\/g, "/").trim())
+        .filter((path) => path.length > 0 && !writeSet.has(path))
+        .slice(0, DEFAULT_MAX_TASK_PATHS);
+      const detail = [summary, step.expectedOutcome ? `Done when: ${step.expectedOutcome}` : ""]
+        .filter((part) => part.trim().length > 0)
+        .join(" - ");
       items.push({
         id: step.id || `plan_step_${items.length + 1}`,
         title,
         status: items.length === 0 ? "active" : "pending",
-        ...(summary && summary !== titleRaw
-          ? { detail: clipDetail(summary) }
-          : {}),
+        ...(detail ? { detail: clipDetail(detail) } : {}),
         sourceRef: step.id,
         ...(write.length > 0 ? { write } : {}),
+        ...(mustRead.length > 0 ? { mustRead } : {}),
+        ...(affected.length > 0 ? { affected } : {}),
+        ...(likelyModify.length > 0 ? { likelyModify } : {}),
+        ...(summary
+          ? { actionSummary: summary.slice(0, DEFAULT_MAX_TASK_ACTION_CHARS) }
+          : { actionSummary: titleRaw.slice(0, DEFAULT_MAX_TASK_ACTION_CHARS) }),
+        ...(step.expectedOutcome
+          ? {
+              doneWhen: step.expectedOutcome.slice(
+                0,
+                DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
+              ),
+            }
+          : {}),
+        ...(step.verification
+          ? { verify: step.verification.slice(0, DEFAULT_MAX_TASK_VERIFY_CHARS) }
+          : {}),
+        phaseId: phase.id,
       });
       if (items.length >= 8) break;
     }

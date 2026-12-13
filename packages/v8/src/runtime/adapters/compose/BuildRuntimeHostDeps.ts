@@ -11,6 +11,7 @@ import type { SkillsCatalogPort } from "../../../modules/skills";
 import type { VerificationPipeline } from "../../../modules/verification";
 import type { ComposeRuntimeOptions } from "./ComposeRuntime";
 import { createMemoryPipelineRetrieval } from "../enrich/CreateMemoryPipelineRetrieval";
+import type { OperatingMapLocators } from "../../helpers/memory/CommitOperatingMap";
 import { createSkillsPipelineRetrieval } from "../enrich/CreateSkillsPipelineRetrieval";
 import type { RuntimeEnrichRetrievalPorts } from "../../ports/RuntimeEnrichRetrievalPorts";
 import type { RuntimeRepoContextRetrievalPort } from "../../ports/RuntimeEnrichRetrievalPorts";
@@ -27,6 +28,7 @@ export type BuildRuntimeHostDepsInput = {
   verification?: VerificationPipeline;
   workspaceId?: string;
   workspaceRoot?: string;
+  operatingMap?: Partial<OperatingMapLocators>;
 };
 
 export type RuntimeHostComposeSlice = Pick<
@@ -88,6 +90,8 @@ function buildEnrichPorts(
           embedding: input.memoryEmbedding,
         }),
         scope: { kind: "workspace", workspaceId },
+        locators: input.operatingMap,
+        workspaceRoot: input.workspaceRoot,
       })
     : undefined;
   const repo =

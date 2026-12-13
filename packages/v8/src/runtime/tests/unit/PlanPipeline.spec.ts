@@ -53,14 +53,14 @@ describe("rejectHollowPlan", () => {
 });
 
 describe("runThroughPlanPipeline", () => {
-  it("skips plan when clarify suspends early", async () => {
+  it("does not present a hollow plan when an unclear agent ask defers clarify", async () => {
     const result = await runThroughPlanPipeline({
       start: { message: "fix it" },
       mode: "agent",
       runId: "p3-clarify",
     });
-    expect(result.gate?.status).toBe("suspended");
-    expect(result.planPipeline.ran).toBe(false);
+    expect(result.gate?.kind).not.toBe("plan_approval_required");
+    expect(result.gate?.status).not.toBe("suspended");
   });
 
   it("pins monotonic discovery envelope on plan mode", async () => {

@@ -114,10 +114,10 @@ export const GOLDEN_DECISION_CASES_PLANNING: GoldenDecisionCase[] = [
     }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
-      planGate: "none",
+      planningDepth: "visible",
+      planGate: "required_before_execute",
       maximumWorkspaceEffect: "write",
-      reasonCodesIncludes: ["multi_file_internal_plan"],
+      reasonCodesIncludes: ["officer_task_size_plan"],
     },
   },
   {
@@ -189,8 +189,8 @@ export const GOLDEN_DECISION_CASES_PLANNING: GoldenDecisionCase[] = [
     windowPolicy: createWindowPolicy({ visiblePlanAffordable: true }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
-      reasonCodesIncludes: ["multi_file_internal_plan"],
+      planningDepth: "none",
+      reasonCodesIncludes: ["simple_localized_no_visible_plan"],
       reasonCodesExcludes: ["large_implementation_visible_plan"],
     },
   },

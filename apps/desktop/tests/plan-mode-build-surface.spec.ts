@@ -109,6 +109,23 @@ describe('plan mode Build surface (desktop)', () => {
     expect(carried?.phases[0]?.steps[0]?.intent).toContain('notes create');
   });
 
+  it('does not hand a pending plan to a new unrelated agent ask', () => {
+    expect(
+      resolvePlanHandoff({
+        mode: 'agent',
+        pendingPlan,
+        message: 'add a new test case in frontend unique',
+      }),
+    ).toBeUndefined();
+    expect(
+      resolvePlanHandoff({
+        mode: 'agent',
+        pendingPlan,
+        message: 'Implement the approved plan.',
+      })?.objective,
+    ).toBe('Add notes create/list/edit');
+  });
+
   it('surfaces savedPlanPath on the follow view after finalize', () => {
     const view = planArtifactToFollowView(
       pendingPlan,

@@ -68,8 +68,8 @@ export { collectObservedFacts } from "./helpers/collectObservedFacts";
 export { inspectPackageScripts } from "./helpers/inspectPackageScripts";
 export { listObservedTests } from "./helpers/listObservedTests";
 export { extractImportPaths } from "./helpers/extractImportPaths";
-export { buildPlanMemoryFacts } from "./helpers/buildPlanMemoryFacts";
-export type { PlanMemoryFact } from "./helpers/buildPlanMemoryFacts";
+export { buildPlanMemoryFacts } from "./helpers/BuildPlanMemoryFacts";
+export type { PlanMemoryFact } from "./helpers/BuildPlanMemoryFacts";
 export { impactReportsFromImports } from "./helpers/impactReportsFromImports";
 export {
   hasResolvedPlanScopeChoice,
@@ -168,6 +168,10 @@ export type {
 } from "./contracts";
 
 export type { PlanningLlmPort } from "./ports/PlanningLlmPort";
+export type {
+  PlanningWriteTargetPort,
+  PlanningWriteTargetPartition,
+} from "./ports/PlanningWriteTargetPort";
 export type { ModuleLoggerPort } from "./ports/ModuleLoggerPort";
 export { noopModuleLogger } from "./ports/ModuleLoggerPort";
 

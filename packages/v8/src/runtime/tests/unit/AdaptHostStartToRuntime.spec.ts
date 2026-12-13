@@ -78,9 +78,47 @@ describe("adaptHostStartToRuntime", () => {
         ],
       },
       completedPlanStepIds: ["s1"],
+      savedPlanPath: ".mitii/plans/notes-plan.md",
     });
     expect(adapted.taskList?.items).toHaveLength(2);
     expect(adapted.completedPlanStepIds).toEqual(["s1"]);
+    expect(adapted.savedPlanPath).toBe(".mitii/plans/notes-plan.md");
+  });
+
+  it("keeps the approved plan for continue handoff", () => {
+    const adapted = adaptHostStartToRuntime({
+      request: { userMessage: "continue", mode: "agent" },
+      approvedPlan: {
+        schemaVersion: 1,
+        objective: "Canonicalize case folders",
+        dimensions: {
+          scope: "module",
+          risk: "low",
+          clarity: "clear",
+          complexity: "simple",
+          changeImpact: ["code"],
+        },
+        phases: [
+          {
+            id: "phase-1",
+            name: "Freeze the layout",
+            purpose: "Freeze the layout contract",
+            steps: [
+              {
+                id: "phase-1-draft-1",
+                intent: "Phase 1 — Freeze the layout",
+                actionSummary: "Rewrite docs",
+                expectedOutcome: "Docs describe one layout",
+                targetRefs: ["docs/AUTHORING.md"],
+              },
+            ],
+          },
+        ],
+        verification: { checks: [], manualQa: [], commands: [] },
+        approvalRequired: true,
+      },
+    });
+    expect(adapted.approvedPlan?.objective).toBe("Canonicalize case folders");
   });
 
   it("merges runtimeSituation snapshot from desktop/SDK", () => {
@@ -156,7 +194,8 @@ describe("adaptHostStartToRuntime", () => {
     expect(peeks?.status).toBe("ok");
     expect(peeks?.excerpts[0]?.ok).toBe(true);
     expect(reads[0]).toContain("orient");
-    expect(result.decision.verification.required).toBe(true);
+    expect(result.decision.route).toBe("plan");
+    expect(result.decision.verification.required).toBe(false);
     expect(result.decision.rationale).toContain("plate=");
   });
 });

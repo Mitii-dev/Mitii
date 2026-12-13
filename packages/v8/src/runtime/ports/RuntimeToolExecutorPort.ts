@@ -12,6 +12,8 @@ export interface RuntimeToolExecuteResult {
   ok: boolean;
   output?: unknown;
   reasonCode?: string;
+  /** Human-readable rejection detail (e.g. schema issues) for the model. */
+  warnings?: string[];
 }
 
 export interface RuntimeToolExecutorPort {

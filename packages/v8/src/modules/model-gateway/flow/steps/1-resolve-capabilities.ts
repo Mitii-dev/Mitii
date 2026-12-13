@@ -43,6 +43,9 @@ export function resolveModelCapabilities(
     supportsForcedToolChoice:
       input.supportsForcedToolChoice ??
       MODEL_GATEWAY_DEFAULTS.SUPPORTS_FORCED_TOOL_CHOICE,
+    ...(input.reasoningOffBody
+      ? { reasoningOffBody: input.reasoningOffBody }
+      : {}),
     ...(input.agenticTier ? { agenticTier: input.agenticTier } : {}),
   };
 

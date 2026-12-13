@@ -32,6 +32,7 @@ export interface DesktopSuspension {
   plan?: {
     objective: string;
     steps: Array<{ id: string; title: string; detail?: string }>;
+    phaseCount?: number;
   };
   approval?: {
     approvalId: string;
@@ -134,6 +135,7 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
     planText = parts.length > 0 ? parts.join('\n') : undefined;
 
     const steps: NonNullable<DesktopSuspension['plan']>['steps'] = [];
+    const phaseCount = Array.isArray(p.phases) ? p.phases.length : undefined;
     if (Array.isArray(p.phases)) {
       for (const phaseRaw of p.phases) {
         if (!phaseRaw || typeof phaseRaw !== 'object') continue;
@@ -169,6 +171,7 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
           steps.length > 0
             ? steps
             : [{ id: 'objective', title: objective ?? 'Plan' }],
+        ...(typeof phaseCount === 'number' ? { phaseCount } : {}),
       };
     }
   }

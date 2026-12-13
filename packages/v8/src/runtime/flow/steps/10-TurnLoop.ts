@@ -227,6 +227,7 @@ export function turnLoopShell(
         args: call.args,
         effect,
         status: "succeeded",
+        toolId: call.toolId,
       }),
     );
   }

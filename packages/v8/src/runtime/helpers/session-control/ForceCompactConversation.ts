@@ -20,6 +20,7 @@ export type CompactModelLoopMessagesPort = (params: {
   compactedToolArgumentChars?: number;
   droppedTurnSummaryChars?: number;
   preservePrefix?: boolean;
+  memoryFacts?: readonly { id: string; content: string }[];
 }) => {
   messages: ModelMessage[];
   compacted: boolean;
@@ -44,6 +45,7 @@ export function forceCompactConversation(params: {
   windowPolicy?: WindowPolicy;
   minMessagesToKeep?: number;
   compactMessages: CompactModelLoopMessagesPort;
+  memoryFacts?: readonly { id: string; content: string }[];
 }): ForceCompactConversationResult {
   const beforeMessages = params.messages.length;
   if (beforeMessages === 0) {
@@ -82,6 +84,9 @@ export function forceCompactConversation(params: {
     compactedToolArgumentChars: compaction?.compactedToolArgumentChars,
     droppedTurnSummaryChars: compaction?.droppedTurnSummaryChars,
     preservePrefix: false,
+    ...(params.memoryFacts && params.memoryFacts.length > 0
+      ? { memoryFacts: params.memoryFacts }
+      : {}),
   });
 
   return {

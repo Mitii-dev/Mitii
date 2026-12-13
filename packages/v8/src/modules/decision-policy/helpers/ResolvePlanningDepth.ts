@@ -168,10 +168,18 @@ export function resolvePlanningDepth(params: {
     }
   }
 
-  // Agent execute otherwise always gets at least a short internal plan.
+  // Small agent work stays on execute with a short brief.
   if (mode === "agent" && route === EXECUTION_ROUTE.EXECUTE) {
-    reasonCodes.push("officer_task_size_plan", "multi_file_internal_plan");
-    return { planningDepth: "internal", reasonCodes };
+    if (isSmallAgentWork(taskAnalysis)) {
+      reasonCodes.push("simple_localized_no_visible_plan");
+      return { planningDepth: "none", reasonCodes };
+    }
+    const medium = mediumVisibleDepth(
+      params.windowPolicy,
+      "officer_task_size_plan",
+    );
+    reasonCodes.push(...medium.reasonCodes);
+    return { planningDepth: medium.planningDepth, reasonCodes };
   }
 
   if (isSimpleLocalized(taskAnalysis)) {
@@ -186,8 +194,12 @@ export function resolvePlanningDepth(params: {
     taskAnalysis.complexity === "complex" ||
     taskAnalysis.recommendsPlanning
   ) {
-    reasonCodes.push("multi_file_internal_plan");
-    return { planningDepth: "internal", reasonCodes };
+    const medium = mediumVisibleDepth(
+      params.windowPolicy,
+      "officer_task_size_plan",
+    );
+    reasonCodes.push(...medium.reasonCodes);
+    return { planningDepth: medium.planningDepth, reasonCodes };
   }
 
   reasonCodes.push("simple_localized_no_visible_plan");
@@ -259,7 +271,11 @@ function resolveOfficerTaskSizePlanningDepth(params: {
     return null;
   }
 
-  const wantVisible = hint === "long" || size === "large";
+  const wantVisible =
+    hint === "long" ||
+    hint === "medium" ||
+    size === "large" ||
+    size === "medium";
 
   if (wantVisible && isVisiblePlanAffordable(params.windowPolicy)) {
     return {
@@ -271,6 +287,47 @@ function resolveOfficerTaskSizePlanningDepth(params: {
   return {
     planningDepth: "internal",
     reasonCodes: ["officer_task_size_plan", "multi_file_internal_plan"],
+  };
+}
+
+function isSmallAgentWork(
+  taskAnalysis: RequestUnderstandingResult["taskAnalysis"],
+): boolean {
+  if (taskAnalysis.taskSize === "medium" || taskAnalysis.taskSize === "large") {
+    return false;
+  }
+  if (
+    taskAnalysis.planningHint === "medium" ||
+    taskAnalysis.planningHint === "long"
+  ) {
+    return false;
+  }
+  const simple =
+    taskAnalysis.complexity === "trivial" ||
+    taskAnalysis.complexity === "simple";
+  const estimatedMax = taskAnalysis.estimatedFilesAffected?.maximum;
+  const fewFiles = estimatedMax === undefined || estimatedMax <= 2;
+  if (taskAnalysis.taskSize === "small") {
+    return simple && fewFiles;
+  }
+  if (taskAnalysis.recommendsPlanning && !simple) return false;
+  const localized =
+    taskAnalysis.scope === "single_location" ||
+    taskAnalysis.scope === "unknown";
+  if (localized && simple) return true;
+  return simple && fewFiles && taskAnalysis.scope === "package";
+}
+
+function mediumVisibleDepth(
+  windowPolicy: WindowPolicy | undefined,
+  reason: DecisionReasonCode,
+): PlanningDepthResolution {
+  if (isVisiblePlanAffordable(windowPolicy)) {
+    return { planningDepth: "visible", reasonCodes: [reason] };
+  }
+  return {
+    planningDepth: "internal",
+    reasonCodes: [reason, "multi_file_internal_plan"],
   };
 }
 
@@ -320,9 +377,12 @@ function isArchitectureScale(
   if (taskAnalysis.risk === "high" || taskAnalysis.risk === "critical") {
     return true;
   }
+  // Breadth is not size: small, simple work keeps its depth even when the
+  // scope is repository-wide (e.g. a git index operation).
   if (
-    taskAnalysis.scope === "repository" ||
-    taskAnalysis.scope === "workspace"
+    (taskAnalysis.scope === "repository" ||
+      taskAnalysis.scope === "workspace") &&
+    !isSmallAgentWork(taskAnalysis)
   ) {
     return true;
   }

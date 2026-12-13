@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath as fsRealpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath as fsRealpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
@@ -155,6 +155,43 @@ describe("PathContainment.resolveContainedPath", () => {
 
     expect(contained.relativePath).toBe("app/new.tsx");
     expect(contained.absolutePath).toBe(path.join(logicalRoot, "app", "new.tsx"));
+  });
+
+  it("allows reading a saved plan through the workspace .mitii store link", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "mitii-plan-link-"));
+    const store = await mkdtemp(path.join(tmpdir(), "mitii-plan-store-"));
+    try {
+      await mkdir(path.join(store, "plans"));
+      await writeFile(path.join(store, "plans", "layout.md"), "# Plan\n");
+      await symlink(store, path.join(root, ".mitii"));
+
+      const contained = await resolveContainedPath({
+        fileSystem: new NodeWorkspaceFileSystemAdapter(),
+        workspaceRoot: root,
+        requestedPath: ".mitii/plans/layout.md",
+        pathScopes: ["."],
+      });
+      expect(contained.relativePath).toBe(".mitii/plans/layout.md");
+      expect(contained.realPath).toBe(
+        path.join(await fsRealpath(store), "plans", "layout.md"),
+      );
+
+      const outside = path.join(store, "..", `${path.basename(store)}-outside.txt`);
+      await writeFile(outside, "secret\n");
+      await symlink(outside, path.join(store, "plans", "escape.md"));
+      await expect(
+        resolveContainedPath({
+          fileSystem: new NodeWorkspaceFileSystemAdapter(),
+          workspaceRoot: root,
+          requestedPath: ".mitii/plans/escape.md",
+          pathScopes: ["."],
+        }),
+      ).rejects.toMatchObject({ reasonCode: "symlink_escape" });
+      await rm(outside, { force: true });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(store, { recursive: true, force: true });
+    }
   });
 
   it("still rejects symlink targets that leave the workspace", async () => {

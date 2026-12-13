@@ -4,7 +4,12 @@
  */
 
 export interface CommitMemoryOnFinishInput {
-  runStatus: "completed" | "failed" | "suspended" | "cancelled";
+  runStatus:
+    | "completed"
+    | "failed"
+    | "suspended"
+    | "cancelled"
+    | "partially_completed";
   verificationStatus?: string;
   /** Route executed mutations this run. */
   hadMutations?: boolean;
@@ -30,7 +35,7 @@ export function commitMemoryOnFinish(
       reasonCodes: ["memory_commit_disabled"],
     };
   }
-  if (input.runStatus !== "completed") {
+  if (input.runStatus !== "completed" && input.runStatus !== "partially_completed") {
     return {
       shouldCommit: false,
       reasonCodes: ["memory_commit_skip_not_completed"],

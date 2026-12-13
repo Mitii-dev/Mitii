@@ -3,6 +3,10 @@
 import { type CSSProperties } from 'react';
 import { IconPlus } from '../shell/ActivityIcons.js';
 import { ApprovalCard } from './ApprovalCard.js';
+import {
+  NeedsPlanningCard,
+  agentRunNeedsPlanning,
+} from './NeedsPlanningCard.js';
 import type { AppModel } from '../app/useAppModel.js';
 import { ChatFeed } from './ChatFeed.js';
 import { ChatComposer } from './ChatComposer.js';
@@ -16,6 +20,7 @@ export function ChatPanel({ m }: { m: AppModel }) {
     onNewChat,
     error,
     suspension,
+    messages,
     onApproveSuspension,
     onDenySuspension,
     onChallengeSuspension,
@@ -49,6 +54,13 @@ export function ChatPanel({ m }: { m: AppModel }) {
       {error ? <div className="alert">{error}</div> : null}
 
       <ChatFeed m={m} />
+
+      <NeedsPlanningCard
+        visible={
+          !suspension &&
+          agentRunNeedsPlanning({ mode, busy, messages })
+        }
+      />
 
       {suspension ? (
         <ApprovalCard

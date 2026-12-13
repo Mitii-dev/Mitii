@@ -111,6 +111,7 @@ export async function runAskInOutputChannel(options: {
   conversation?: MitiiConversationMessage[];
   /** Structured plan handoff for agent execution. */
   approvedPlan?: PlanArtifact;
+  savedPlanPath?: string;
   /** Strategy for a host-carried approved plan. */
   approvedPlanStrategy?: PlanStrategyDecision;
   /** Live working checklist carried across Agent turns. */
@@ -219,6 +220,9 @@ export async function runAskInOutputChannel(options: {
         ? { conversation: options.conversation }
         : {}),
       ...(options.approvedPlan ? { approvedPlan: options.approvedPlan } : {}),
+      ...(options.savedPlanPath?.trim()
+        ? { savedPlanPath: options.savedPlanPath.trim() }
+        : {}),
       ...(options.approvedPlanStrategy
         ? { approvedPlanStrategy: options.approvedPlanStrategy }
         : {}),

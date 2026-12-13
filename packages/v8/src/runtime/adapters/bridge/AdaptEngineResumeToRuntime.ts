@@ -19,6 +19,7 @@ export interface AdaptedEngineResume {
   /** W9 / D19 — opt-in bounded living plan revise during execute. */
   livingPlanReviseEnabled?: boolean;
   approvedPlanFingerprint?: string;
+  savedPlanPath?: string;
 }
 
 /**
@@ -31,7 +32,12 @@ export function adaptEngineResumeToRuntime(params: {
   mode?: "ask" | "plan" | "agent";
 }): AdaptedEngineResume {
   const { input, fallbackMessage, mode } = params;
-  const base = { runId: input.runId, mode };
+  const savedPlanPath = input.savedPlanPath?.trim();
+  const base = {
+    runId: input.runId,
+    mode,
+    ...(savedPlanPath ? { savedPlanPath } : {}),
+  };
 
   if (input.clarificationAnswer) {
     // Keep the original ask as `message`; runtime resume amends with
@@ -64,11 +70,12 @@ export function adaptEngineResumeToRuntime(params: {
       guidance:
         input.planDecision.decision === "edited" ? "plan_edited" : undefined,
       message: fallbackMessage,
-      ...(approved && input.planDecision.clearContextOnBuild === true
-        ? { clearContextOnBuild: true }
-        : {}),
-      ...(approved && input.planDecision.livingPlanReviseEnabled === true
-        ? { livingPlanReviseEnabled: true }
+      ...(approved
+        ? {
+            clearContextOnBuild: input.planDecision.clearContextOnBuild !== false,
+            livingPlanReviseEnabled:
+              input.planDecision.livingPlanReviseEnabled !== false,
+          }
         : {}),
     };
   }

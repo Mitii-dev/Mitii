@@ -1,3 +1,4 @@
+import { planArtifactSchema } from "../../../modules/planning";
 import {
   runtimeStartInputSchema,
   type RuntimeStartInput,
@@ -23,6 +24,9 @@ export interface HostStartLoose {
   /** Prior-turn campaign checklist (SDK / desktop). */
   taskList?: RuntimeStartInput["taskList"];
   completedPlanStepIds?: string[];
+  savedPlanPath?: string;
+  /** Approved plan handoff from the host (Build follow-up / Continue). */
+  approvedPlan?: RuntimeStartInput["approvedPlan"];
   request?: {
     userMessage?: string;
     mode?: string;
@@ -287,6 +291,12 @@ export function adaptHostStartToRuntime(
     ...(input.taskList ? { taskList: input.taskList } : {}),
     ...(input.completedPlanStepIds?.length
       ? { completedPlanStepIds: input.completedPlanStepIds }
+      : {}),
+    ...(input.savedPlanPath?.trim()
+      ? { savedPlanPath: input.savedPlanPath.trim() }
+      : {}),
+    ...(planArtifactSchema.safeParse(input.approvedPlan).success
+      ? { approvedPlan: planArtifactSchema.parse(input.approvedPlan) }
       : {}),
   });
 

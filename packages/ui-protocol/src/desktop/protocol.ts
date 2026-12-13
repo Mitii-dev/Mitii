@@ -139,6 +139,7 @@ export const DesktopResumeBodySchema = z.object({
       guidance: lenient(nonEmptyTrimmed),
     }),
   ),
+  savedPlanPath: lenient(nonEmptyTrimmed),
 });
 export type DesktopResumeBody = z.infer<typeof DesktopResumeBodySchema>;
 
