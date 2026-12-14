@@ -4,48 +4,63 @@ export interface PendingPlanBannerProps {
   visible: boolean;
   onExecuteInAgent: () => void;
   onDismiss?: () => void;
-  /** Disables both actions while a run is starting. */
+  onChallenge?: () => void;
+  onReviewInNewChat?: () => void;
+  onAuditVsPlan?: () => void;
+  onResearchMore?: () => void;
   busy?: boolean;
-  /** Sentence shown after the bold "Plan ready." lead. */
   description?: ReactNode;
+  primaryLabel?: string;
+  challengeLabel?: string;
+  reviewInNewChatLabel?: string;
+  auditVsPlanLabel?: string;
+  researchMoreLabel?: string;
+  phaseCount?: number;
+  onOpenPlan?: () => void;
 }
 
-const DEFAULT_DESCRIPTION = 'Switch to Agent or execute to implement it.';
-
-/** Strip shown when a plan is waiting for hand-off to Agent mode. */
+/** Compact Plan ready bar shown while a visible plan awaits Build. */
 export function PendingPlanBanner({
   visible,
   onExecuteInAgent,
-  onDismiss,
   busy,
-  description = DEFAULT_DESCRIPTION,
+  primaryLabel = 'Build',
+  phaseCount,
+  onOpenPlan,
 }: PendingPlanBannerProps) {
   if (!visible) return null;
+  const count = phaseCount && phaseCount > 0 ? phaseCount : undefined;
 
   return (
     <div className="pending-plan-banner" role="status">
       <div className="pending-plan-banner__text">
-        <strong>Plan ready.</strong> {description}
+        <strong>Plan ready</strong>
+        {count ? (
+          <span className="pending-plan-banner__count">
+            {` · ${count} phase${count === 1 ? '' : 's'}`}
+          </span>
+        ) : null}
       </div>
       <div className="pending-plan-banner__actions">
+        {onOpenPlan ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={onOpenPlan}
+            aria-label="Open plan"
+          >
+            ↗
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-primary"
           disabled={busy}
           onClick={onExecuteInAgent}
         >
-          Execute in Agent
+          {primaryLabel}
         </button>
-        {onDismiss ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={busy}
-            onClick={onDismiss}
-          >
-            Dismiss
-          </button>
-        ) : null}
       </div>
     </div>
   );

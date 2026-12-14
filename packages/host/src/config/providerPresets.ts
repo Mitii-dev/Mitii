@@ -52,6 +52,7 @@ export interface ProviderPreset {
       | 'supportsStructuredOutput'
       | 'supportsReasoning'
       | 'supportsForcedToolChoice'
+      | 'reasoningOffBody'
       | 'supportsPromptCaching'
       | 'supportsTools'
     >
@@ -118,6 +119,9 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     ],
     requiresApiKey: true,
     notes: 'Route Claude, Gemini, and other vendors through one OpenAI-compatible key.',
+    defaultCapabilities: {
+      reasoningOffBody: { reasoning: { enabled: false } },
+    },
   },
   {
     id: 'deepseek',
@@ -133,6 +137,7 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
       supportsReasoning: true,
       supportsForcedToolChoice: false,
       supportsStructuredOutput: false,
+      reasoningOffBody: { thinking: { type: 'disabled' } },
     },
   },
   {

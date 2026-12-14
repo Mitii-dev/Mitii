@@ -3,7 +3,7 @@
  * Mirrors VS Code activitySegments for thinking merge + tool replace rules.
  */
 
-import { parsePathsFromToolSummary, WRITE_TOOLS } from './fileChanges.js';
+import { parsePathsFromToolSummary } from './fileChanges.js';
 
 export type DesktopActivityKind =
   | 'info'
@@ -13,7 +13,9 @@ export type DesktopActivityKind =
   | 'decision'
   | 'warning'
   | 'suspended'
-  | 'mcp_app';
+  | 'mcp_app'
+  /** Transient live-output delta; merged into a tool row, never stored. */
+  | 'tool_output';
 
 export interface DesktopMcpAppPayload {
   serverId: string;
@@ -30,8 +32,24 @@ export interface DesktopMcpAppPayload {
   };
 }
 
+/** A run of terminal text from one stream of a command. */
+export interface DesktopToolOutputSegment {
+  stream: 'stdout' | 'stderr';
+  text: string;
+}
+
 export interface DesktopActivityItem {
   id: string;
+  /** Engine call id; links live output and completion to the same row. */
+  callId?: string;
+  /** Live and final terminal output of a command, oldest first. */
+  output?: DesktopToolOutputSegment[];
+  /** Effect class the engine reported for the call ("process" = a command). */
+  effect?: string;
+  /** Tool call preview (argv for commands), without the tool name. */
+  summary?: string;
+  /** Stable engine reason for the outcome (e.g. `timeout`). */
+  reasonCode?: string;
   at: number;
   kind: DesktopActivityKind;
   title: string;
@@ -66,6 +84,8 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const THINKING_PREVIEW_MAX = 12_000;
+/** Most terminal text kept per tool row (older text is dropped first). */
+export const TOOL_OUTPUT_MAX_CHARS = 16_000;
 
 let activitySeq = 0;
 
@@ -84,6 +104,88 @@ function eventAtMs(event: Record<string, unknown>): number {
 
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function callIdField(e: Record<string, unknown>): { callId?: string } {
+  const callId = asString(e.callId);
+  return callId ? { callId } : {};
+}
+
+function effectField(e: Record<string, unknown>): { effect?: string } {
+  const effect = asString(e.effect);
+  return effect ? { effect } : {};
+}
+
+/** Join consecutive same-stream text and drop the oldest text past the cap. */
+export function appendToolOutput(
+  current: DesktopToolOutputSegment[] | undefined,
+  incoming: DesktopToolOutputSegment[],
+): DesktopToolOutputSegment[] {
+  const merged: DesktopToolOutputSegment[] = [...(current ?? [])];
+  for (const segment of incoming) {
+    const last = merged[merged.length - 1];
+    if (last && last.stream === segment.stream) {
+      merged[merged.length - 1] = { ...last, text: last.text + segment.text };
+    } else {
+      merged.push({ ...segment });
+    }
+  }
+  let excess =
+    merged.reduce((sum, segment) => sum + segment.text.length, 0) -
+    TOOL_OUTPUT_MAX_CHARS;
+  while (excess > 0 && merged.length > 0) {
+    const first = merged[0]!;
+    if (first.text.length <= excess) {
+      excess -= first.text.length;
+      merged.shift();
+    } else {
+      merged[0] = { ...first, text: first.text.slice(excess) };
+      excess = 0;
+    }
+  }
+  return merged;
+}
+
+/** The row a live-output delta belongs to: its call, else the open tool row. */
+function findOutputTarget(
+  list: DesktopActivityItem[],
+  callId: string | undefined,
+): number {
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const row = list[i]!;
+    if (row.kind !== 'tool') continue;
+    if (callId ? row.callId === callId : row.status === 'running') return i;
+  }
+  return -1;
+}
+
+function attachToolOutput(
+  list: DesktopActivityItem[],
+  incoming: DesktopActivityItem,
+): DesktopActivityItem[] {
+  const index = findOutputTarget(list, incoming.callId);
+  if (index >= 0) {
+    const row = list[index]!;
+    const next = [...list];
+    next[index] = {
+      ...row,
+      output: appendToolOutput(row.output, incoming.output ?? []),
+    };
+    return next;
+  }
+  // Output for a call this message never saw start (e.g. an approved command
+  // that runs on resume): give it a row of its own.
+  const orphan: DesktopActivityItem = {
+    id: incoming.id,
+    at: incoming.at,
+    kind: 'tool',
+    ...(incoming.callId ? { callId: incoming.callId } : {}),
+    title: 'Running command',
+    effect: 'process',
+    status: 'running',
+    output: appendToolOutput(undefined, incoming.output ?? []),
+  };
+  return [...list, orphan].slice(-80);
 }
 
 function toolMergeKey(title: string): string {
@@ -157,24 +259,28 @@ export function runEventToActivity(event: unknown): DesktopActivityItem | null {
     }
     case 'tool_started': {
       const toolName = asString(e.toolName) ?? 'tool';
-      const paths = WRITE_TOOLS.has(toolName)
-        ? parsePathsFromToolSummary(asString(e.summary))
-        : [];
+      const summary = asString(e.summary);
+      const paths = parsePathsFromToolSummary(summary);
       return {
         id,
         at,
         kind: 'tool',
-        title: `Running ${toolName}`,
-        detail: asString(e.summary),
+        ...callIdField(e),
+        ...effectField(e),
+        ...(summary ? { summary } : {}),
+        title: summary ? `${toolName} · ${summary}` : `Running ${toolName}`,
+        detail: summary,
         status: 'running',
         ...(paths.length ? { paths } : {}),
       };
     }
     case 'tool_completed': {
       const toolName = asString(e.toolName) ?? 'tool';
-      const paths = WRITE_TOOLS.has(toolName)
-        ? parsePathsFromToolSummary(asString(e.summary))
-        : [];
+      const summary = asString(e.summary);
+      const status = asString(e.status) ?? 'done';
+      const reason = asString(e.reasonCode);
+      const preview = asString(e.outputPreview);
+      const paths = parsePathsFromToolSummary(summary);
       const label =
         toolName === 'apply_patch'
           ? paths.length === 1
@@ -182,15 +288,39 @@ export function runEventToActivity(event: unknown): DesktopActivityItem | null {
             : paths.length > 1
               ? `Apply patch · ${paths.length} files`
               : 'Apply patch'
-          : toolName;
+          : summary
+            ? `${toolName} · ${summary}`
+            : toolName;
+      const failed = status === 'failed' || status === 'cancelled';
       return {
         id,
         at,
         kind: 'tool',
-        title: label,
-        detail: asString(e.summary) ?? asString(e.status),
-        status: asString(e.status) ?? 'done',
+        ...callIdField(e),
+        ...effectField(e),
+        ...(summary ? { summary } : {}),
+        ...(reason ? { reasonCode: reason } : {}),
+        title: failed ? `Failed ${label}` : label,
+        detail:
+          [summary, reason, preview && preview !== reason ? preview : undefined]
+            .filter(Boolean)
+            .join(' · ') || status,
+        status,
         ...(paths.length ? { paths } : {}),
+      };
+    }
+    case 'tool_output': {
+      const text = typeof e.text === 'string' ? e.text : '';
+      if (!text) return null;
+      return {
+        id,
+        at,
+        kind: 'tool_output',
+        ...callIdField(e),
+        title: '',
+        output: [
+          { stream: e.stream === 'stderr' ? 'stderr' : 'stdout', text },
+        ],
       };
     }
     case 'context_ready': {
@@ -326,6 +456,8 @@ export function appendActivity(
 ): DesktopActivityItem[] {
   const last = list[list.length - 1];
 
+  if (incoming.kind === 'tool_output') return attachToolOutput(list, incoming);
+
   if (incoming.kind === 'thinking' && last?.kind === 'thinking') {
     const detail = `${last.detail ?? ''}${incoming.detail ?? ''}`.slice(
       -THINKING_PREVIEW_MAX,
@@ -364,7 +496,14 @@ export function appendActivity(
     for (let i = working.length - 1; i >= 0; i -= 1) {
       const row = working[i]!;
       if (row.kind !== 'tool' || row.status !== 'running') continue;
-      if (toolMergeKey(row.title) !== toolMergeKey(incoming.title)) continue;
+      const sameCall =
+        incoming.callId !== undefined && row.callId === incoming.callId;
+      if (
+        !sameCall &&
+        toolMergeKey(row.title) !== toolMergeKey(incoming.title)
+      ) {
+        continue;
+      }
       const next = [...working];
       next[i] = {
         ...row,
@@ -372,6 +511,9 @@ export function appendActivity(
         detail: incoming.detail ?? row.detail,
         status: incoming.status,
         paths: incoming.paths ?? row.paths,
+        effect: incoming.effect ?? row.effect,
+        summary: incoming.summary ?? row.summary,
+        ...(incoming.reasonCode ? { reasonCode: incoming.reasonCode } : {}),
         at: row.at,
       };
       return next;
@@ -392,6 +534,23 @@ export function appendActivity(
       detail: incoming.detail ?? lastWorking.detail,
       status: incoming.status ?? lastWorking.status,
       at: incoming.at,
+    };
+    return next;
+  }
+
+  // Collapse duplicate Verifying… / stage rows (started then completed).
+  if (
+    lastWorking &&
+    lastWorking.kind === 'info' &&
+    incoming.kind === 'info' &&
+    lastWorking.title === incoming.title
+  ) {
+    const next = [...working];
+    next[next.length - 1] = {
+      ...lastWorking,
+      detail: incoming.detail ?? lastWorking.detail,
+      status: incoming.status ?? lastWorking.status,
+      at: lastWorking.at,
     };
     return next;
   }

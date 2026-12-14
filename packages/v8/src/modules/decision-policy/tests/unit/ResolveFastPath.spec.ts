@@ -4,8 +4,8 @@ import {
   extractExplicitFilePaths,
   FAST_PATH_DECLINE_REASONS,
   resolveFastPath,
-} from "../../actions/ResolveFastPath";
-import { resolvePlanningDepth } from "../../actions/ResolvePlanningDepth";
+} from "../../helpers/ResolveFastPath";
+import { resolvePlanningDepth } from "../../helpers/ResolvePlanningDepth";
 import { executionDecisionSchema } from "../../contracts";
 import { createUnderstanding } from "../fixtures/decisionCases";
 
@@ -164,7 +164,7 @@ describe("resolvePlanningDepth fast path", () => {
     ).toBe(true);
   });
 
-  it("keeps the internal plan for pathless small asks", () => {
+  it("keeps pathless small asks on the short execute brief", () => {
     const result = resolvePlanningDepth({
       mode: "agent",
       route: "execute",
@@ -172,7 +172,7 @@ describe("resolvePlanningDepth fast path", () => {
       message: "Change the greeting to say hi.",
       windowPolicy: WINDOW,
     });
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("none");
     expect(result.reasonCodes).not.toContain("fast_path_explicit_paths");
   });
 
@@ -184,7 +184,7 @@ describe("resolvePlanningDepth fast path", () => {
       message: "Rework the greeting flow in src/hello.ts.",
       windowPolicy: WINDOW,
     });
-    expect(result.planningDepth).toBe("internal");
+    expect(result.planningDepth).toBe("visible");
     expect(result.reasonCodes).not.toContain("fast_path_explicit_paths");
   });
 });

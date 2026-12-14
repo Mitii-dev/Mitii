@@ -76,6 +76,7 @@ src/
   prompt/                  # project rules loader -> start({ projectRules })
   config/                  # provider presets (not a V8 port)
   session-log/             # live .mitii/logs JSONL (Desktop/VS Code/CLI parity)
+  sandbox/                 # OS process sandbox (seatbelt / bubblewrap / docker|podman)
   internal/                # private helpers (not public)
 ```
 
@@ -97,7 +98,7 @@ Prefer importing from `@mitii/host`. Do not import `internal/`.
 | `createWorkspaceCheckpointStore` | SDK checkpoint store | `.mitii/checkpoints/` |
 | `createWorkspaceVerificationStore` | Verification record store | `.mitii/verification/` |
 | `createWorkspaceReviewStore` | Review record store | `.mitii/review/` |
-| `createWorkspaceMemoryStore` | V8 `MemoryStorePort` | `.mitii/memory/facts.json` (queue, file locks, `transact`, recovery guards, honest deletes) |
+| `createWorkspaceMemoryStore` | V8 `MemoryStorePort` | `.mitii/memory/facts.json` plus `operating-map.json` (queue, file locks, `transact`, recovery guards, honest deletes) |
 | `listPendingMemories` / `approvePendingMemory` | Memory approve queue | `.mitii/memory/pending.json` — `autoPromote` default false |
 | `narrowChildStartInput` | Child-run helper | Mode ≤ parent; deny-only `userSafetyRules`; `enabled` default off |
 | `createWorkspaceKnowledgeGraph` | V8 `KnowledgeGraphPort` | `.mitii/memory/graph.jsonl` (entities/relations beside facts) |
@@ -126,7 +127,7 @@ Every host (CLI, VS Code, Desktop, ACP) composes the same stack around `createMi
 | **Hosts own** | LLM port resolution and secrets, settings, IDE diagnostics / code navigation, SQLite opener, the repository-context wrapper (passed as a callback receiving `{ repositoryState, workspaceRoot, git }`) |
 | **Failure** | `HostClientOptionsError` with `code` in `invalid_workspace_id`, `invalid_default_mode`, `invalid_sandbox` (scalar options are Zod-validated) |
 
-Helpers: `readSandboxOptionsFromEnv(env)` parses the shared `MITII_SANDBOX*` contract; `bindHostMcp(manager, settings, root)` adapts any MCP manager (`@mitii/mcp` or a host-owned one) to the `HostMcpPort`.
+Helpers: `readSandboxOptionsFromEnv(env)` parses the shared `MITII_SANDBOX*` contract (including `MITII_SANDBOX_LIFECYCLE`); `createHostClient` returns `sandbox.dispose()` / `sandbox.readiness` for session teardown and UI probes; OS isolation is `@mitii/sandbox` (re-exported); `buildHostSandboxPolicy` adds `.mitii/safety.json` glue (see `src/sandbox/README.md`); `bindHostMcp(manager, settings, root)` adapts any MCP manager (`@mitii/mcp` or a host-owned one) to the `HostMcpPort`.
 
 ```ts
 const { client } = await createHostClient({
@@ -206,7 +207,7 @@ client.start(start);
 
 **Semantic retrieval** is off unless the host passes `semanticIndex.enabled` (and a ready embedding profile). When disabled, repository context logs `semantic_index_disabled` and falls back to path-based discovery.
 
-**Memory** persists under `.mitii/memory/facts.json` when `createWorkspaceMemoryStore` is injected. The adapter accepts validated facts and returns validated facts through `query`/`list`; `delete` returns `{ id, deleted, message }`. Mutations read and validate the stored envelope and every row before replacing the file using a same-directory temporary file and rename. A per-instance mutation queue serializes calls through one adapter object; exclusive directory locks coordinate separate instances and processes on the same facts file. `transact` applies a scoped decision and writes its full change set under that same lock.
+**Memory** persists under `.mitii/memory/facts.json` when `createWorkspaceMemoryStore` is injected. Host memory adapters live under `ports/memory/`. Latest `loc:` claims are also written to `operating-map.json` beside the facts. The adapter accepts validated facts and returns validated facts through `query`/`list`; `list` shows current facts only. `delete` returns `{ id, deleted, message }`. Mutations read and validate the stored envelope and every row before replacing the file using a same-directory temporary file and rename. A per-instance mutation queue serializes calls through one adapter object; exclusive directory locks coordinate separate instances and processes on the same facts file. `transact` applies a scoped decision and writes its full change set under that same lock.
 
 A missing file is a cold start. A corrupt or unsupported envelope is an error, never an empty writable store. Supported storage versions are 1 and 2; absent legacy scope/privacy fields retain their existing defaults, and valid date offsets normalize to UTC. Invalid metadata is no longer silently replaced with defaults. Valid rows in a partially damaged envelope remain readable, but commits, deletes, and access updates reject until recovery, including when duplicate IDs or unknown fact fields would otherwise be discarded. Failed write validation never filters a fact out of the replacement envelope.
 
@@ -247,6 +248,7 @@ For recovery, stop writers, preserve a copy of the original file, and restore a 
   checkpoints/             # suspended AgentRunCheckpoint JSON + restore/
     restore/<runId>/       # RestorePoint schemaVersion 1 (undo after mutations)
   memory/facts.json
+  memory/operating-map.json
   skills/<id>/SKILL.md     # workspace overrides (same name wins)
   rules/**/*.md
 ```

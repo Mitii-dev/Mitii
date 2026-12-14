@@ -3,12 +3,17 @@ export {
   MEMORY_SCOPES,
   MEMORY_PRIVACY_LEVELS,
   MEMORY_FACT_TYPES,
+  MEMORY_LANES,
   MEMORY_RETRIEVAL_STATUSES,
   MEMORY_COMMIT_STATUSES,
   MEMORY_OMISSION_REASONS,
   MEMORY_REASON_CODES,
+  MEMORY_REASON,
   MEMORY_ERROR_CODES,
+  MEMORY_MESSAGES,
+  MEMORY_STAGES,
 } from "./constants";
+export type { MemoryReasonCodeConst, MemoryStageName } from "./constants";
 
 export {
   DEFAULT_MEMORY_BUDGET_TOKENS,
@@ -22,14 +27,17 @@ export {
   DEFAULT_EMBED_MAX_CHARS,
 } from "./defaults";
 
-export { MemoryPipeline } from "./pipeline/MemoryPipeline";
-export { MemoryContentPolicy } from "./MemoryContentPolicy";
-export type { MemoryPipelineDependencies } from "./pipeline/MemoryPipeline";
+export { MemoryPipeline } from "./flow/MemoryPipeline";
+export type { MemoryPipelineDependencies } from "./flow/MemoryPipeline";
+export { MemoryContentPolicy } from "./rules/contentPolicy";
+export { MEMORY_THRESHOLDS } from "./rules";
 
 export {
   memoryRetrieveInputSchema,
   memoryCommitInputSchema,
   memoryConsolidateInputSchema,
+  memoryForgetInputSchema,
+  memoryForgetResultSchema,
   memoryScopeSchema,
   memoryPrivacySchema,
   memoryFactSchema,
@@ -41,11 +49,14 @@ export {
   memoryConsolidateResultSchema,
   memoryErrorCodeSchema,
   MemoryError,
+  noopModuleLogger,
 } from "./contracts";
 export type {
   MemoryRetrieveInput,
   MemoryCommitInput,
   MemoryConsolidateInput,
+  MemoryForgetInput,
+  MemoryForgetResult,
   MemoryScope,
   MemoryPrivacy,
   MemoryFact,
@@ -61,6 +72,7 @@ export type {
   MemoryStorePort,
   MemoryIdGeneratorPort,
   MemoryEmbeddingPort,
+  ModuleLoggerPort,
 } from "./contracts";
 
 export { InMemoryMemoryStore, HashMemoryEmbedding } from "./adapters";
@@ -70,7 +82,7 @@ export {
   knowledgeGraphEntitySchema,
   knowledgeGraphRelationSchema,
   knowledgeGraphSchema,
-} from "./graph";
+} from "./adapters/graph";
 export type {
   KnowledgeGraph,
   KnowledgeGraphEntity,
@@ -79,9 +91,15 @@ export type {
   KnowledgeGraphStorePort,
   KnowledgeGraphDeleteEntitiesResult,
   KnowledgeGraphAddObservationsResult,
-} from "./graph";
-export { buildSyntheticMemoryDraft } from "./observe/buildSyntheticMemoryDraft";
+} from "./adapters/graph";
+export {
+  extractUserFacts,
+  extractEpisode,
+  formatMemoryInject,
+} from "./flow/MemoryPublic";
+export type { ExtractedUserFact } from "./flow/MemoryPublic";
+export { buildSyntheticMemoryDraft } from "./flow/steps";
 export type {
   SyntheticObservation,
   SyntheticObservationInput,
-} from "./observe/buildSyntheticMemoryDraft";
+} from "./flow/steps";

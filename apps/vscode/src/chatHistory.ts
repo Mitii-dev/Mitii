@@ -28,6 +28,8 @@ export interface StoredThread {
    * Cleared after a successful agent run that consumed it, or when replaced.
    */
   pendingPlan?: PlanArtifact;
+  /** Workspace-relative markdown path of the saved plan file. */
+  pendingPlanPath?: string;
   /** Strategy for the pending plan, used on Agent handoff. */
   pendingPlanStrategy?: PlanStrategyDecision;
   /** Live working task list for this thread. */
@@ -80,6 +82,9 @@ function normalizeThread(raw: StoredThread): StoredThread {
       ? raw.messages.map((message) => normalizeMessage(message))
       : [],
     ...(pendingPlan ? { pendingPlan } : {}),
+    ...(typeof raw.pendingPlanPath === 'string' && raw.pendingPlanPath.trim()
+      ? { pendingPlanPath: raw.pendingPlanPath.trim() }
+      : {}),
     ...(pendingPlanStrategy ? { pendingPlanStrategy } : {}),
     ...(pendingTaskList ? { pendingTaskList } : {}),
     ...(tokenUsage ? { tokenUsage } : {}),
@@ -184,6 +189,7 @@ export async function appendTurn(
     route?: string | null;
     /** When set, replaces the thread pending plan (plan-mode completion). */
     pendingPlan?: PlanArtifact | null;
+    pendingPlanPath?: string | null;
     /** Strategy for the pending plan, stored with the artifact. */
     pendingPlanStrategy?: PlanStrategyDecision | null;
     /** Drop pending plan after a successful agent handoff. */
@@ -231,6 +237,7 @@ export async function appendTurn(
   if (options.clearPendingPlan) {
     delete thread.pendingPlan;
     delete thread.pendingPlanStrategy;
+    delete thread.pendingPlanPath;
   } else if (options.pendingPlan !== undefined) {
     if (options.pendingPlan === null) {
       delete thread.pendingPlan;
@@ -248,6 +255,14 @@ export async function appendTurn(
       delete thread.pendingPlanStrategy;
     } else {
       thread.pendingPlanStrategy = options.pendingPlanStrategy;
+    }
+  }
+
+  if (options.pendingPlanPath !== undefined) {
+    if (options.pendingPlanPath === null || !options.pendingPlanPath.trim()) {
+      delete thread.pendingPlanPath;
+    } else {
+      thread.pendingPlanPath = options.pendingPlanPath.trim();
     }
   }
 
@@ -286,6 +301,7 @@ export async function clearPendingPlan(
   if (thread?.pendingPlan || thread?.pendingPlanStrategy || thread?.pendingTaskList) {
     delete thread.pendingPlan;
     delete thread.pendingPlanStrategy;
+    delete thread.pendingPlanPath;
     delete thread.pendingTaskList;
     await saveHistory(state, store);
   }

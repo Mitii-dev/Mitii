@@ -204,21 +204,16 @@ describe('workspace package boundaries', () => {
       join(repoRoot, 'apps/cli/src'),
       join(repoRoot, 'apps/vscode/src'),
     ];
-    // Ban the old repo-root / package vault `legacy/` trees. The intentional
-    // compat shim at `engine/v8-engine/legacy/` is allowed.
+    // Ban the old repo-root / package vault `legacy/` trees.
     const legacyImportPatterns = [
       /from ['"].*(?:^|\/)legacy(?:\/|['"])/,
       /from ['"].*(?:^|\/)(?:src\/kernel|src\/interfaces|src\/composition)(?:\/|['"])/,
       /require\(['"].*(?:^|\/)legacy(?:\/|['"])/,
     ] as const;
     for (const root of productRoots) {
-      expect(
-        scanImports(root, legacyImportPatterns).filter(
-          // scanImports uses repo-style `/` paths on every OS; do not use `path.sep`.
-          (line) => !line.includes('/engine/v8-engine/'),
-        ),
-      ).toEqual([]);
+      expect(scanImports(root, legacyImportPatterns)).toEqual([]);
     }
+    expect(existsSync(join(repoRoot, 'packages/v8/src/engine'))).toBe(false);
   });
 
   it('keeps recursive pnpm filters portable across Windows and POSIX shells', () => {

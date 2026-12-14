@@ -26,8 +26,10 @@ export {
   DISCOVERY_VERIFICATION_KINDS,
   DISCOVERY_OBSERVATION_LIMITS,
   discoveryBriefSchema,
+  discoveryReadinessSchema,
   discoveryObservationSchema,
   discoveryFileRefSchema,
+  discoveryListingSchema,
   discoveryTargetSchema,
   discoveryChangeSurfaceSchema,
   discoveryVerificationHintSchema,
@@ -38,9 +40,11 @@ export {
 } from "./input/DiscoveryBrief";
 export type {
   DiscoveryBrief,
+  DiscoveryReadinessStamp,
   DiscoveryObservation,
   DiscoveryParsedObservation,
   DiscoveryFileRef,
+  DiscoveryListing,
   DiscoveryTarget,
   DiscoveryChangeSurface,
   DiscoveryVerificationHint,
@@ -59,6 +63,7 @@ export {
   planVerificationSchema,
   planDimensionsSchema,
   planContextRefSchema,
+  planCapabilitiesSchema,
   planStepRiskLevelSchema,
   planChangeImpactSchema,
   planContextKindSchema,
@@ -75,6 +80,7 @@ export type {
   PlanVerification,
   PlanDimensions,
   PlanContextRef,
+  PlanCapabilities,
 } from "./output/PlanArtifact";
 
 export {
@@ -118,4 +124,3 @@ export type {
 export { PlanningError, planningErrorCodeSchema } from "./errors/PlanningErrors";
 export type { PlanningErrorCode } from "./errors/PlanningErrors";
 
-export type { PlanningLlmPort } from "./ports/PlanningLlmPort";

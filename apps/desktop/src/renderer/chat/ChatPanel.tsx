@@ -3,6 +3,10 @@
 import { type CSSProperties } from 'react';
 import { IconPlus } from '../shell/ActivityIcons.js';
 import { ApprovalCard } from './ApprovalCard.js';
+import {
+  NeedsPlanningCard,
+  agentRunNeedsPlanning,
+} from './NeedsPlanningCard.js';
 import type { AppModel } from '../app/useAppModel.js';
 import { ChatFeed } from './ChatFeed.js';
 import { ChatComposer } from './ChatComposer.js';
@@ -12,11 +16,14 @@ export function ChatPanel({ m }: { m: AppModel }) {
     inCodeMode,
     accent,
     busy,
+    mode,
     onNewChat,
     error,
     suspension,
+    messages,
     onApproveSuspension,
     onDenySuspension,
+    onChallengeSuspension,
     onClarifySuspension,
     onContinueSuspension,
     onStopSuspension,
@@ -48,15 +55,29 @@ export function ChatPanel({ m }: { m: AppModel }) {
 
       <ChatFeed m={m} />
 
+      <NeedsPlanningCard
+        visible={
+          !suspension &&
+          agentRunNeedsPlanning({ mode, busy, messages })
+        }
+      />
+
       {suspension ? (
         <ApprovalCard
           suspension={suspension}
           busy={busy}
+          mode={mode}
           onApprove={onApproveSuspension}
           onDeny={onDenySuspension}
+          onChallenge={onChallengeSuspension}
           onClarify={onClarifySuspension}
           onContinue={onContinueSuspension}
           onStop={onStopSuspension}
+          onOpenPlanFile={(path) => {
+            m.setLayout('code');
+            m.setWorkspaceSide('explorer');
+            m.setOpenPathRequest({ path, view: 'file' });
+          }}
         />
       ) : null}
 

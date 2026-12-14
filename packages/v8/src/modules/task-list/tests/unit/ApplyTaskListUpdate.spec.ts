@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TASK_LIST_SCHEMA_VERSION, TaskListPipeline } from "../../index";
-import { clipTaskTitle } from "../../actions/1-apply-update";
+import { clipTaskTitle } from "../../flow/steps/1-apply-update";
 import { taskListApplyInputSchema, taskListSchema } from "../../contracts";
 
 function seed(pipeline: TaskListPipeline) {
@@ -30,7 +30,7 @@ describe("applyTaskListUpdate", () => {
       taskListApplyInputSchema.parse({
         schemaVersion: 1,
         current,
-        source: "agent",
+        source: "user",
         operation: {
           type: "patch",
           items: [{ id: "two", status: "done" }],
@@ -73,7 +73,7 @@ describe("applyTaskListUpdate", () => {
       taskListApplyInputSchema.parse({
         schemaVersion: 1,
         current,
-        source: "agent",
+        source: "user",
         operation: {
           type: "patch",
           items: [{ id: "three", status: "active" }],
@@ -90,7 +90,7 @@ describe("applyTaskListUpdate", () => {
       taskListApplyInputSchema.parse({
         schemaVersion: 1,
         current,
-        source: "agent",
+        source: "user",
         operation: {
           type: "patch",
           items: [{ id: "one", status: "blocked" }],
@@ -107,7 +107,7 @@ describe("applyTaskListUpdate", () => {
       taskListApplyInputSchema.parse({
         schemaVersion: 1,
         current,
-        source: "agent",
+        source: "user",
         operation: {
           type: "patch",
           items: [
@@ -153,6 +153,73 @@ describe("applyTaskListUpdate", () => {
     );
     expect(result.taskList?.items).toEqual([]);
     expect(result.reasonCodes).toContain("task_list_cleared");
+  });
+
+  it("keeps a runtime-seeded brief when the model replaces it", () => {
+    const current = seed(pipeline);
+    const result = pipeline.apply(
+      taskListApplyInputSchema.parse({
+        schemaVersion: 1,
+        current,
+        source: "agent",
+        operation: {
+          type: "replace",
+          items: [{ id: "clipped", title: "Do the work" }],
+        },
+      }),
+    );
+    expect(result.status).toBe("rejected");
+    expect(result.reasonCodes).toContain("task_list_model_update_ignored");
+  });
+
+  it("keeps plan-backed rows when the model replaces or patches them", () => {
+    const current = taskListSchema.parse({
+      schemaVersion: 1,
+      source: "plan",
+      items: [
+        {
+          id: "change-widget",
+          title: "Change widget behavior",
+          status: "active",
+          sourceRef: "plan-step-1",
+          actionSummary: "Update the widget mapper",
+        },
+        {
+          id: "verify-widget",
+          title: "Verify widget behavior",
+          status: "pending",
+          sourceRef: "plan-step-2",
+        },
+      ],
+    });
+    const replaced = pipeline.apply(
+      taskListApplyInputSchema.parse({
+        schemaVersion: 1,
+        current,
+        source: "agent",
+        operation: {
+          type: "replace",
+          items: [{ id: "clipped", title: "Do the work" }],
+        },
+      }),
+    );
+    expect(replaced.status).toBe("rejected");
+    expect(replaced.reasonCodes).toContain("task_list_model_update_ignored");
+    expect(replaced.taskList).toBeUndefined();
+
+    const patched = pipeline.apply(
+      taskListApplyInputSchema.parse({
+        schemaVersion: 1,
+        current,
+        source: "agent",
+        operation: {
+          type: "patch",
+          items: [{ id: "change-widget", status: "done" }],
+        },
+      }),
+    );
+    expect(patched.status).toBe("rejected");
+    expect(patched.reasonCodes).toContain("task_list_model_update_ignored");
   });
 
   it("preserves plan sourceRef through patches", () => {

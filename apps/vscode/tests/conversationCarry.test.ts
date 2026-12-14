@@ -181,6 +181,20 @@ describe('conversationCarry (VS Code host)', () => {
     expect(
       resolvePlanHandoff({ mode: 'agent', pendingPlan: plan })?.objective,
     ).toBe('Carry plan');
+    expect(
+      resolvePlanHandoff({
+        mode: 'agent',
+        pendingPlan: plan,
+        message: 'add a new test case in frontend unique',
+      }),
+    ).toBeUndefined();
+    expect(
+      resolvePlanHandoff({
+        mode: 'agent',
+        pendingPlan: plan,
+        message: 'Implement the pending plan.',
+      })?.objective,
+    ).toBe('Carry plan');
   });
 
   it('rejects invalid persisted plan shapes', () => {

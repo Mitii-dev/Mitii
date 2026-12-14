@@ -27,9 +27,8 @@ Hosts inject the environment-specific pieces through ports: filesystem, process 
 ```text
 packages/v8/
   src/
-    engine/
-      agent-engine/        Full run orchestration and resume/checkpoint flow
-      tool-runtime/        Granted tool execution and audit records
+    runtime/               Run loop, restore, host contracts, and checkpoints
+    tool-runtime/          Granted tool execution and audit records
     modules/
       request-intake/      Raw request -> UserRequestEnvelope
       request-understanding/
@@ -38,11 +37,11 @@ packages/v8/
       repository-state/    Immutable workspace state publication
       repository-context/  Retrieval, selection, and assembly of context
       planning/            Structured PlanArtifact generation
-      task-list/           Compact live checklist for a run
+      task-list/           Live work brief and phase progress
       prompt-construction/ ModelRequest assembly and budget management
       model-gateway/       Provider-neutral LLM contract and adapters
       skills/              Skill instruction selection
-      memory/              Scoped memory retrieval and commit
+      memory/              Typed memory retrieve, commit, and forget
       code-navigation/     Definition/reference/hover lookup
       change-impact/       Graph-based blast-radius analysis
       review/              Structured code review (prep, findings, SARIF)

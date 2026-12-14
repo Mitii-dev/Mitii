@@ -11,13 +11,13 @@ export { createWorkspaceReviewStore } from '../ports/reviewRecords.js';
 export {
   createWorkspaceMemoryStore,
   FileWorkspaceMemoryStore,
-} from '../ports/memoryStore.js';
-export type { MemoryDeleteResult } from '../ports/memoryStore.js';
+} from '../ports/memory/store.js';
+export type { MemoryDeleteResult } from '../ports/memory/store.js';
 export {
   MemoryStorageError,
   memoryStorageErrorCodeSchema,
-} from '../ports/memoryStoreErrors.js';
-export type { MemoryStorageErrorCode } from '../ports/memoryStoreErrors.js';
+} from '../ports/memory/storeErrors.js';
+export type { MemoryStorageErrorCode } from '../ports/memory/storeErrors.js';
 
 export {
   listWorkspaceMemoriesForView,
@@ -26,24 +26,24 @@ export {
   clearWorkspaceMemories,
   workspaceMemoryScope,
   memoryFactToView,
-} from '../ports/workspaceMemoryUi.js';
-export type { MemoryItemView } from '../ports/workspaceMemoryUi.js';
+} from '../ports/memory/ui.js';
+export type { MemoryItemView } from '../ports/memory/ui.js';
 export {
   createWorkspaceKnowledgeGraph,
   FileWorkspaceKnowledgeGraphStore,
 } from '../ports/knowledgeGraphStore.js';
-export { observeWorkspaceEvent } from '../ports/memoryCapture.js';
+export { observeWorkspaceEvent } from '../ports/memory/capture.js';
 export type {
   ObserveWorkspaceEventInput,
   ObserveWorkspaceEventResult,
-} from '../ports/memoryCapture.js';
+} from '../ports/memory/capture.js';
 export {
   listPendingMemories,
   approvePendingMemory,
   rejectPendingMemory,
   appendPendingMemory,
-} from '../ports/memoryPending.js';
-export type { PendingMemoryDraft } from '../ports/memoryPending.js';
+} from '../ports/memory/pending.js';
+export type { PendingMemoryDraft } from '../ports/memory/pending.js';
 export {
   observeRunToolEvent,
   shouldObserveRunEvent,
@@ -52,27 +52,27 @@ export type {
   MemoryCaptureContext,
   ObservingRunEvent,
 } from '../ports/observeRunEvent.js';
-export { resolveMemoryEmbeddingPort } from '../ports/resolveMemoryEmbedding.js';
+export { resolveMemoryEmbeddingPort } from '../ports/memory/resolveEmbedding.js';
 export {
   FileWorkspaceObservationStore,
   evictOldestObservations,
   MAX_OBSERVATIONS_PER_WORKSPACE,
-} from '../ports/memoryObservations.js';
-export type { MemoryObservation } from '../ports/memoryObservations.js';
+} from '../ports/memory/observations.js';
+export type { MemoryObservation } from '../ports/memory/observations.js';
 export {
   createWorkspaceMemoryLeaseStore,
   FileWorkspaceMemoryLeaseStore,
   MEMORY_LEASE_RESOURCES,
-} from '../ports/memoryLeases.js';
+} from '../ports/memory/leases.js';
 export type {
   MemoryLease,
   MemoryLeaseResource,
   LeaseAcquireResult,
   LeaseReleaseResult,
-} from '../ports/memoryLeases.js';
-export { appendMemoryAudit } from '../ports/memoryAudit.js';
-export type { MemoryAuditEvent } from '../ports/memoryAudit.js';
-export { createMemoryEmbeddingPort } from '../ports/memoryEmbeddingAdapter.js';
+} from '../ports/memory/leases.js';
+export { appendMemoryAudit } from '../ports/memory/audit.js';
+export type { MemoryAuditEvent } from '../ports/memory/audit.js';
+export { createMemoryEmbeddingPort } from '../ports/memory/embedding.js';
 
 export {
   createOptionalSearchPort,

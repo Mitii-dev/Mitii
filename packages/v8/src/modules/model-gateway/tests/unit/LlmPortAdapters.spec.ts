@@ -7,7 +7,7 @@ import {
   modelRequestSchema,
   MODEL_PROVIDER_SUPPORT,
 } from "../../index";
-import type { ModelEvent } from "../../contracts/types";
+import type { ModelEvent } from "../../contracts";
 
 async function collectContent(
   stream: AsyncIterable<ModelEvent>,
@@ -218,6 +218,64 @@ it("openai compatible downgrades forced tool choice and skips unsupported respon
 
   expect(body?.tool_choice).toBe("auto");
   expect(body?.response_format).toBeUndefined();
+});
+
+async function bodyFor(
+  capabilities: Record<string, unknown>,
+  reasoning: { enabled: boolean; effort: "low"; includeInResponse: boolean },
+): Promise<Record<string, unknown> | undefined> {
+  let body: Record<string, unknown> | undefined;
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: "{}" }, finish_reason: "stop" }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+  const port = new OpenAiCompatibleLlmPort({
+    baseUrl: "https://example.test/v1",
+    model: "m",
+    apiKey: "k",
+    fetchImpl,
+    capabilities,
+  });
+  await collectEvents(
+    port.complete({
+      messages: [{ role: "user", content: "ping" }],
+      stream: false,
+      reasoning,
+    }),
+  );
+  return body;
+}
+
+it("openai compatible port sends the provider's reasoning-off fragment when reasoning is disabled", async () => {
+  const off = { enabled: false, effort: "low" as const, includeInResponse: false };
+  const body = await bodyFor(
+    { reasoningOffBody: { thinking: { type: "disabled" } } },
+    off,
+  );
+  expect(body?.thinking).toEqual({ type: "disabled" });
+  expect(body?.include_reasoning).toBeUndefined();
+});
+
+it("openai compatible port sends nothing extra when the provider has no reasoning-off switch", async () => {
+  const off = { enabled: false, effort: "low" as const, includeInResponse: false };
+  const body = await bodyFor({}, off);
+  expect(body?.thinking).toBeUndefined();
+  expect(body?.reasoning).toBeUndefined();
+});
+
+it("openai compatible port does not send the reasoning-off fragment when reasoning is enabled", async () => {
+  const on = { enabled: true, effort: "low" as const, includeInResponse: false };
+  const body = await bodyFor(
+    { reasoningOffBody: { thinking: { type: "disabled" } } },
+    on,
+  );
+  expect(body?.thinking).toBeUndefined();
+  expect(body?.include_reasoning).toBe(true);
 });
 
 it("openai compatible port maps SSE streaming chunks", async () => {

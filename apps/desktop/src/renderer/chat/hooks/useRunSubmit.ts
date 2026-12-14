@@ -8,10 +8,10 @@ import {
   type TaskList,
   resolvePlanHandoff,
   resolvePlanStrategyHandoff,
-  synthesizePlanArtifactFromAnswer,
 } from '../../../shared/planFormat.js';
+import { applyPlanPersistAfterRun } from './applyPlanPersistAfterRun.js';
 import { postHistory, streamPrompt } from '../../api.js';
-import { deriveLiveTokenBudgetPreview } from '@mitii/ui-core';
+import { deriveLiveTokenBudgetPreview, shouldOfferAskPlanHint } from '@mitii/ui-core';
 import { resolveEffectiveContextWindow } from '../../../shared/contextWindow.js';
 import {
   buildConversationCarry,
@@ -28,6 +28,10 @@ import type { useFeedScroll } from './useFeedScroll.js';
 import type { useEngineLifecycle } from '../../shell/hooks/useEngineLifecycle.js';
 import type { useRunStream } from './useRunStream.js';
 import type { useChatPersistence } from './useChatPersistence.js';
+import {
+  extractContinueOffer,
+  stripContinueCtaFromAnswer,
+} from '../../../shared/fileChanges.js';
 import { type ChatMessage, type HistoryThread } from '../chatTypes.js';
 
 export function useRunSubmit(deps: Pick<
@@ -44,9 +48,10 @@ export function useRunSubmit(deps: Pick<
     ReturnType<typeof useChatThreadState>,
     'busy' | 'setBusy' | 'runActiveRef' | 'setSuspension' | 'setReviewDismissed'
     | 'editorContext' | 'messages' | 'setMessages' | 'threadId' | 'setThreadId'
-    | 'setHistory' | 'pendingPlan' | 'pendingPlanStrategy' | 'pendingTaskList'
-    | 'setPendingPlan' | 'setPendingPlanStrategy' | 'setPendingTaskList'
-    | 'setCompletedPlanStepIds' | 'setTokenUsage'
+    | 'setHistory' | 'pendingPlan' | 'pendingPlanPath' | 'pendingPlanStrategy' | 'pendingTaskList'
+    | 'setPendingPlan' | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingTaskList'
+    | 'completedPlanStepIds' | 'setCompletedPlanStepIds'
+    | 'setPendingNextActionPrompt' | 'setPendingAskPlanHint' | 'setTokenUsage'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -66,7 +71,7 @@ export function useRunSubmit(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useRunStream>,
-    'consumeStream' | 'resolveFileChanges'
+    'consumeStream' | 'resolveFileChanges' | 'snapshotDirtyPaths'
   > &
   Pick<
     ReturnType<typeof useChatPersistence>,
@@ -101,12 +106,17 @@ export function useRunSubmit(deps: Pick<
     setThreadId,
     setHistory,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
+    completedPlanStepIds,
     setCompletedPlanStepIds,
+    setPendingNextActionPrompt,
+    setPendingAskPlanHint,
     setTokenUsage,
     setView,
     workspaceInvalidateSeq,
@@ -120,6 +130,7 @@ export function useRunSubmit(deps: Pick<
     ensureDatabaseAccessReady,
     consumeStream,
     resolveFileChanges,
+    snapshotDirtyPaths,
     persistMessages,
   } = deps;
 
@@ -148,6 +159,8 @@ export function useRunSubmit(deps: Pick<
     pilotAutoContinueStreakRef.current = 0;
     setReviewDismissed(false);
     if (!override?.prompt) setInput('');
+    const runStartedAtMs = Date.now();
+    const beforeDirtyPaths = await snapshotDirtyPaths();
 
     const autoPins: string[] = [];
     const toggles = settings.ui.contextToggles;
@@ -229,7 +242,15 @@ export function useRunSubmit(deps: Pick<
         resolvePlanHandoff({
           mode: carryMode,
           pendingPlan,
+          message: prompt,
         });
+      if (carryMode === 'agent' && pendingPlan && !approvedPlan) {
+        setPendingPlan(null);
+        setPendingPlanPath(null);
+        setPendingPlanStrategy(null);
+        setPendingTaskList(null);
+        setCompletedPlanStepIds(new Set());
+      }
       const approvedPlanStrategy =
         override && 'approvedPlanStrategy' in override
           ? override.approvedPlanStrategy ?? undefined
@@ -293,10 +314,20 @@ export function useRunSubmit(deps: Pick<
               ? { approvedPlanStrategy }
               : {}),
             ...(taskList ? { taskList } : {}),
+            ...(completedPlanStepIds.size > 0
+              ? { completedPlanStepIds: [...completedPlanStepIds] }
+              : {}),
+            ...(runMode === 'plan' && pendingPlanPath
+              ? { existingPlanMarkdownPath: pendingPlanPath }
+              : {}),
+            ...(pendingPlanPath ? { savedPlanPath: pendingPlanPath } : {}),
             ...(snap.authToken ? { token: snap.authToken } : {}),
           }),
           assistantId,
-          { formatPlanAnswer: runMode === 'plan' },
+          {
+            formatPlanAnswer: runMode === 'plan',
+            persistDesk: carryMode === 'agent',
+          },
         );
 
       let streamResult: Awaited<ReturnType<typeof runPromptStream>>;
@@ -319,22 +350,68 @@ export function useRunSubmit(deps: Pick<
         activity,
         suspension: nextSuspension,
         mutatedPaths,
+        processMutation,
         tokenUsage: nextUsage,
         plan: resultPlan,
         planStrategy: resultPlanStrategy,
         taskList: resultTaskList,
+        completedPlanStepIds: resultCompletedIds,
+        nextActionPrompt: resultNextActionPrompt,
+        pendingCount: resultPendingCount,
+        status: resultStatus,
       } = streamResult;
 
-      const fileChanges = await resolveFileChanges(mutatedPaths);
-      if (mutatedPaths.length > 0) {
+      const resolvedChanges = await resolveFileChanges(mutatedPaths, {
+        beforePaths: beforeDirtyPaths,
+        sinceMs: runStartedAtMs,
+        includeDirtyDelta:
+          processMutation ||
+          mutatedPaths.length > 0 ||
+          beforeDirtyPaths.length > 0,
+      });
+      const fileChanges = resolvedChanges
+        ? { ...resolvedChanges, runId: assistantId }
+        : mutatedPaths.length > 0
+          ? {
+              runId: assistantId,
+              files: mutatedPaths.map((path) => ({
+                path,
+                status: 'M' as const,
+                additions: 0,
+                deletions: 0,
+              })),
+              totalCount: mutatedPaths.length,
+              totalAdditions: 0,
+              totalDeletions: 0,
+            }
+          : undefined;
+      if (
+        mutatedPaths.length > 0 ||
+        (fileChanges?.totalCount ?? fileChanges?.files.length ?? 0) > 0
+      ) {
         workspaceInvalidateSeq.current += 1;
         setWorkspaceInvalidate({
           seq: workspaceInvalidateSeq.current,
-          paths: mutatedPaths,
+          paths:
+            mutatedPaths.length > 0
+              ? mutatedPaths
+              : (fileChanges?.files.map((file) => file.path) ?? []),
         });
       }
 
-      let finalAssistant = assistant;
+      const offerNextActionPrompt =
+        resultNextActionPrompt ?? extractContinueOffer(assistant);
+      const hasOpenSliceWorkPreview =
+        Boolean(offerNextActionPrompt) ||
+        (typeof resultPendingCount === 'number' && resultPendingCount > 0) ||
+        Boolean(
+          resultTaskList?.items.some(
+            (item) => item.status === 'pending' || item.status === 'active',
+          ),
+        );
+      let finalAssistant = hasOpenSliceWorkPreview
+        ? stripContinueCtaFromAnswer(assistant)
+        : assistant;
       if (!finalAssistant.trim() && !nextSuspension) {
         finalAssistant =
           'No reply from the model. Check Settings → Provider.';
@@ -354,43 +431,27 @@ export function useRunSubmit(deps: Pick<
         ),
       );
 
-      const usedPlanHandoff = Boolean(approvedPlan) && runMode === 'agent';
-      let planPersist:
-        | {
-            pendingPlan?: PlanArtifact | null;
-            pendingPlanStrategy?: PlanStrategyDecision | null;
-            pendingTaskList?: TaskList | null;
-            clearPendingPlan?: boolean;
-          }
-        | undefined;
-
-      // Visible plan UI (PlanFollowStrip / PendingPlanBanner) needs pendingPlan
-      // for both Plan and Agent — Agent used to drop the artifact entirely.
-      const pendingFromRun =
-        resultPlan ??
-        (runMode === 'plan'
-          ? synthesizePlanArtifactFromAnswer(finalAssistant)
-          : undefined);
-
-      if (pendingFromRun) {
-        setPendingPlan(pendingFromRun);
-        setPendingPlanStrategy(resultPlanStrategy ?? null);
-        setPendingTaskList(resultTaskList ?? null);
-        planPersist = {
-          pendingPlan: pendingFromRun,
-          pendingPlanStrategy: resultPlanStrategy ?? null,
-          pendingTaskList: resultTaskList ?? null,
-        };
-      } else if (usedPlanHandoff || override?.clearPendingPlanAfter) {
-        setPendingPlan(null);
-        setPendingPlanStrategy(null);
-        setPendingTaskList(null);
-        setCompletedPlanStepIds(new Set());
-        planPersist = { clearPendingPlan: true };
-      } else if (resultTaskList) {
-        setPendingTaskList(resultTaskList);
-        planPersist = { pendingTaskList: resultTaskList };
-      }
+      const planPersist = applyPlanPersistAfterRun({
+        runMode,
+        resultStatus,
+        approvedPlan: Boolean(approvedPlan),
+        clearPendingPlanAfter: override?.clearPendingPlanAfter,
+        suspensionKind: nextSuspension?.kind,
+        resultPlan,
+        resultPlanStrategy,
+        resultTaskList,
+        resultCompletedIds,
+        resultPendingCount,
+        phaseStatus: undefined,
+        offerNextActionPrompt,
+        finalAssistant,
+        setPendingPlan,
+        setPendingPlanPath,
+        setPendingPlanStrategy,
+        setPendingTaskList,
+        setCompletedPlanStepIds,
+        setPendingNextActionPrompt,
+      });
 
       await persistMessages(
         nextMessages.map((m) =>
@@ -408,6 +469,17 @@ export function useRunSubmit(deps: Pick<
         nextUsage,
         planPersist,
       );
+
+      // Ask-mode planning hint — complex ask → Switch to Plan (host-only).
+      if (
+        runMode === 'ask' &&
+        !nextSuspension &&
+        shouldOfferAskPlanHint({ mode: 'ask', prompt })
+      ) {
+        setPendingAskPlanHint(prompt);
+      } else {
+        setPendingAskPlanHint(null);
+      }
     } catch (err) {
       if (!shouldIgnoreRunError(err, signal)) {
         setError(runErrorMessage(err));
@@ -438,13 +510,17 @@ export function useRunSubmit(deps: Pick<
     mode,
     needsModel,
     pendingPlan,
+    pendingPlanPath,
     pendingPlanStrategy,
     pendingTaskList,
+    completedPlanStepIds,
     pinnedMcpIds,
     pinnedPaths,
     pinnedSkillIds,
     resolveFileChanges,
+    snapshotDirtyPaths,
     scrollToBottom,
+    setPendingAskPlanHint,
     settings.ui.contextToggles,
     snapshot,
     thoroughness,

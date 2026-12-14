@@ -1,10 +1,5 @@
 /**
- * WIRING.md — App.tsx
- * - import { PlanFollowStrip } from './PlanFollowStrip.js'
- * - Mount above composer when an active / pending plan has steps:
- *   <PlanFollowStrip plan={followPlan} running={busy} onOpenPlanFile={openPath} />
- * - Derive `plan` from session pendingPlan / live run plan (flat steps or
- *   flatten PlanArtifact phases → steps with status).
+ * Compact phase line during plan execute.
  */
 
 import { useState, type CSSProperties } from 'react';
@@ -14,6 +9,8 @@ export type PlanFollowStepStatus =
   | 'active'
   | 'done'
   | 'skipped'
+  | 'paused'
+  | 'blocked'
   | string;
 
 export interface PlanFollowStep {
@@ -34,6 +31,13 @@ export interface PlanFollowStripProps {
   plan: PlanFollowView | null;
   running?: boolean;
   onOpenPlanFile?: (path: string) => void;
+  onContinueNext?: () => void;
+  onSendSelectedToNewAgent?: (steps: PlanFollowStep[]) => void;
+  onDismiss?: () => void;
+}
+
+export function stepSelectable(status: PlanFollowStepStatus): boolean {
+  return status !== 'done' && status !== 'skipped';
 }
 
 interface CurrentPlanStep {
@@ -43,21 +47,19 @@ interface CurrentPlanStep {
   complete: boolean;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  active: 'Running',
-  done: 'Done',
-  pending: 'Queued',
-  skipped: 'Skipped',
-};
-
-function currentPlanStep(
+export function currentPlanStep(
   plan: PlanFollowView | null,
   _running = false,
 ): CurrentPlanStep | null {
   const steps = plan?.steps ?? [];
   if (steps.length === 0) return null;
 
-  const activeIndex = steps.findIndex((step) => step.status === 'active');
+  const activeIndex = steps.findIndex(
+    (step) =>
+      step.status === 'active' ||
+      step.status === 'paused' ||
+      step.status === 'blocked',
+  );
   if (activeIndex >= 0) {
     return {
       step: steps[activeIndex]!,
@@ -79,79 +81,87 @@ function currentPlanStep(
     };
   }
 
-  let doneIndex = -1;
-  for (let index = steps.length - 1; index >= 0; index -= 1) {
-    if (steps[index]?.status === 'done') {
-      doneIndex = index;
-      break;
-    }
-  }
-  if (doneIndex >= 0) {
-    return {
-      step: steps[doneIndex]!,
-      index: doneIndex,
-      total: steps.length,
-      complete: steps.every((step) => step.status === 'done'),
-    };
-  }
+  return {
+    step: steps[steps.length - 1]!,
+    index: steps.length - 1,
+    total: steps.length,
+    complete: steps.every(
+      (step) => step.status === 'done' || step.status === 'skipped',
+    ),
+  };
+}
 
-  return null;
+/** Continue only for paused or blocked phase walls. */
+export function planFollowNeedsContinue(
+  plan: PlanFollowView | null,
+  running = false,
+): boolean {
+  const current = currentPlanStep(plan, running);
+  return Boolean(
+    !running &&
+      current &&
+      !current.complete &&
+      (current.step.status === 'paused' || current.step.status === 'blocked'),
+  );
 }
 
 export function PlanFollowStrip({
   plan,
   running = false,
   onOpenPlanFile,
+  onContinueNext,
 }: PlanFollowStripProps) {
-  const stepCount = plan?.steps?.length ?? 0;
-  // Long plans start collapsed so they don't bury the composer / Approve.
-  const [expanded, setExpanded] = useState(() => stepCount > 0 && stepCount <= 6);
+  const [expanded, setExpanded] = useState(false);
   const current = currentPlanStep(plan, running);
   if (!plan) return null;
+  if (!running && current?.complete) return null;
 
   const steps = plan.steps ?? [];
-  const totalSteps = steps.length;
-  const completedSteps = steps.filter((step) => step.status === 'done').length;
-  const statusText = current?.complete ? 'Done' : running ? 'Running' : 'Ready';
-  const showLoader = running && !current?.complete;
-  const headingText = current?.complete
-    ? 'Plan complete'
-    : running && completedSteps === 0
-      ? 'Starting plan'
-      : running
-        ? 'Following plan'
-        : 'Plan ready';
-  const fallbackTitle = plan.objective || plan.title || 'Plan';
-  const currentIsRunning =
-    current &&
-    !current.complete &&
-    (current.step.status === 'active' ||
-      (running &&
-        current.step.status !== 'done' &&
-        current.step.status !== 'skipped'));
-  const activeStepId = currentIsRunning ? current.step.id : null;
+  const showContinue =
+    !running &&
+    Boolean(onContinueNext) &&
+    (current?.step.status === 'paused' || current?.step.status === 'blocked');
+  const stateLabel =
+    current?.step.status === 'paused'
+      ? 'Paused'
+      : current?.step.status === 'blocked'
+        ? 'Blocked'
+        : null;
 
   return (
     <section
       className="plan-follow-strip"
-      aria-label="Current plan step"
-      style={{ '--plan-follow-accent': '#f59e0b' } as CSSProperties}
+      aria-label="Current plan phase"
+      style={{ '--plan-follow-accent': 'var(--mitii-accent)' } as CSSProperties}
     >
       <div className="plan-follow-strip__top">
         <div className="plan-follow-strip__heading">
-          <span className="plan-follow-strip__eyebrow">{headingText}</span>
-          <span className="plan-follow-strip__progress">
-            {completedSteps} of {totalSteps} done
+          <span className="plan-follow-strip__mark" aria-hidden>
+            ●
           </span>
+          <span className="plan-follow-strip__count">
+            {current ? `${current.index + 1}/${current.total}` : `${steps.length}`}
+          </span>
+          <span className="plan-follow-strip__title">
+            {current ? current.step.title : plan.objective || plan.title || 'Plan'}
+          </span>
+          {stateLabel ? (
+            <span
+              className={`plan-follow-strip__state plan-follow-strip__state--${current?.step.status}`}
+            >
+              {stateLabel}
+            </span>
+          ) : null}
         </div>
         <div className="plan-follow-strip__actions">
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-ghost plan-follow-strip__chevron"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
+            aria-label={expanded ? 'Collapse phases' : 'Expand phases'}
           >
-            {expanded ? 'Collapse' : 'Expand'}
+            {expanded ? '⌃' : '⌄'}
           </button>
           {plan.savedPlanPath && onOpenPlanFile ? (
             <button
@@ -159,53 +169,37 @@ export function PlanFollowStrip({
               className="btn-ghost"
               onClick={() => onOpenPlanFile(plan.savedPlanPath!)}
               title={`Open ${plan.savedPlanPath}`}
+              aria-label="Open plan"
             >
-              Location
+              ↗
             </button>
           ) : null}
         </div>
       </div>
-      <div className="plan-follow-strip__step">
-        {current ? (
-          <span className="plan-follow-strip__count">
-            {current.complete
-              ? `Finished step ${current.index + 1} of ${current.total}`
-              : `Now on step ${current.index + 1} of ${current.total}`}
-          </span>
-        ) : (
-          <span className="plan-follow-strip__count">
-            {totalSteps} step{totalSteps === 1 ? '' : 's'}
-          </span>
-        )}
-        <span className="plan-follow-strip__title">
-          {current ? current.step.title : fallbackTitle}
-        </span>
-        <span
-          className={`plan-follow-strip__state plan-follow-strip__state--${current?.complete ? 'done' : 'following'}`}
-        >
-          {statusText}
-        </span>
-        {showLoader ? (
-          <span className="plan-follow-strip__loader" aria-hidden />
-        ) : null}
-      </div>
+      {showContinue ? (
+        <div className="plan-follow-strip__cta">
+          <button type="button" className="btn-primary" onClick={onContinueNext}>
+            Continue
+          </button>
+        </div>
+      ) : null}
       {expanded && steps.length > 0 ? (
         <ol className="plan-follow-strip__steps">
           {steps.map((step, index) => (
             <li
               key={step.id}
-              className={`plan-follow-strip__steps-item plan-follow-strip__steps-item--${
-                activeStepId === step.id ? 'active' : step.status
-              }`}
-              aria-current={activeStepId === step.id ? 'step' : undefined}
+              className={`plan-follow-strip__steps-item plan-follow-strip__steps-item--${step.status}`}
+              aria-current={step.status === 'active' ? 'step' : undefined}
             >
               <span className="plan-follow-strip__steps-index">{index + 1}</span>
               <span className="plan-follow-strip__steps-title">{step.title}</span>
-              <span className="plan-follow-strip__steps-status">
-                {activeStepId === step.id
-                  ? 'Running'
-                  : (STATUS_LABELS[step.status] ?? step.status)}
-              </span>
+              {step.status === 'done' ? (
+                <span className="plan-follow-strip__steps-status">Done</span>
+              ) : step.status === 'paused' || step.status === 'blocked' ? (
+                <span className="plan-follow-strip__steps-status">
+                  {step.status === 'paused' ? 'Paused' : 'Blocked'}
+                </span>
+              ) : null}
             </li>
           ))}
         </ol>

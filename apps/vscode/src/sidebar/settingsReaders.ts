@@ -236,10 +236,19 @@ export function readUiSettings(
       },
     },
   });
+  const storedDefaultMode = cfg.get<string>('ui.defaultMode');
+  const defaultMode =
+    storedDefaultMode === 'ask' ||
+    storedDefaultMode === 'plan' ||
+    storedDefaultMode === 'agent'
+      ? storedDefaultMode
+      : ('ask' as const);
+
   return {
     showReasoning: cfg.get<boolean>('ui.showReasoning') ?? true,
     reasoningPreviewMaxChars:
       cfg.get<number>('ui.reasoningPreviewMaxChars') ?? 8000,
+    defaultMode,
     depth: legacyDepth,
     effort: normalized.effort,
     intensityOverrides: normalized.intensityOverrides,

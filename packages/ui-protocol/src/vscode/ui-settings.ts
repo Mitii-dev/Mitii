@@ -145,9 +145,18 @@ export type RunBudgetSettingsSnapshot = z.infer<
   typeof RunBudgetSettingsSnapshotSchema
 >;
 
+/** G7 — new-chat composer default (Ask / Plan / Agent only). */
+export const ComposerDefaultModeSchema = z.enum(['ask', 'plan', 'agent']);
+export type ComposerDefaultMode = z.infer<typeof ComposerDefaultModeSchema>;
+
 export const UiSettingsSnapshotSchema = z.object({
   showReasoning: z.boolean(),
   reasoningPreviewMaxChars: z.number(),
+  /**
+   * G7 — composer mode for new chats / bootstrap.
+   * Prefer plan for complex-work habit; default ask for safety.
+   */
+  defaultMode: ComposerDefaultModeSchema.default('ask'),
   depth: AgentUiDepthSchema,
   /** Working-set overlay: loop/mutation/repair caps. Default medium. */
   effort: AgentUiEffortSchema,

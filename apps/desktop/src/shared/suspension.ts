@@ -21,13 +21,18 @@ export interface DesktopSuspension {
   kind: SuspensionKind;
   rationale: string;
   clarificationPrompt?: string;
+  /** Why clarification_required fired (hollow_plan, scope_fork, …). */
+  clarifyOrigin?: string;
   clarificationOptions?: ClarificationOption[];
   continuePrompt?: string;
   planText?: string;
+  /** Workspace-relative markdown path under `.mitii/plans/` when saved. */
+  savedPlanPath?: string;
   /** Structured plan when kind is plan_approval_required. */
   plan?: {
     objective: string;
     steps: Array<{ id: string; title: string; detail?: string }>;
+    phaseCount?: number;
   };
   approval?: {
     approvalId: string;
@@ -130,6 +135,7 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
     planText = parts.length > 0 ? parts.join('\n') : undefined;
 
     const steps: NonNullable<DesktopSuspension['plan']>['steps'] = [];
+    const phaseCount = Array.isArray(p.phases) ? p.phases.length : undefined;
     if (Array.isArray(p.phases)) {
       for (const phaseRaw of p.phases) {
         if (!phaseRaw || typeof phaseRaw !== 'object') continue;
@@ -148,7 +154,7 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
               typeof step.id === 'string' && step.id.trim()
                 ? step.id
                 : `step-${steps.length + 1}`,
-            title: `${phaseName}: ${intent}`,
+            title: `${phaseName}: ${intent.replace(/^phase\s*\d+(?:\s+verif(?:y|ication))?\s*[—:\-–]\s*/i, "").trim() || intent}`,
             ...(typeof step.actionSummary === 'string'
               ? { detail: step.actionSummary }
               : {}),
@@ -165,9 +171,14 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
           steps.length > 0
             ? steps
             : [{ id: 'objective', title: objective ?? 'Plan' }],
+        ...(typeof phaseCount === 'number' ? { phaseCount } : {}),
       };
     }
   }
+
+  const savedPlanPath =
+    asString(s.savedPlanPath) ??
+    asString((record as { savedPlanPath?: unknown }).savedPlanPath);
 
   return {
     runId,
@@ -176,11 +187,15 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
     ...(asString(s.clarificationPrompt)
       ? { clarificationPrompt: asString(s.clarificationPrompt) }
       : {}),
+    ...(asString(s.clarifyOrigin)
+      ? { clarifyOrigin: asString(s.clarifyOrigin) }
+      : {}),
     ...(clarificationOptions?.length ? { clarificationOptions } : {}),
     ...(asString(s.continuePrompt)
       ? { continuePrompt: asString(s.continuePrompt) }
       : {}),
     ...(planText ? { planText } : {}),
+    ...(savedPlanPath ? { savedPlanPath } : {}),
     ...(planView ? { plan: planView } : {}),
     ...(approval ? { approval } : {}),
     ...(grantExpansion ? { grantExpansion } : {}),

@@ -1,0 +1,235 @@
+/**
+ * Persist TaskList + handoffs after mutate settle (S11-TASK).
+ */
+
+import {
+  commandLineSatisfies,
+  mergeMutationEvidence,
+  mutationEvidencePaths,
+  taskNeedsVerifyEvidence,
+  type TaskList,
+} from "../../../modules/task-list";
+import type { TaskHandoffNote } from "../../contracts/handoff/TaskHandoffNote";
+import {
+  mayChangeWorkspace,
+  type ToolEffectClass,
+} from "../../tools/ClassifyToolEffect";
+import { innermostCommandArgv } from "../../../tool-runtime";
+import { settleActiveTask } from "../campaign/SettleActiveTask";
+import {
+  MAX_RECORDED_COMMAND_RUNS,
+  persistSettleResult,
+  type ActiveTaskEvidence,
+} from "./ActiveTaskEvidence";
+import { detectEnvironmentDenial } from "./EnvironmentDenial";
+import { extractChangedPathsFromToolArgs } from "./ExtractChangedPathsFromToolArgs";
+import { extractMutationEvidenceFromToolArgs } from "./ExtractMutationEvidenceFromToolArgs";
+
+const COMMAND_TOOLS = new Set(["run_command", "run_readonly_command"]);
+
+export function applyTaskSettleToStore(input: {
+  store: {
+    getSlice: <T>(key: string) => T | undefined;
+    setSlice: (key: string, value: unknown) => void;
+  };
+  args: unknown;
+  effect: ToolEffectClass;
+  status: "succeeded" | "failed";
+  toolId?: string;
+  output?: unknown;
+}): string[] {
+  if (input.status === "succeeded" && (input.effect === "read" || input.effect === "mutate")) {
+    const paths = extractChangedPathsFromToolArgs(input.args, input.toolId);
+    const mutations =
+      input.effect === "mutate"
+        ? extractMutationEvidenceFromToolArgs(input.args, input.toolId)
+        : [];
+    if (paths.length > 0 || mutations.length > 0) {
+      const prior =
+        input.store.getSlice<ActiveTaskEvidence>("activeTaskEvidence") ?? {
+          read: [],
+          written: [],
+          mutations: [],
+          commands: [],
+        };
+      input.store.setSlice("activeTaskEvidence", {
+        ...prior,
+        read:
+          input.effect === "read"
+            ? [...new Set([...(prior.read ?? []), ...paths])].slice(-32)
+            : (prior.read ?? []),
+        written:
+          input.effect === "mutate"
+            ? [...new Set([...(prior.written ?? []), ...paths])].slice(-64)
+            : (prior.written ?? []),
+        mutations:
+          input.effect === "mutate"
+            ? mergeMutationEvidence(prior.mutations, mutations).slice(-64)
+            : (prior.mutations ?? []),
+      });
+    }
+  }
+
+  const run = recordCommandRun({
+    ...input,
+    mayChangeWorkspace: mayChangeWorkspace(input.effect),
+  });
+  const verifyCodes = settleActiveVerifyFromCommand(input, run);
+  if (verifyCodes) return verifyCodes;
+
+  if (input.effect !== "mutate" || input.status !== "succeeded") {
+    return [];
+  }
+  const taskList = input.store.getSlice<TaskList>("taskList");
+  if (!taskList) return [];
+
+  const mutations = extractMutationEvidenceFromToolArgs(input.args, input.toolId);
+  const changedPaths = mutationEvidencePaths(mutations);
+  const evidence =
+    input.store.getSlice<ActiveTaskEvidence>("activeTaskEvidence") ?? {};
+  const writtenPaths = evidence.written ?? [];
+  const priorMutations = evidence.mutations ?? [];
+  const priorPaths = [
+    ...(input.store.getSlice<string[]>("changedFiles") ?? []),
+    ...(input.store.getSlice<string[]>("mutatedPaths") ?? []),
+  ];
+  const handoffs = input.store.getSlice<TaskHandoffNote[]>("taskHandoffs");
+  const result = settleActiveTask({
+    taskList,
+    handoffs,
+    mutations,
+    changedPaths,
+    writtenPaths,
+    priorPaths,
+    priorMutations,
+    editsLanded: mutations.length > 0 || changedPaths.length > 0,
+    store: input.store,
+  });
+  persistSettleResult(input.store, result);
+  return result.reasonCodes;
+}
+
+type CommandRun = {
+  commandLine: string;
+  programLine?: string;
+  exitCode: number | null;
+};
+
+/** Record every finished command so verification claims can be checked. */
+function recordCommandRun(input: {
+  store: {
+    getSlice: <T>(key: string) => T | undefined;
+    setSlice: (key: string, value: unknown) => void;
+  };
+  args: unknown;
+  toolId?: string;
+  output?: unknown;
+  /** The tool class can change workspace state (program execution). */
+  mayChangeWorkspace: boolean;
+}): CommandRun | undefined {
+  if (!input.toolId || !COMMAND_TOOLS.has(input.toolId)) return undefined;
+  const commandLine = commandLineFrom(input.args, input.output);
+  const exitCode = commandExitCode(input.output);
+  if (!commandLine || exitCode === undefined) return undefined;
+  const programLine = programLineFrom(input.args, input.output, commandLine);
+  const environmentDenied =
+    exitCode !== 0 ? detectEnvironmentDenial(input.output) : undefined;
+  const prior =
+    input.store.getSlice<ActiveTaskEvidence>("activeTaskEvidence") ?? {};
+  input.store.setSlice("activeTaskEvidence", {
+    ...prior,
+    commands: [
+      ...(prior.commands ?? []),
+      {
+        commandLine,
+        ...(programLine ? { programLine } : {}),
+        exitCode,
+        ...(input.mayChangeWorkspace ? { mayChangeWorkspace: true } : {}),
+        ...(environmentDenied ? { environmentDenied } : {}),
+      },
+    ].slice(-MAX_RECORDED_COMMAND_RUNS),
+  });
+  return { commandLine, ...(programLine ? { programLine } : {}), exitCode };
+}
+
+/** The program an interpreter wrapper runs, when it differs from the line. */
+function programLineFrom(
+  args: unknown,
+  output: unknown,
+  commandLine: string,
+): string | undefined {
+  for (const source of [args, output]) {
+    const argv = (source as { argv?: unknown } | null | undefined)?.argv;
+    if (!Array.isArray(argv)) continue;
+    const parts = argv.filter((part): part is string => typeof part === "string");
+    if (parts.length === 0) continue;
+    const inner = innermostCommandArgv(parts).join(" ");
+    return inner !== commandLine ? inner : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Close the active verification row when the command it declares passes.
+ * Rows that declare no runnable command settle through `record_phase_outcome`.
+ */
+function settleActiveVerifyFromCommand(
+  input: {
+    store: {
+      getSlice: <T>(key: string) => T | undefined;
+      setSlice: (key: string, value: unknown) => void;
+    };
+  },
+  run: CommandRun | undefined,
+): string[] | undefined {
+  if (!run || run.exitCode !== 0) return undefined;
+  const taskList = input.store.getSlice<TaskList>("taskList");
+  const active = taskList?.items.find((item) => item.status === "active");
+  if (!taskList || !active || !taskNeedsVerifyEvidence(active)) return undefined;
+  const verify = active.verify;
+  const lines = run.programLine ? [run.commandLine, run.programLine] : [run.commandLine];
+  if (!verify || !lines.some((line) => commandLineSatisfies(line, verify))) {
+    return undefined;
+  }
+
+  const handoffs = input.store.getSlice<TaskHandoffNote[]>("taskHandoffs");
+  const result = settleActiveTask({
+    taskList,
+    handoffs,
+    verifyPassed: true,
+    doneSummary: "Phase verification passed",
+    store: input.store,
+  });
+  persistSettleResult(input.store, result);
+  return result.reasonCodes;
+}
+
+function commandLineFrom(args: unknown, output: unknown): string | undefined {
+  for (const source of [args, output]) {
+    if (!source || typeof source !== "object") continue;
+    const record = source as { argv?: unknown; command?: unknown };
+    if (Array.isArray(record.argv)) {
+      const parts = record.argv.filter(
+        (part): part is string => typeof part === "string",
+      );
+      if (parts.length > 0) return parts.join(" ");
+    }
+    if (typeof record.command === "string" && record.command.trim()) {
+      return record.command.trim();
+    }
+  }
+  return undefined;
+}
+
+/** `null` = the run produced no exit status (stopped at its time limit). */
+function commandExitCode(output: unknown): number | null | undefined {
+  if (!output || typeof output !== "object") return undefined;
+  const record = output as { exitCode?: unknown; result?: unknown };
+  if (typeof record.exitCode === "number") return record.exitCode;
+  if (record.exitCode === null) return null;
+  if (record.result && typeof record.result === "object") {
+    const nested = (record.result as { exitCode?: unknown }).exitCode;
+    if (typeof nested === "number") return nested;
+  }
+  return undefined;
+}

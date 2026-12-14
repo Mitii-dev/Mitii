@@ -1,3 +1,5 @@
+import { extractConvergeOffer } from '@mitii/ui-core';
+import { resolveCampaignSurface, type AgentMode } from '@mitii/sdk';
 import {
   appendTurn,
   loadCheckpoints,
@@ -17,8 +19,10 @@ import { runEventToActivity } from '../hostAsk.js';
 import { planViewFromArtifact } from '../planView.js';
 import { savePlanToWorkspace } from '../planStore.js';
 import type { WebviewToHostMessage } from '../protocol.js';
+import { formatRunOffer } from '../runReport.js';
 import { saveTaskListToWorkspace } from '../taskStore.js';
 import type { SidebarContext } from './context.js';
+import { runOfferForWebview } from './runOfferView.js';
 import { resolvePendingFixFindings } from './reviewFindingsSync.js';
 import {
   formatDiagramCarryMarkdown,
@@ -84,7 +88,6 @@ export async function finalizeRun(
   ctx.session.lastAssistantText = assistantText;
   ctx.session.liveStreamText = '';
   const resultPlan = outcome.result.plan;
-  const usedPlanHandoff = Boolean(approvedPlan);
   let savedPlanPath: string | undefined;
   if (resultPlan) {
     const root = ctx.effectiveRoot();
@@ -110,25 +113,53 @@ export async function finalizeRun(
       }
     }
   }
+  const planProgress = outcome.result.progress
+    ? {
+        ...(outcome.result.progress.activePhaseId
+          ? { activePhaseId: outcome.result.progress.activePhaseId }
+          : {}),
+        ...(outcome.result.progress.completedPhaseIds
+          ? { completedPhaseIds: outcome.result.progress.completedPhaseIds }
+          : {}),
+        ...(outcome.result.progress.phaseStatus
+          ? { phaseStatus: outcome.result.progress.phaseStatus }
+          : {}),
+        ...(outcome.result.progress.phases
+          ? { phases: outcome.result.progress.phases }
+          : {}),
+      }
+    : undefined;
   const plan =
     message.mode === 'plan'
-      ? planViewFromArtifact(resultPlan, { savedPlanPath }) ??
+      ? planViewFromArtifact(resultPlan, { savedPlanPath, progress: planProgress }) ??
         planFromAnswer(message.mode, answer)
       : approvedPlan
         ? planViewFromArtifact(approvedPlan, {
             savedPlanPath,
+            progress: planProgress,
           })
         : resultPlan
           ? planViewFromArtifact(resultPlan, {
               savedPlanPath,
+              progress: planProgress,
             })
           : null;
-  if (outcome.result.taskList) {
+  const engineMode: AgentMode =
+    message.mode === 'plan' || message.mode === 'agent'
+      ? message.mode
+      : message.mode === 'database'
+        ? 'ask'
+        : 'ask';
+  const campaignSurface = resolveCampaignSurface({
+    mode: engineMode,
+    ...(message.mode === 'review' ? { uiMode: 'review' as const } : {}),
+    ...(message.mode === 'database' ? { uiMode: 'database' as const } : {}),
+    taskList: outcome.result.taskList,
+    nextAction: outcome.result.nextAction,
+  });
+  if (outcome.result.taskList && campaignSurface.allowPersistDesk) {
     const root = ctx.effectiveRoot();
-    const isDiscoveryTask =
-      outcome.result.taskList.purpose === 'discovery' ||
-      outcome.result.taskList.source === 'discovery';
-    if (root && !isDiscoveryTask) {
+    if (root) {
       try {
         const saved = saveTaskListToWorkspace({
           workspaceRoot: root,
@@ -142,6 +173,9 @@ export async function finalizeRun(
         );
       }
     }
+  }
+  for (const line of formatRunOffer(outcome.result, engineMode)) {
+    ctx.channel.appendLine(line);
   }
 
   const changeRoot = ctx.effectiveRoot();
@@ -168,12 +202,33 @@ export async function finalizeRun(
   ]);
   ctx.session.pendingMcpAppEvents = [];
 
+  const phasePausedOrBlocked =
+    planProgress?.phaseStatus === 'paused' ||
+    planProgress?.phaseStatus === 'blocked';
+  const openCampaignWork = Boolean(
+    outcome.result.taskList?.items.some(
+      (item: { status: string }) =>
+        item.status === 'pending' ||
+        item.status === 'active' ||
+        item.status === 'blocked',
+    ),
+  );
+  const phaseStillOpen =
+    phasePausedOrBlocked ||
+    openCampaignWork ||
+    planProgress?.phaseStatus === 'running';
   const pendingPlanForUi =
     message.mode === 'plan' && resultPlan && plan
       ? plan
-      : usedPlanHandoff && outcome.result.status === 'completed'
+      : message.mode === 'agent' &&
+          outcome.result.status === 'completed' &&
+          !phaseStillOpen
         ? null
-        : undefined;
+        : message.mode === 'agent' && phaseStillOpen
+          ? plan
+          : undefined;
+
+  const convergeOffer = extractConvergeOffer(outcome.result);
 
   ctx.post({
     type: 'run.result',
@@ -186,6 +241,8 @@ export async function finalizeRun(
     ...(pendingPlanForUi !== undefined
       ? { pendingPlan: pendingPlanForUi }
       : {}),
+    ...(convergeOffer ? { converge: convergeOffer } : {}),
+    offer: runOfferForWebview(campaignSurface),
   });
 
   if (persistedFileChanges && runId && ctx.session.activeFileChangeSnapshot) {
@@ -213,12 +270,24 @@ export async function finalizeRun(
       ? {
           pendingPlan: resultPlan,
           pendingPlanStrategy: outcome.result.planStrategy ?? null,
+          ...(savedPlanPath ? { pendingPlanPath: savedPlanPath } : {}),
         }
       : {}),
-    ...(usedPlanHandoff && outcome.result.status === 'completed'
+    ...(message.mode === 'agent' &&
+    outcome.result.status === 'completed' &&
+    !phaseStillOpen
       ? { clearPendingPlan: true }
       : {}),
-    pendingTaskList: outcome.result.taskList ?? null,
+    ...(message.mode === 'agent' && phaseStillOpen && resultPlan
+      ? {
+          pendingPlan: resultPlan,
+          pendingPlanStrategy: outcome.result.planStrategy ?? null,
+          ...(savedPlanPath ? { pendingPlanPath: savedPlanPath } : {}),
+        }
+      : {}),
+    pendingTaskList: campaignSurface.allowPersistDesk
+      ? (outcome.result.taskList ?? null)
+      : null,
     tokenUsage: ctx.tokens.usage,
   });
   ctx.session.activeThreadId = store.activeThreadId;

@@ -53,9 +53,48 @@ describe('formatPlanAsMarkdown', () => {
   it('renders headings and write targets', () => {
     const md = formatPlanAsMarkdown(samplePlan());
     expect(md).toContain('# Add platform session interface');
-    expect(md).toContain('## Plan');
-    expect(md).toContain('### 1. Change');
+    expect(md).toContain('## Phases');
+    expect(md).toContain('### Phase 1 — Change');
     expect(md).toContain('`test/shared/session/BaseSession.ts`');
+    expect(md).toContain('## Rules');
+    expect(md).toContain('Common interface');
+    expect(md).not.toContain('Discovery readiness');
+  });
+
+  it('omits a linear Mermaid phase flowchart', () => {
+    const plan = samplePlan();
+    plan.phases.push({
+      id: 'phase-2',
+      name: 'Verify',
+      purpose: 'Prove',
+      dependencies: ['phase-1'],
+      successCriteria: ['green'],
+      steps: [
+        {
+          id: 'step-2',
+          intent: 'Run checks',
+          targetRefs: [],
+          actionSummary: 'tsc',
+          expectedOutcome: 'pass',
+          riskLevel: 'low' as const,
+        },
+      ],
+    });
+    const md = formatPlanAsMarkdown(plan);
+    expect(md).not.toContain('## Flow');
+  });
+
+  it('labels verification rows by what the command proves', () => {
+    const plan = samplePlan();
+    plan.verification = {
+      checks: [],
+      manualQa: [],
+      commands: ['pnpm test', 'pnpm case:validate'],
+    };
+    const md = formatPlanAsMarkdown(plan);
+    expect(md).toContain('| Tests | `pnpm test` |');
+    expect(md).toContain('| Schema validation | `pnpm case:validate` |');
+    expect(md).not.toContain('| Verification |');
   });
 });
 

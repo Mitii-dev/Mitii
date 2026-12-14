@@ -23,7 +23,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
     }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
+      planningDepth: "none",
       maximumWorkspaceEffect: "write",
       forbidVisiblePlan: true,
     },
@@ -44,7 +44,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
     }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
+      planningDepth: "none",
       forbidVisiblePlan: true,
     },
   },
@@ -65,7 +65,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
     }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
+      planningDepth: "visible",
       maximumWorkspaceEffect: "write",
     },
   },
@@ -150,7 +150,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
     }),
     expected: {
       route: "execute",
-      planningDepth: "internal",
+      planningDepth: "none",
       forbidVisiblePlan: true,
     },
   },
@@ -171,7 +171,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
       },
     }),
     expected: {
-      route: "repository_answer",
+      route: "answer",
       maximumWorkspaceEffect: "read",
       planningDepth: "none",
     },
@@ -193,7 +193,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
       },
     }),
     expected: {
-      route: "repository_answer",
+      route: "answer",
       maximumWorkspaceEffect: "read",
     },
   },

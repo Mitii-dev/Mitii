@@ -69,7 +69,9 @@ export function formatRunEventLine(event: RunEvent): string | undefined {
       return `[prompt] ${parts.join(' ')}`;
     }
     case 'task_list_updated':
-      return `[tasks] ${event.completedCount}/${event.totalCount} complete`;
+      return event.phases?.length
+        ? `[phase] ${event.phases.filter((phase: { status: string }) => phase.status === 'done').length}/${event.phases.length} ${event.phaseStatus ?? 'running'}`
+        : `[phase] ${event.phaseStatus ?? 'running'}`;
     case 'evidence_updated':
       return `[evidence] issues=${event.evidence.issues.length} ledger=${event.evidence.ledger.length}${event.evidence.finalStopReason ? ` stop=${event.evidence.finalStopReason}` : ''}`;
     case 'repo_build_state_captured':

@@ -1,5 +1,6 @@
 /** Composition root for desktop UI state: wires feature hooks in dependency order. */
 
+import { useEffect, useRef } from 'react';
 import { useShellUiState } from '../shell/hooks/useShellUiState.js';
 import { useEngineSnapshot } from '../shell/hooks/useEngineSnapshot.js';
 import { useComposerState } from '../chat/hooks/useComposerState.js';
@@ -51,12 +52,44 @@ export function useAppModel() {
   const g17 = useWorkspaceSwitch({ ...g3, ...g1, ...g0, ...g14, ...g10 });
   const g18 = useMentionSuggest({ ...g2, ...g1, ...g5 });
   const g19 = useSettingsActions({ ...g1, ...g3, ...g10, ...g5, ...g0 });
-  const g20 = useModeChange({ ...g2, ...g1, ...g19, ...g10 });
-  const g21 = useThreadActions({ ...g14, ...g3, ...g13, ...g1, ...g0 });
+  const g20 = useModeChange({ ...g2, ...g1, ...g19, ...g10, ...g3 });
+  const hydratedDefaultMode = useRef(false);
+  const { onModeChange } = g20;
+  useEffect(() => {
+    if (hydratedDefaultMode.current || !g1.snapshot) return;
+    hydratedDefaultMode.current = true;
+    const next =
+      g1.settings.ui.defaultMode === 'plan' ||
+      g1.settings.ui.defaultMode === 'agent'
+        ? g1.settings.ui.defaultMode
+        : 'ask';
+    if (next !== 'ask') onModeChange(next);
+  }, [g1.snapshot, g1.settings.ui.defaultMode, onModeChange]);
+  const g21 = useThreadActions({
+    ...g14,
+    ...g3,
+    ...g13,
+    ...g1,
+    ...g0,
+    onResetComposerMode: () => {
+      const next =
+        g1.settings.ui.defaultMode === 'plan' ||
+        g1.settings.ui.defaultMode === 'agent'
+          ? g1.settings.ui.defaultMode
+          : 'ask';
+      g20.onModeChange(next);
+    },
+  });
   const g22 = useRunResume({ ...g1, ...g3, ...g14, ...g2, ...g7, ...g10, ...g15, ...g0, ...g13 });
   const g23 = useRunSubmit({ ...g2, ...g1, ...g3, ...g0, ...g14, ...g7, ...g10, ...g15, ...g13 });
-  const g24 = usePlanActions({ ...g3, ...g2, ...g23, ...g1 });
-  const g25 = useSuspensionActions({ ...g3, ...g22, ...g2 });
+  const g24 = usePlanActions({
+    ...g3,
+    ...g2,
+    ...g23,
+    ...g1,
+    onNewChat: g21.onNewChat,
+  });
+  const g25 = useSuspensionActions({ ...g3, ...g22, ...g2, ...g23 });
   const g26 = usePins({ ...g2 });
   const g27 = useShellActions({ ...g0 });
   const g28 = deriveViewState({ ...g3, ...g0, ...g2, ...g1 });

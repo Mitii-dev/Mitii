@@ -60,9 +60,19 @@ function samplePlan() {
 
 describe('planViewFromArtifact', () => {
   it('maps PlanArtifact into an enriched PlanView', () => {
-    const view = planViewFromArtifact(samplePlan(), {
-      savedPlanPath: '.mitii/plans/example.md',
-    });
+    const view = planViewFromArtifact(
+      {
+        ...samplePlan(),
+        discoveryReadiness: {
+          status: 'capped_incomplete',
+          progressPct: 42,
+          gaps: ['Need auth entrypoints'],
+        },
+      },
+      {
+        savedPlanPath: '.mitii/plans/example.md',
+      },
+    );
 
     expect(view).not.toBeNull();
     expect(view!.title).toContain('Add SSO');
@@ -81,11 +91,64 @@ describe('planViewFromArtifact', () => {
     expect(view!.openQuestions).toContain('Which OIDC provider?');
     expect(view!.verificationSummary).toContain('unit tests');
     expect(view!.savedPlanPath).toBe('.mitii/plans/example.md');
+    expect(view!.discoveryReadiness).toEqual({
+      status: 'capped_incomplete',
+      progressPct: 42,
+      gaps: ['Need auth entrypoints'],
+    });
   });
 
   it('returns null for missing plans', () => {
     expect(planViewFromArtifact(undefined)).toBeNull();
     expect(planViewFromArtifact(null)).toBeNull();
+  });
+
+  it('applies host phase progress including pause', () => {
+    const view = planViewFromArtifact(samplePlan(), {
+      progress: {
+        activePhaseId: 'phase-1',
+        completedPhaseIds: [],
+        phaseStatus: 'paused',
+        phases: [{ id: 'phase-1', status: 'paused' }],
+      },
+    });
+    expect(view!.phases![0]!.steps[0]!.status).toBe('paused');
+    expect(view!.phases![0]!.status).toBe('paused');
+  });
+
+  it('marks a completed phase done while the next phase is active', () => {
+    const plan = samplePlan();
+    plan.phases.push({
+      id: 'phase-2',
+      name: 'Change',
+      purpose: 'Patch auth',
+      steps: [
+        {
+          id: 'step-2',
+          intent: 'Patch login',
+          targetRefs: ['src/auth/Login.ts'],
+          actionSummary: 'Keep password login',
+          expectedOutcome: 'Login still works',
+          riskLevel: 'medium',
+          verification: 'Run auth tests',
+        },
+      ],
+      dependencies: [],
+      successCriteria: ['Password login remains'],
+    });
+    const view = planViewFromArtifact(plan, {
+      progress: {
+        activePhaseId: 'phase-2',
+        completedPhaseIds: ['phase-1'],
+        phaseStatus: 'running',
+        phases: [
+          { id: 'phase-1', status: 'done' },
+          { id: 'phase-2', status: 'active' },
+        ],
+      },
+    });
+    expect(view!.phases![0]!.steps[0]!.status).toBe('done');
+    expect(view!.phases![1]!.steps[0]!.status).toBe('active');
   });
 
   it('can mark live and completed plan steps for the UI', () => {

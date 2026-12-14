@@ -3,7 +3,7 @@ import type { MemoryPipeline } from '@mitii/v8';
 import {
   observeWorkspaceEvent,
   type ObserveWorkspaceEventResult,
-} from './memoryCapture.js';
+} from './memory/capture.js';
 
 const CAPTURE_TOOL_NAMES = new Set([
   'apply_patch',

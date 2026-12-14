@@ -21,7 +21,10 @@ import {
 import type * as vscode from 'vscode';
 
 import { resolveApprovalPolicy as resolveApprovalPolicyFromModule } from './approvalPolicy.js';
-import { collectVsCodeEnvironmentSnapshot } from './collectEnvironmentDetails.js';
+import {
+  collectVsCodeEditorSituation,
+  collectVsCodeEnvironmentSnapshot,
+} from './collectEnvironmentDetails.js';
 import { mergePromptBudgetIntoBreakdown } from './contextUsage.js';
 import { ensureRepositoryStateForAsk } from './hostAskAutoIndex.js';
 import { prepareHostAskContext } from './hostAskContextPrep.js';
@@ -108,6 +111,7 @@ export async function runAskInOutputChannel(options: {
   conversation?: MitiiConversationMessage[];
   /** Structured plan handoff for agent execution. */
   approvedPlan?: PlanArtifact;
+  savedPlanPath?: string;
   /** Strategy for a host-carried approved plan. */
   approvedPlanStrategy?: PlanStrategyDecision;
   /** Live working checklist carried across Agent turns. */
@@ -174,6 +178,7 @@ export async function runAskInOutputChannel(options: {
       cfg.get<string>('safety.approvalMode') ??
       'guided';
 
+    const editorSituation = collectVsCodeEditorSituation({ workspaceRoot });
     const prepared = await prepareStartInput({
       prompt,
       ...(workspaceRoot ? { workspaceRoot } : {}),
@@ -215,11 +220,26 @@ export async function runAskInOutputChannel(options: {
         ? { conversation: options.conversation }
         : {}),
       ...(options.approvedPlan ? { approvedPlan: options.approvedPlan } : {}),
+      ...(options.savedPlanPath?.trim()
+        ? { savedPlanPath: options.savedPlanPath.trim() }
+        : {}),
       ...(options.approvedPlanStrategy
         ? { approvedPlanStrategy: options.approvedPlanStrategy }
         : {}),
       ...(options.taskList ? { taskList: options.taskList } : {}),
       logVerbosity: resolveLogVerbosity(vs),
+      ...(editorSituation.focusedFile
+        ? { focusedFile: editorSituation.focusedFile }
+        : {}),
+      ...(editorSituation.dirtyPaths.length > 0
+        ? { dirtyPaths: editorSituation.dirtyPaths }
+        : {}),
+      ...(editorSituation.selection
+        ? { selection: editorSituation.selection }
+        : {}),
+      ...(editorSituation.diagnostics.length > 0
+        ? { diagnostics: editorSituation.diagnostics }
+        : {}),
     });
 
     const effectiveMode = prepared.effectiveMode;

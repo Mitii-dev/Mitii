@@ -1,26 +1,222 @@
 /* --- Desktop ↔ VS Code parity panels (minimal) --- */
 
-.plan-follow-strip {
-  --plan-follow-accent: #f59e0b;
+/* Planning status: one quiet line, aligned with the plan strip. */
+.needs-planning-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg, 6px);
+  background: var(--mitii-panel);
+  box-shadow: var(--mitii-shadow-soft);
+  font-family: var(--mitii-font-ui);
+  font-size: 13px;
+}
+
+.needs-planning-card__pulse {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--mitii-accent);
+  animation: needs-planning-pulse 1.4s ease-in-out infinite;
+}
+
+.needs-planning-card__title {
+  font-weight: 600;
+  color: var(--mitii-text);
+}
+
+.needs-planning-card__hint {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--mitii-muted);
+}
+
+@keyframes needs-planning-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .needs-planning-card__pulse {
+    animation: none;
+  }
+}
+
+.approval-card.approval-card--plan {
+  padding: 10px 12px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg, 6px);
+  background: var(--mitii-panel);
+  box-shadow: var(--mitii-shadow-soft);
+  max-height: none;
+  font-family: var(--mitii-font-ui);
+}
+
+.approval-card.approval-card--plan.pending-plan-banner {
+  padding: 6px 10px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg, 6px);
+  background: var(--mitii-panel);
+  box-shadow: var(--mitii-shadow-soft);
+  max-height: none;
+  font-family: var(--mitii-font-ui);
+}
+
+.pending-plan-banner__count {
+  font-family: var(--mitii-font-mono);
+  font-size: 12px;
+  color: var(--mitii-muted);
+}
+
+.pending-plan-banner button:focus-visible,
+.plan-follow-strip button:focus-visible {
+  outline: 2px solid var(--mitii-accent);
+  outline-offset: 2px;
+}
+
+.approval-card__plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.approval-card__plan-kicker {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mitii-muted);
+}
+
+.approval-card__plan-open,
+.approval-card__plan-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--mitii-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+}
+
+.approval-card__plan-open:hover,
+.approval-card__plan-toggle:hover {
+  color: var(--mitii-text);
+}
+
+.approval-card__plan-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--mitii-text);
+}
+
+.approval-card__plan-meta {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--mitii-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-card__plan-hint {
+  margin: 0;
+  flex: 1;
+  font-size: 12px;
+  color: var(--mitii-muted);
+  line-height: 1.4;
+}
+
+.approval-actions--plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--mitii-border-soft);
+}
+
+.approval-actions--plan .btn-primary {
+  flex-shrink: 0;
+  min-width: 132px;
+}
+
+.ask-plan-hint-banner {
   display: grid;
   gap: 8px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #0ea5e9 32%, var(--mitii-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, #0ea5e9 8%, var(--mitii-panel));
+}
+
+.ask-plan-hint-banner__text {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mitii-fg);
+}
+
+.ask-plan-hint-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plan-follow-strip {
+  --plan-follow-accent: var(--mitii-accent);
+  display: grid;
+  gap: 6px;
   max-width: 780px;
   margin: 0 auto 8px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid
-    color-mix(in srgb, var(--plan-follow-accent) 42%, var(--mitii-border));
-  border-radius: 10px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--plan-follow-accent) 16%, var(--mitii-panel)),
-    color-mix(in srgb, var(--plan-follow-accent) 8%, var(--mitii-panel))
-  );
+  padding: 6px 10px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg, 6px);
+  background: var(--mitii-panel);
   box-sizing: border-box;
   flex-shrink: 0;
-  box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 5%, transparent) inset,
-    0 8px 20px color-mix(in srgb, #000 8%, transparent);
+  box-shadow: var(--mitii-shadow-soft);
+  font-family: var(--mitii-font-ui);
+}
+
+.plan-follow-strip__mark {
+  color: var(--mitii-accent);
+  font-size: 10px;
+}
+
+.plan-follow-strip__count {
+  font-family: var(--mitii-font-mono);
+  font-size: 12px;
+  color: var(--mitii-muted);
+}
+
+.plan-follow-strip__chevron {
+  min-width: 24px;
+}
+
+.plan-follow-strip__steps-item--done .plan-follow-strip__steps-title {
+  text-decoration: line-through;
+  color: var(--mitii-muted);
+}
+
+.plan-follow-strip__state--paused,
+.plan-follow-strip__state--blocked {
+  font-family: var(--mitii-font-mono);
+  font-size: 11px;
 }
 
 .plan-follow-strip__top {
@@ -32,7 +228,8 @@
 
 .plan-follow-strip__heading {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 8px;
   align-items: baseline;
 }
@@ -73,6 +270,10 @@
 }
 
 .plan-follow-strip__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
   color: var(--mitii-text);
@@ -99,6 +300,14 @@
   animation: plan-follow-spin 0.8s linear infinite;
 }
 
+.plan-follow-strip__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+
 @keyframes plan-follow-spin {
   to {
     transform: rotate(360deg);
@@ -121,7 +330,7 @@
 
 .plan-follow-strip__steps-item {
   display: grid;
-  grid-template-columns: 22px 1fr auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
   padding: 6px 8px;
@@ -138,19 +347,85 @@
   font-weight: 650;
 }
 
+.plan-follow-strip__steps-select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+.plan-follow-strip__steps-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .plan-follow-strip__steps-status {
   color: var(--mitii-muted);
   font-size: 11px;
 }
 
-.approval-plan-panel {
+/* apply_patch preview inside the approval card */
+.approval-patch {
   display: grid;
   gap: 8px;
-  margin: 8px 0 4px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--mitii-border));
-  border-radius: 10px;
-  background: color-mix(in srgb, #f59e0b 8%, var(--mitii-panel));
+  margin: 0 0 10px;
+}
+
+.approval-patch__file {
+  border: 1px solid var(--mitii-border-soft);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.approval-patch__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--mitii-panel) 85%, var(--mitii-border));
+}
+
+.approval-patch__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-patch .workspace-diff {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+  font-size: 11px;
+}
+
+.approval-plan-panel {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 10px;
+  padding: 10px 0 2px;
+  border: 0;
+  border-top: 1px solid var(--mitii-border-soft);
+  background: transparent;
+  max-height: min(22vh, 200px);
+  overflow-y: auto;
+}
+
+.approval-plan-phase h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--mitii-text);
+}
+
+.approval-plan-phase ol {
+  margin: 0 0 8px;
+  padding: 0 0 0 18px;
+  color: var(--mitii-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .approval-plan-panel__toggle {

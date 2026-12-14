@@ -102,6 +102,27 @@ describe("Planning contract: output", () => {
     }
   });
 
+  it("accepts optional rules, outputShape, and outOfScope on the plan artifact", async () => {
+    const result = await pipeline.plan(
+      planningInputSchema.parse(validInput()),
+    );
+    const parsed = planArtifactSchema.parse({
+      ...result.plan,
+      rules: ["Keep existing IDs"],
+      outputShape: '{ "count": 0 }',
+      outOfScope: ["Unrelated CLI flags"],
+    });
+    expect(parsed.rules).toEqual(["Keep existing IDs"]);
+    expect(parsed.outputShape).toContain("count");
+    expect(parsed.outOfScope).toEqual(["Unrelated CLI flags"]);
+    expect(
+      planArtifactSchema.safeParse({
+        ...result.plan,
+        rules: [""],
+      }).success,
+    ).toBe(false);
+  });
+
   it("returns no plan and plan_depth_none when planning depth is none", async () => {
     const result = await pipeline.plan(
       planningInputSchema.parse(validInput({ planningDepth: "none" })),

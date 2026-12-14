@@ -6,11 +6,11 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 
 import { MemoryPipeline, MEMORY_SCHEMA_VERSION } from '@mitii/v8';
 
-import { observeWorkspaceEvent } from './ports/memoryCapture.js';
-import { evictOldestObservations } from './ports/memoryObservations.js';
-import { createWorkspaceMemoryStore } from './ports/memoryStore.js';
+import { observeWorkspaceEvent } from './ports/memory/capture.js';
+import { evictOldestObservations } from './ports/memory/observations.js';
+import { createWorkspaceMemoryStore } from './ports/memory/store.js';
 import { shouldObserveRunEvent } from './ports/observeRunEvent.js';
-import { resolveMemoryEmbeddingPort } from './ports/resolveMemoryEmbedding.js';
+import { resolveMemoryEmbeddingPort } from './ports/memory/resolveEmbedding.js';
 import { loadProjectRules } from './prompt/projectRules.js';
 import {
   buildWorkspaceSnapshot,

@@ -51,11 +51,11 @@ describe("serializeTaskList", () => {
 
   it("includes ids in the prompt form", () => {
     const prompt = serializeTaskListForPrompt(list);
-    expect(prompt).toContain("update_todos");
+    expect(prompt).toContain("Do not call update_todos");
     expect(prompt).toContain("a: Analyze project structure");
-    expect(prompt).toContain("Keep exactly one item active");
-    expect(prompt).toContain("prefer patch by id");
-    expect(prompt).toContain("Skip update_todos only for trivial single-step work");
+    expect(prompt).toContain("Execute the active brief");
+    expect(prompt).toContain("Runtime owns progress from evidence");
+    expect(prompt).not.toContain("call update_todos type=replace");
   });
 
   it("expands write/need/affected only on the active row", () => {
@@ -104,6 +104,8 @@ describe("serializeTaskList", () => {
     const block = serializeWorkingSetForLoop(withPaths);
     expect(block).toContain(WORKING_SET_MARKER);
     expect(block).toContain("write: src/auth/types.ts");
+    expect(block).toContain("Active task: Fix types.ts");
+    expect(block).not.toContain("Live checklist");
     expect(serializeWorkingSetForLoop(undefined)).toBeUndefined();
   });
 
@@ -124,10 +126,12 @@ describe("serializeTaskList", () => {
       ],
     });
     const block = serializeWorkingSetForLoop(mixed);
-    expect(block).toContain("b: Fix types.ts");
-    expect(block).toContain("d: Verify Login.ts");
-    expect(block).not.toContain("a: Fix Login.ts");
-    expect(block).not.toContain("c: Skipped polish");
+    expect(block).toContain("Active task: Fix types.ts");
+    expect(block).toContain("Progress:");
+    expect(block).toContain("b:active");
+    expect(block).toContain("d:pending");
+    expect(block).not.toContain("Live checklist");
+    expect(block).not.toContain("- [>]");
   });
 
   it("drops the loop working set when every item is terminal", () => {
@@ -142,15 +146,32 @@ describe("serializeTaskList", () => {
     expect(serializeWorkingSetForLoop(done)).toBeUndefined();
   });
 
-  it("asks agent to create concrete tasks when no list exists", () => {
+  it("asks the agent to follow the seeded brief when no list exists", () => {
     const guidance = serializeTaskListGuidance();
-    expect(guidance).toContain("No live working list yet");
-    expect(guidance).toContain("update_todos");
-    expect(guidance).toContain("immediately call update_todos");
-    expect(guidance).toContain("explicit requirements and implied follow-through");
-    expect(guidance).toContain("after the first read/diagnose tool turn");
-    expect(guidance).toContain("concrete file, failure, or user-visible behavior");
-    expect(guidance).toContain("Keep exactly one item active");
+    expect(guidance).toContain("Runtime seeds the work brief");
+    expect(guidance).toContain("Do not call update_todos");
+    expect(guidance).not.toContain("immediately call update_todos");
     expect(guidance).not.toContain("Discover:");
+  });
+
+  it("plan mode guidance never instructs update_todos", () => {
+    const guidance = serializeTaskListGuidance(undefined, {
+      allowTodoTool: false,
+    });
+    expect(guidance).toContain("do not call update_todos");
+    expect(guidance).not.toContain("immediately call update_todos");
+
+    const prompt = serializeTaskListForPrompt(list, { allowTodoTool: false });
+    expect(prompt).toContain("Do not call update_todos");
+    expect(prompt).not.toContain("call update_todos type=replace");
+  });
+
+  it("carried plan softens empty-list update_todos pressure", () => {
+    const guidance = serializeTaskListGuidance(undefined, {
+      hasPlanArtifact: true,
+    });
+    expect(guidance).toContain("approved plan");
+    expect(guidance).toContain("Do not call update_todos to invent");
+    expect(guidance).not.toContain("immediately call update_todos");
   });
 });

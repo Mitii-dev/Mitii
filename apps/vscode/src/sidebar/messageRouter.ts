@@ -69,6 +69,22 @@ export async function routeWebviewMessage(
       return;
     case 'newChat':
       await handleNewChat(svc);
+      if (message.followUpAsk) {
+        await svc.runs.ask({
+          type: 'ask',
+          prompt: message.followUpAsk.prompt,
+          mode: message.followUpAsk.mode ?? 'agent',
+          ...(message.followUpAsk.pinnedPaths
+            ? { pinnedPaths: message.followUpAsk.pinnedPaths }
+            : {}),
+          ...(message.followUpAsk.requiredSkillIds
+            ? { requiredSkillIds: message.followUpAsk.requiredSkillIds }
+            : {}),
+          ...(message.followUpAsk.requiredMcpServerIds
+            ? { requiredMcpServerIds: message.followUpAsk.requiredMcpServerIds }
+            : {}),
+        });
+      }
       return;
     case 'openChatThread':
       await handleOpenChatThread(svc, message.id);

@@ -261,6 +261,19 @@ export class VsCodeMementoMemoryStore implements MemoryStorePort {
       facts: result.data.map((row: MemoryFact) => this.policy.fact(row)),
     };
     await this.state.update(MEMORY_KEY, envelope);
+    const locators = result.data.filter(
+      (fact: MemoryFact) =>
+        fact.isLatest !== false && fact.claimKey?.startsWith('loc:'),
+    );
+    if (locators.length > 0) {
+      await this.state.update('mitii.memory.operating-map.v1', {
+        locators: locators.map((fact: MemoryFact) => ({
+          claimKey: fact.claimKey,
+          content: fact.content,
+          pinned: fact.pinned === true,
+        })),
+      });
+    }
   }
 }
 

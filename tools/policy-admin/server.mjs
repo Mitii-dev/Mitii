@@ -5,7 +5,7 @@
  *   pnpm policy-admin
  *   → http://127.0.0.1:8787
  *
- * Save writes packages/v8 loopPolicyBands.ts + windowBudgetBands.ts + v8-engine/policy/bands.ts.
+ * Save writes runtime/helpers/thresholds/loopPolicyBands.ts, window-budget/rules/bands.ts, and V8EngineBands.ts.
  * Rebuild @mitii/v8 yourself before packaging.
  */
 import { createServer } from 'node:http';
@@ -30,21 +30,21 @@ const HOST = process.env.POLICY_ADMIN_HOST || '127.0.0.1';
 
 const LOOP_SRC = join(
   ROOT,
-  'packages/v8/src/engine/v8-engine/legacy/policy/loopPolicyBands.ts',
+  'packages/v8/src/runtime/helpers/thresholds/loopPolicyBands.ts',
 );
 const WINDOW_SRC = join(
   ROOT,
-  'packages/v8/src/modules/window-budget/windowBudgetBands.ts',
+  'packages/v8/src/modules/window-budget/rules/bands.ts',
 );
-const POLICY_SRC = join(ROOT, 'packages/v8/src/engine/v8-engine/legacy/policy.ts');
+const POLICY_SRC = join(ROOT, 'packages/v8/src/runtime/helpers/thresholds/AgentEnginePolicy.ts');
 const DEFAULTS_SRC = join(
   ROOT,
   'packages/v8/src/modules/window-budget/defaults.ts',
 );
-const V8_POLICY_SRC = join(ROOT, 'packages/v8/src/engine/v8-engine/policy.ts');
+const V8_POLICY_SRC = join(ROOT, 'packages/v8/src/runtime/helpers/thresholds/V8EngineThresholds.ts');
 const V8_BANDS_SRC = join(
   ROOT,
-  'packages/v8/src/engine/v8-engine/policy/bands.ts',
+  'packages/v8/src/runtime/helpers/thresholds/V8EngineBands.ts',
 );
 
 /** Parse `export const NAME[: Type] = { ... }` from a TS source file. */
@@ -204,9 +204,9 @@ function readState() {
     tables,
     previews,
     paths: {
-      loop: 'packages/v8/src/engine/v8-engine/legacy/policy/loopPolicyBands.ts',
-      window: 'packages/v8/src/modules/window-budget/windowBudgetBands.ts',
-      v8Loop: 'packages/v8/src/engine/v8-engine/policy/bands.ts',
+      loop: 'packages/v8/src/runtime/helpers/thresholds/loopPolicyBands.ts',
+      window: 'packages/v8/src/modules/window-budget/rules/bands.ts',
+      v8Loop: 'packages/v8/src/runtime/helpers/thresholds/V8EngineBands.ts',
     },
   };
 }

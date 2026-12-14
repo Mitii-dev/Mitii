@@ -32,12 +32,15 @@ export {
   DEFAULT_MAX_TASK_ID_CHARS,
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_PATH_CHARS,
+  DEFAULT_MAX_TASK_ACTION_CHARS,
+  DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
+  DEFAULT_MAX_TASK_VERIFY_CHARS,
 } from "./defaults";
 
-export { TASK_LIST_POLICY, resolveMaxTasks } from "./policy";
+export { TASK_LIST_POLICY, resolveMaxTasks } from "./rules";
 
-export { TaskListPipeline } from "./pipeline/TaskListPipeline";
-export type { TaskListPipelineDependencies } from "./pipeline/TaskListPipeline";
+export { TaskListPipeline } from "./flow/TaskListPipeline";
+export type { TaskListPipelineDependencies } from "./flow/TaskListPipeline";
 
 export {
   taskListApplyInputSchema,
@@ -89,12 +92,56 @@ export {
   normalizeTaskPath,
   taskItemPaths,
   taskPathsMatch,
-} from "./serialize";
+} from "./helpers/SerializeTaskBrief";
+export type { TaskListSerializeOptions } from "./helpers/SerializeTaskBrief";
+export { buildTaskBrief } from "./flow/steps/7-build-task-brief";
+export { seedAgentTasks } from "./helpers/SeedAgentTasks";
+export { seedAgentBrief } from "./flow/steps/8-seed-agent-brief";
+export { bindTaskEvidence } from "./helpers/BindTaskEvidence";
+export type {
+  BindTaskEvidenceInput,
+  BindTaskEvidenceResult,
+} from "./helpers/BindTaskEvidence";
+export {
+  mergeMutationEvidence,
+  mutationEvidencePaths,
+  mutationsFromChangedPaths,
+  writeTargetSatisfiedByMutations,
+} from "./helpers/MutationEvidence";
+export type { MutationEvidence } from "./helpers/MutationEvidence";
+export { taskBriefSchema } from "./contracts";
+export type { TaskBrief } from "./contracts";
+export {
+  PHASE_OUTCOME_REASON_CODES,
+  phaseOutcomeClaimSchema,
+  phaseOutcomeVerdictSchema,
+  phaseUnchangedDeclarationSchema,
+} from "./contracts";
+export type {
+  PhaseOutcomeClaim,
+  PhaseOutcomeReasonCode,
+  PhaseOutcomeVerdict,
+  PhaseUnchangedDeclaration,
+} from "./contracts";
+export { evaluatePhaseOutcome, remainingWriteTargets } from "./helpers/EvaluatePhaseOutcome";
+export type {
+  EvaluatePhaseOutcomeInput,
+  RecordedCommandRun,
+} from "./helpers/EvaluatePhaseOutcome";
+export {
+  commandLineSatisfies,
+  normalizeCommandLine,
+} from "./helpers/VerifyEvidence";
 
 export {
   clipTaskTitle,
   isTerminalTaskStatus,
   isValidStatusTransition,
-} from "./actions/1-apply-update";
+} from "./flow/steps/1-apply-update";
 
-export { collectConcretePlanStepCandidates } from "./planStepCandidates";
+export {
+  collectConcretePlanStepCandidates,
+  resolveActivePlanPhaseId,
+  verificationStepsOwnedByPhase,
+} from "./helpers/DerivePlanTasks";
+export { taskNeedsVerifyEvidence } from "./helpers/BindTaskEvidence";

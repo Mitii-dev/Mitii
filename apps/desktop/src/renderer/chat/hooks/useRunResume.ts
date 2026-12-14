@@ -4,11 +4,6 @@ import { useCallback } from 'react';
 import { type DesktopShellSnapshot } from '../../../shared/bridge.js';
 import { streamResume } from '../../api.js';
 import { isTransientEngineNetworkError } from '../../shell/engineNetwork.js';
-import {
-  type PlanArtifact,
-  type PlanStrategyDecision,
-  type TaskList,
-} from '../../../shared/planFormat.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
 import type { useChatThreadState } from './useChatThreadState.js';
 import type { useRunAbort } from './useRunAbort.js';
@@ -18,6 +13,11 @@ import type { useEngineLifecycle } from '../../shell/hooks/useEngineLifecycle.js
 import type { useRunStream } from './useRunStream.js';
 import type { useShellUiState } from '../../shell/hooks/useShellUiState.js';
 import type { useChatPersistence } from './useChatPersistence.js';
+import type { PlanPersistAfterRun } from './applyPlanPersistAfterRun.js';
+import {
+  extractContinueOffer,
+  stripContinueCtaFromAnswer,
+} from '../../../shared/fileChanges.js';
 
 export function useRunResume(deps: Pick<
     ReturnType<typeof useEngineSnapshot>,
@@ -26,8 +26,8 @@ export function useRunResume(deps: Pick<
   Pick<
     ReturnType<typeof useChatThreadState>,
     'busy' | 'setBusy' | 'runActiveRef' | 'setSuspension' | 'messages' | 'setMessages'
-    | 'threadId' | 'setPendingPlan' | 'setPendingPlanStrategy' | 'setPendingTaskList'
-    | 'setTokenUsage'
+    | 'threadId' | 'setPendingPlan' | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingTaskList'
+    | 'setCompletedPlanStepIds' | 'setPendingNextActionPrompt' | 'setTokenUsage'
   > &
   Pick<
     ReturnType<typeof useRunAbort>,
@@ -47,7 +47,7 @@ export function useRunResume(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useRunStream>,
-    'consumeStream' | 'resolveFileChanges'
+    'consumeStream' | 'resolveFileChanges' | 'snapshotDirtyPaths'
   > &
   Pick<
     ReturnType<typeof useShellUiState>,
@@ -68,8 +68,11 @@ export function useRunResume(deps: Pick<
     setMessages,
     threadId,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
+    setCompletedPlanStepIds,
+    setPendingNextActionPrompt,
     setTokenUsage,
     beginRunAbort,
     shouldIgnoreRunError,
@@ -82,6 +85,7 @@ export function useRunResume(deps: Pick<
     ensureEngineReadyForPrompt,
     consumeStream,
     resolveFileChanges,
+    snapshotDirtyPaths,
     workspaceInvalidateSeq,
     setWorkspaceInvalidate,
     persistMessages,
@@ -95,6 +99,8 @@ export function useRunResume(deps: Pick<
       const signal = beginRunAbort();
       setError(null);
       setSuspension(null);
+      const runStartedAtMs = Date.now();
+      const beforeDirtyPaths = await snapshotDirtyPaths();
 
       const existing = [...messages]
         .reverse()
@@ -142,6 +148,11 @@ export function useRunResume(deps: Pick<
               },
             }),
             assistantId,
+            {
+              persistDesk:
+                mode === 'agent' ||
+                (mode === 'database' && dbAccess === 'readwrite'),
+            },
           );
 
         let streamResult: Awaited<ReturnType<typeof runResumeStream>>;
@@ -163,25 +174,72 @@ export function useRunResume(deps: Pick<
           activity,
           suspension: nextSuspension,
           mutatedPaths,
+          processMutation,
           tokenUsage: nextUsage,
           plan: resultPlan,
           planStrategy: resultPlanStrategy,
           taskList: resultTaskList,
+          completedPlanStepIds: resultCompletedIds,
+          nextActionPrompt: resultNextActionPrompt,
+          pendingCount: resultPendingCount,
+          status: resultStatus,
         } = streamResult;
 
         const mergedActivity = [...priorActivity, ...activity];
-        const fileChanges = await resolveFileChanges(mutatedPaths);
-        if (mutatedPaths.length > 0) {
+        const resolvedChanges = await resolveFileChanges(mutatedPaths, {
+          beforePaths: beforeDirtyPaths,
+          sinceMs: runStartedAtMs,
+          includeDirtyDelta:
+            processMutation ||
+            mutatedPaths.length > 0 ||
+            beforeDirtyPaths.length > 0,
+        });
+        const fileChanges = resolvedChanges
+          ? { ...resolvedChanges, runId: assistantId }
+          : mutatedPaths.length > 0
+            ? {
+                runId: assistantId,
+                files: mutatedPaths.map((path) => ({
+                  path,
+                  status: 'M' as const,
+                  additions: 0,
+                  deletions: 0,
+                })),
+                totalCount: mutatedPaths.length,
+                totalAdditions: 0,
+                totalDeletions: 0,
+              }
+            : undefined;
+        if (
+          mutatedPaths.length > 0 ||
+          (fileChanges?.totalCount ?? fileChanges?.files.length ?? 0) > 0
+        ) {
           workspaceInvalidateSeq.current += 1;
           setWorkspaceInvalidate({
             seq: workspaceInvalidateSeq.current,
-            paths: mutatedPaths,
+            paths:
+              mutatedPaths.length > 0
+                ? mutatedPaths
+                : (fileChanges?.files.map((file) => file.path) ?? []),
           });
         }
-        let finalAssistant = assistant.trim()
+        const offerNextActionPrompt =
+          resultNextActionPrompt ?? extractContinueOffer(assistant);
+        const hasOpenSliceWork =
+          Boolean(offerNextActionPrompt) ||
+          (typeof resultPendingCount === 'number' && resultPendingCount > 0) ||
+          Boolean(
+            resultTaskList?.items.some(
+              (item) => item.status === 'pending' || item.status === 'active',
+            ),
+          );
+        const strippedAssistant = hasOpenSliceWork
+          ? stripContinueCtaFromAnswer(assistant)
+          : assistant;
+        let finalAssistant = strippedAssistant.trim()
           ? priorText
-            ? `${priorText}\n\n${assistant}`
-            : assistant
+            ? `${priorText}\n\n${strippedAssistant}`
+            : strippedAssistant
           : priorText;
         if (!finalAssistant.trim() && !nextSuspension) {
           finalAssistant =
@@ -202,14 +260,28 @@ export function useRunResume(deps: Pick<
           ),
         );
 
-        let planPersist:
-          | {
-              pendingPlan?: PlanArtifact | null;
-              pendingPlanStrategy?: PlanStrategyDecision | null;
-              pendingTaskList?: TaskList | null;
-            }
-          | undefined;
-        if (resultPlan) {
+        let planPersist: PlanPersistAfterRun | undefined;
+        if (resultCompletedIds?.length) {
+          setCompletedPlanStepIds(new Set(resultCompletedIds));
+        }
+        if (offerNextActionPrompt) {
+          setPendingNextActionPrompt(offerNextActionPrompt);
+        } else if (!hasOpenSliceWork) {
+          setPendingNextActionPrompt(null);
+        }
+        const finishedAgentCampaign =
+          mode === 'agent' &&
+          resultStatus === 'completed' &&
+          !hasOpenSliceWork &&
+          nextSuspension?.kind !== 'plan_approval_required';
+        if (finishedAgentCampaign) {
+          setPendingPlan(null);
+          setPendingPlanPath(null);
+          setPendingPlanStrategy(null);
+          setPendingTaskList(null);
+          setCompletedPlanStepIds(new Set());
+          planPersist = { clearPendingPlan: true };
+        } else if (resultPlan) {
           setPendingPlan(resultPlan);
           setPendingPlanStrategy(resultPlanStrategy ?? null);
           setPendingTaskList(resultTaskList ?? null);
@@ -217,6 +289,25 @@ export function useRunResume(deps: Pick<
             pendingPlan: resultPlan,
             pendingPlanStrategy: resultPlanStrategy ?? null,
             pendingTaskList: resultTaskList ?? null,
+            ...(resultCompletedIds?.length
+              ? { completedPlanStepIds: resultCompletedIds }
+              : {}),
+            ...(offerNextActionPrompt
+              ? { pendingNextActionPrompt: offerNextActionPrompt }
+              : hasOpenSliceWork
+                ? {}
+                : { pendingNextActionPrompt: null }),
+          };
+        } else if (hasOpenSliceWork) {
+          if (resultTaskList) setPendingTaskList(resultTaskList);
+          planPersist = {
+            ...(resultTaskList ? { pendingTaskList: resultTaskList } : {}),
+            ...(resultCompletedIds?.length
+              ? { completedPlanStepIds: resultCompletedIds }
+              : {}),
+            ...(offerNextActionPrompt
+              ? { pendingNextActionPrompt: offerNextActionPrompt }
+              : {}),
           };
         }
 
@@ -275,6 +366,7 @@ export function useRunResume(deps: Pick<
       messages,
       mode,
       resolveFileChanges,
+      snapshotDirtyPaths,
       scrollToBottom,
       snapshot,
       threadId,

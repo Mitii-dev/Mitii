@@ -54,7 +54,7 @@ export async function runMemoryConsolidateWithLease<T>(params: {
   ttlMs?: number;
 }): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
   const { createWorkspaceMemoryLeaseStore } = await import(
-    "../ports/memoryLeases.js"
+    "../ports/memory/leases.js"
   );
   const store = createWorkspaceMemoryLeaseStore(params.workspaceRoot);
   return store.withLease({

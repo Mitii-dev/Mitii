@@ -7,11 +7,14 @@ import {
   TASK_LIST_SOURCES,
 } from "../../constants";
 import {
+  DEFAULT_MAX_TASK_ACTION_CHARS,
   DEFAULT_MAX_TASK_DETAIL_CHARS,
+  DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
   DEFAULT_MAX_TASK_ID_CHARS,
   DEFAULT_MAX_TASK_PATH_CHARS,
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_TITLE_CHARS,
+  DEFAULT_MAX_TASK_VERIFY_CHARS,
   MAX_TASKS_CAP,
 } from "../../defaults";
 
@@ -41,12 +44,20 @@ export const taskItemSchema = z
     detail: z.string().min(1).max(DEFAULT_MAX_TASK_DETAIL_CHARS).optional(),
     /** Optional plan step/phase id this task was derived from. */
     sourceRef: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS).optional(),
-    /** Files this row intends to change. Copied from plan step targetRefs. */
+    /** Files this row must mutate to settle. From plan step.write (or targetRefs − mustRead). */
     write: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_PATHS).optional(),
-    /** Files to load before writing. Filled from hop-1 graph dependencies. */
+    /** Files to load before writing — never settlement blockers. */
     mustRead: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_PATHS).optional(),
     /** Files likely to break after the write. Filled from hop-1 dependents. */
     affected: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_PATHS).optional(),
+    /** Additional files the plan step expects to edit. */
+    likelyModify: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_PATHS).optional(),
+    actionSummary: z.string().min(1).max(DEFAULT_MAX_TASK_ACTION_CHARS).optional(),
+    doneWhen: z.string().min(1).max(DEFAULT_MAX_TASK_DONE_WHEN_CHARS).optional(),
+    verify: z.string().min(1).max(DEFAULT_MAX_TASK_VERIFY_CHARS).optional(),
+    phaseId: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS).optional(),
+    /** Evidence that closes this row. Plan rows set this from the phase role. */
+    settleOn: z.enum(["writes", "verify"]).optional(),
   })
   .strict();
 
@@ -59,6 +70,12 @@ export interface TaskItem {
   write?: string[];
   mustRead?: string[];
   affected?: string[];
+  likelyModify?: string[];
+  actionSummary?: string;
+  doneWhen?: string;
+  verify?: string;
+  phaseId?: string;
+  settleOn?: "writes" | "verify";
 }
 
 /**

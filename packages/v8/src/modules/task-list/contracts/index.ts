@@ -26,6 +26,20 @@ export type {
   TaskListSource,
   TaskListPurpose,
 } from "./output/TaskList";
+export {
+  PHASE_OUTCOME_REASON_CODES,
+  phaseOutcomeClaimSchema,
+  phaseOutcomeVerdictSchema,
+  phaseUnchangedDeclarationSchema,
+} from "./output/PhaseOutcome";
+export type {
+  PhaseOutcomeClaim,
+  PhaseOutcomeReasonCode,
+  PhaseOutcomeVerdict,
+  PhaseUnchangedDeclaration,
+} from "./output/PhaseOutcome";
+export { taskBriefSchema } from "./output/TaskBrief";
+export type { TaskBrief } from "./output/TaskBrief";
 
 export {
   taskListApplyResultSchema,
@@ -41,5 +55,5 @@ export type {
 export { TaskListError, taskListErrorCodeSchema } from "./errors/TaskListErrors";
 export type { TaskListErrorCode } from "./errors/TaskListErrors";
 
-export { noopModuleLogger } from "./ports/ModuleLoggerPort";
-export type { ModuleLoggerPort } from "./ports/ModuleLoggerPort";
+export { noopModuleLogger } from "../ports/ModuleLoggerPort";
+export type { ModuleLoggerPort } from "../ports/ModuleLoggerPort";

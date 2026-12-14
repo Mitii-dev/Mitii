@@ -4,7 +4,8 @@ import { AGENT_ENGINE_SCHEMA_VERSION } from '@mitii/sdk';
 import type { AgentRunResult, TaskList } from '@mitii/sdk';
 
 import { parseCliArgs } from '../src/cli.js';
-import { formatTaskList } from '../src/runReport.js';
+import { resolveCampaignSurface } from '@mitii/sdk';
+import { formatRunOffer, formatTaskList } from '../src/runReport.js';
 import {
   CLI_SESSION_CARRY_LIMITS,
   nextCliSessionCarry,
@@ -37,13 +38,85 @@ function completedResult(taskList?: TaskList): AgentRunResult {
 }
 
 describe('CLI task list rendering', () => {
-  it('prints checkbox progress without claiming all items are done', () => {
-    const lines = formatTaskList(list);
-    expect(lines[0]).toContain('1/3 complete');
-    expect(lines.join('\n')).toContain('[x] Read module');
-    expect(lines.join('\n')).toContain('[>] Write fix');
-    expect(lines.join('\n')).toContain('[ ] Add test');
-    expect(lines.join('\n')).not.toMatch(/3\/3 complete/);
+  it('prints phase progress from host phase evidence and hides the todo list', () => {
+    const lines = formatTaskList(list, 'agent', {
+      activePhaseId: 'phase-change',
+      completedPhaseIds: ['phase-discover'],
+      phaseStatus: 'running',
+      phases: [
+        { id: 'phase-discover', name: 'Discover', status: 'done' },
+        { id: 'phase-change', name: 'Change', status: 'active' },
+        { id: 'phase-verify', name: 'Verify', status: 'pending' },
+      ],
+    });
+    expect(lines[0]).toBe('[phase] 2/3 Change');
+    expect(lines.join('\n')).toContain('done Discover');
+    expect(lines.join('\n')).toContain('active Change');
+    expect(lines.join('\n')).not.toContain('Write fix');
+    expect(formatTaskList(list)).toEqual([]);
+  });
+
+  it('names a paused phase without striking it done', () => {
+    const lines = formatTaskList(list, 'agent', {
+      activePhaseId: 'phase-change',
+      completedPhaseIds: [],
+      phaseStatus: 'paused',
+      phases: [
+        { id: 'phase-change', name: 'Change', status: 'paused' },
+        { id: 'phase-verify', name: 'Verify', status: 'pending' },
+      ],
+    });
+    expect(lines[0]).toBe('[phase] 1/2 Change paused');
+    expect(lines.join('\n')).toContain('paused Change');
+  });
+
+  it('hides campaign offers in ask mode even with an open desk', () => {
+    const sticky = completedResult(list);
+    sticky.nextAction = {
+      kind: 'continue_checklist',
+      prompt: 'Continue with plan item 2/3: Write fix',
+    };
+    expect(formatRunOffer(sticky, 'ask')).toEqual([]);
+    expect(formatTaskList(list, 'ask')).toEqual([]);
+    expect(
+      resolveCampaignSurface({ mode: 'ask', taskList: list }).allowCarryDesk,
+    ).toBe(false);
+  });
+
+  it('hides weak path-dump desks and surfaces Fix verification via resolveRunOffer', () => {
+    expect(
+      formatTaskList({
+        schemaVersion: 1,
+        source: 'plan',
+        items: [
+          { id: 'a', title: '`folders` and `folders/files`', status: 'pending' },
+        ],
+      }),
+    ).toEqual([]);
+    const repair = completedResult({
+      schemaVersion: 1,
+      title: 'Verification repair',
+      source: 'agent',
+      items: [
+        {
+          id: 'repair_fix',
+          title: 'Verification failed · suite',
+          status: 'active',
+        },
+        {
+          id: 'repair_reverify',
+          title: 'Re-run verification',
+          status: 'pending',
+        },
+      ],
+    });
+    repair.nextAction = {
+      kind: 'verify_repair',
+      prompt: 'Fix verification for suite',
+    };
+    const offerLines = formatRunOffer(repair);
+    expect(offerLines.join('\n')).toContain('Fix verification');
+    expect(offerLines.join('\n')).not.toContain('Continue —');
   });
 
   it('parses --mode for ask and session', () => {
@@ -103,6 +176,24 @@ describe('CLI session task carry', () => {
       { role: 'user', content: 'continue' },
       { role: 'assistant', content: 'Finished the first slice.' },
     ]);
+  });
+
+  it('does not carry weak path-dump desks into the next agent turn', () => {
+    const weak: TaskList = {
+      schemaVersion: 1,
+      source: 'plan',
+      items: [
+        { id: 'a', title: '`folders` and `folders/files`', status: 'pending' },
+      ],
+    };
+    expect(
+      nextCliSessionCarry({
+        mode: 'agent',
+        conversation: [],
+        prompt: 'continue',
+        result: completedResult(weak),
+      }).taskList,
+    ).toBeUndefined();
   });
 
   it('drops the list when agent clears it and does not carry into ask or plan', () => {

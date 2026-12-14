@@ -1,0 +1,200 @@
+# Mitii Runtime
+
+Runtime is the orchestration owner for start, resume, restore, and the turn loop.
+Tool execution lives in `../tool-runtime/`. Domain logic stays in `modules/*`.
+Edit `runtime/` for the loop and `tool-runtime/` for tool execution.
+
+**Laws:** `ENGINE_REWRITE_PLAN.md` §0.1 / §0.2 / §17.
+
+## Map
+
+```text
+flow/                 numbered pump (order.ts is the spine)
+helpers/adapt/        host/SDK start → RuntimeStartInput
+helpers/store/        Store + StoreManager (+ packTurn / buildBriefcase)
+helpers/task/         TaskList briefcase format + settle advance (S11-TASK)
+helpers/gates/        all suspend / complete (evaluateGates → applyGate only)
+helpers/orient/       SituationPack builders (focus≠fence, cues)
+helpers/enrich/       ContextBundle + retrieval + omission budgets (S11)
+helpers/verify/       VerificationRequest/Outcome + baseline + budgets/wall + repair/critique + decideVerificationGate (S12)
+helpers/established-facts/ mid-run observation + compiler-queue facts (survive compaction)
+helpers/run-evidence/ ledger + clamp for discovery/plan/tool/verify/stop evidence
+helpers/tool-serialize/ model-facing tool result JSON + output budgets
+helpers/loop-turn/      turn disposition + incomplete/unfulfilled recovery
+helpers/clarification/ UI-safe ask clarification payload + resume amend
+helpers/tool-recovery/ summarize/rejected recovery + leaked markup → tool calls
+helpers/context-focus/ understanding focus + file relevance + candidate paths
+helpers/preflight/     preflight grant/input/targets + unconditional capture gate
+helpers/budgets/       clamp run budget + loop input tokens + wall-time/cache/turn clamp
+helpers/thresholds/    agent + loop-policy thresholds + code-intel nudges
+helpers/working-set/   recoverability block + mutation budget lines + sticky chars
+helpers/skills/        preferred ids + skills_ready event + enrichment select (ports)
+helpers/evidence-rail/ bind/recovery exhaustion terminals + sticky strip
+helpers/mutation-cache/ post-mutation content/ledger/fact invalidation (ports)
+helpers/handoff/      TaskHandoffNote + advance/skip/steer + Briefcase peaks (S13)
+helpers/run-state/    RunState storeroom facade + checkpoint hydrate (S11-RS)
+helpers/heartbeat/    Soft emit + durable heartbeat checkpoints (S11-HEART)
+helpers/replate/      Approve-plan → new execute decision, scopes ⊆ plan (S10-REPLATE)
+helpers/mcp/          attach/revoke mid-run (§16)
+helpers/grant/        scopesFromVerdict
+helpers/plan/         when-to-run 3A + hollow reject + PlanningInput map + telemetry
+helpers/plan-discovery/ readonly discovery pump + quality floor (S3A-DISCOVER)
+helpers/turn/         after_tool / on_budget hub + settle+ToolCallCache (S11-LOOP)
+helpers/routes/       job-card bodies
+helpers/rails/        soft nudges (never suspend)
+helpers/tool-journal/ append / settle / idempotency
+tools/                grant enforce + toModelToolSurface
+adapters/             composeRuntime + PC/enrich ports + shell wrap
+```
+
+## Three layers (S10)
+
+1. **Soft rails** (`helpers/rails`) — nudges only; never checkpoint.
+2. **Gates** (`helpers/gates`) — `evaluateGates(phase)` → `applyGate` sole I/O.
+3. **Resume** (`helpers/gates/resume`) — pure `ResumePlan`; flow executes.
+
+## Enrich / Briefcase (S11)
+
+`enrichContext` builds a typed `ContextBundle` (cacheClass per slice).
+When `deps.enrich` ports are set, `enrichContextWithRetrieval` pulls skills /
+memory / repo via module adapters (pump never reimplements retrieval).
+`prioritizeOmissions` trims against `WindowPolicy` section shares (drop order
+table-driven). `packTurn` layouts stable → semi → volatile and marks
+capability-based cache breakpoints; tools ⊆ `toModelToolSurface(grant)`.
+When `deps.promptConstruction` is set (default via `composeRuntime`), the turn
+loop uses `buildBriefcaseViaPC` → PromptConstructionPipeline (still ⊆ grant).
+
+Plan 3A discovery: `shouldRunDiscoveryPass` → temp TaskList →
+`runDiscoveryPass` (readonly grant + optional tool peeks) →
+`PlanningPipeline.compileDiscovery` → quality floor → plan draft →
+`emitPlanPhaseTelemetry`.
+
+## TaskList handoff (S13)
+
+One active task. Completing/skipping writes a `TaskHandoffNote` into RunState.
+Briefcase peaks = active task + previous handoff (truncated) + plan objective —
+not the full handoff history.
+
+## Approval, resume and policy exceptions
+
+- **Resume carries host policy.** `helpers/carry/HostPolicyCarry` records the
+  start-time host policy (approval mode, MCP/skill/rule ids, protected paths,
+  …) and re-applies it on resume; an explicit `approvalMode` on the resume
+  input overrides. A proceed-resume reuses the sealed direction ballot
+  (`SealedAssessmentReuse`) instead of re-asking the model.
+- **Approval follows what a command does.** Before a program run, the turn loop
+  classifies the argv with `classifyCommandRisk` (decision-policy) against the
+  host workspace root and consults `COMMAND_RISK_REQUIRES_APPROVAL`:
+  Ask-for-approval (`every_mutation`) asks for everything; Approve-for-me
+  (`when_required`) runs routine commands and asks for destructive,
+  outside-workspace and critical ones; Full access (`never`) also runs
+  destructive commands and still asks for outside-workspace and critical ones.
+  A cleared `run_command` carries its exact argv as single-call authority, so
+  the granted-prefix list is not asked again; a cleared command a read-only tool
+  refused is run once through `run_command` (`SettleCallWithRiskClearance`).
+  The approval card names the reason (`commandRisk.detail`). File deletes and
+  renames use the same `destructive` column.
+- **Ask instead of deny.** A command refused as `command_not_allowed` /
+  `command_injection` whose class requires approval in the current mode
+  suspends as `mutation_approval_required` (`policyException` on the pending
+  approval). Approving settles exactly that argv through
+  `grant.approvedCommands`.
+- **Declining continues the run.** A rejected mutation approval becomes the
+  call's tool result (`denied_by_user`, `SettleDeniedMutationOnResume`) and the
+  turn loop continues from the saved conversation; with none saved, the run
+  ends `cancelled`.
+- **Suspension rationale.** A clarification suspension's rationale is the
+  question itself, so logs show what was asked.
+- **Superseded failures.** A failed test command stops counting once a later
+  run of the same command, a package-wide run, or a run containing all of its
+  arguments passes.
+- A refused `run_readonly_command` escalates the same way, but the approved
+  call runs through `run_command` (`PolicyException.toolId`) with a single-call
+  grant, so a read-only route is never a dead end.
+- **Scratch cleanup.** Files and root entries created during the run
+  (`RunCreatedPaths`, `ObserveWorkspaceRoot`) and anything beneath them may be
+  deleted without asking.
+- **Environment refusals.** A failed command whose output carries an OS
+  refusal line is recorded as `environmentDenied`; a verify row then rejects
+  with `outcome_rejected_environment_limited`, directing the agent to report
+  `blocked` rather than retry variants.
+- **Commands stopped at their limit.** A command that produced no exit status
+  is still recorded (`exitCode: null`); a verify row whose own command did
+  that rejects with `outcome_rejected_verify_timed_out`, directing the agent to
+  run a narrower form or report `blocked` instead of repeating the same line.
+- **Cached reads are inspection.** A read answered from the tool cache still
+  records the path as read for the active task row.
+- **Stopping during an approved call.** If the host aborts while the approved
+  call is running, the resume ends `cancelled`
+  (`runtime_resume_cancelled_during_approved_call`), not as a completed or
+  failed run.
+
+## Live command output and cancellation
+
+While a command runs, `ProcessPort` reports stdout/stderr through
+`onOutput`. The turn loop relays it as `tool_output` run events
+(`helpers/events/ToolOutputRelay.ts`): chunks are coalesced (~120 ms), each event
+carries at most 4,000 characters, and one call streams at most 64,000
+characters before a final `truncated` event. The complete bounded result still
+reaches the model through the normal tool result; `tool_output` is display only
+and is not written to session logs.
+
+The run's abort signal is passed to every tool call, so cancelling a run ends a
+command that is still running (the whole process tree is killed).
+
+## Tool event effect
+
+`tool_started` and `tool_completed` carry an optional `effect`
+(`none | read | mutate | process | external`) from `classifyToolEffect`, so
+hosts can tell command runs apart from reads and edits without matching tool
+names. Hosts that omit it remain valid.
+
+## Resuming an approved command
+
+An approved policy-exception command runs once on resume under a single-call
+grant that carries both `process_execute` and `workspace_write`, so it executes
+whatever route the run was on. Its outcome is always handed back to the model
+as the tool result and the turn loop continues: a timeout shows the partial
+output, a refusal shows the reason, and the model reports it. A run fails on
+resume only when there is no conversation to continue; then
+`RuntimeRunResult.failure { code, message }` explains why and the bridge exposes
+it as `AgentRunResult.error`. The approval summary is clamped to
+`PENDING_APPROVAL_SUMMARY_MAX_CHARS`; the full call stays in `arguments`.
+
+## Storeroom (S11-RS)
+
+`RunState` wraps `StoreManager` for the live visit inventory. Checkpoints embed
+`storeSnapshot` via `buildCheckpointFromRunState`; resume uses
+`hydrateRunStateFromCheckpoint`. See `helpers/run-state/README.md` for A–E
+lost-context handling. Mid-run MCP: `applyMcpMidRun` / `applyMcpMidRunToRunState`.
+
+## Host wiring
+
+`prepareStartInput` gathers `runtimeSituation` for all hosts. Orient + Decide
+consume it. Widen grants only via registered upgrade plates (`upgradePlateId`).
+
+## Glossary (S3A)
+
+| Term | Meaning |
+|---|---|
+| **mode** | Host interaction posture: `ask` / `plan` / `agent` |
+| **route** | Job card from DecisionPolicy (`execute`, `plan`, `diagnose`, …) — not a nested engine |
+| **planGate** | Whether execute must pause for plan approval (`none` \| `required_before_execute`) |
+| **suspend** | Hub gate only — `evaluateGates` → `applyGate` (checkpoint). Soft rails never suspend |
+| **steer** | Edit `PlanArtifact` without full rediscovery (`steerPlanArtifact`); rediscover only if targets invalidate |
+| **replate** | On plan approve, mint a new execute decision with scopes ⊆ plan write targets |
+| **windowBand** | `compact` / `standard` / `wide` from host `contextWindowTokens` (SSOT); plan vs execute budget split |
+
+## Status
+
+P8 + S1–S3A + enrichmentTail/toolFinish thin + executeStart early-pipeline thin +
+pinDiscoveryPass thin + skills/evidence-rail/mutation-cache + residual helpers
+pile + leaked-tool-markup recover + budgets/window-policy + preflight +
+context-focus + tool-recovery + clarification + verify repair/critique +
+output-truncation recovery + loop-turn + tool-serialize + planningContext +
+run-evidence + established-facts + decideVerificationGate + compaction ladder +
+session-control evacuate + residual engine evacuate closed + execution-seed +
+soft loop-rails + plan/shaped-discovery + §10.3 + S10/S11/S12/S13 + S2C/S2-RU
+live. Intentional engine-local: applyPostPlanTaskListGate +
+refreshMemoryFactsForCompaction. Optional next: thin remaining fat pipeline
+(`advanceAfterToolSettle` / `modelLoop` / `settleTools` / …).
