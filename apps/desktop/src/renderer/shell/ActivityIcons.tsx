@@ -66,11 +66,12 @@ export function IconCode(props: IconProps) {
   );
 }
 
+/** Gear with toothed rim — distinct from the sun (theme toggle) icon. */
 export function IconSettings(props: IconProps) {
   return (
     <Svg {...props}>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
       <circle cx="12" cy="12" r="3" />
-      <path d="M12 2.5v2.2M12 19.3v2.2M4.6 6.5l1.6 1.5M17.8 16l1.6 1.5M2.5 12h2.2M19.3 12h2.2M4.6 17.5l1.6-1.5M17.8 8l1.6-1.5" />
     </Svg>
   );
 }
@@ -449,6 +450,101 @@ export function IconMoon(props: IconProps) {
     <Svg {...props}>
       <path d="M19 13.5A7.5 7.5 0 1 1 10.5 5 6 6 0 0 0 19 13.5z" />
     </Svg>
+  );
+}
+
+/** Pencil — edit / write. */
+export function IconPencil(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 14}>
+      <path d="m10.6 2.8 2.6 2.6" />
+      <path d="M2.8 13.2 3.4 10 11.4 2a1.3 1.3 0 0 1 1.8 0l.8.8a1.3 1.3 0 0 1 0 1.8L6 12.6z" />
+    </Svg16>
+  );
+}
+
+/** Globe — web access. */
+export function IconGlobe(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 14}>
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M2.2 8h11.6" />
+      <path d="M8 2.2c1.7 1.7 2.5 3.6 2.5 5.8S9.7 12.1 8 13.8C6.3 12.1 5.5 10.2 5.5 8S6.3 3.9 8 2.2z" />
+    </Svg16>
+  );
+}
+
+/** Gear-less generic tool glyph — a small slider. */
+export function IconToolGlyph(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 14}>
+      <path d="M3 5h10" />
+      <path d="M3 11h10" />
+      <circle cx="6" cy="5" r="1.6" />
+      <circle cx="10.4" cy="11" r="1.6" />
+    </Svg16>
+  );
+}
+
+/** Terminal — prompt chevron on a rounded window. */
+export function IconTerminal(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 14}>
+      <rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2" />
+      <path d="m4.8 6.4 2 1.7-2 1.7" />
+      <path d="M8.6 10h2.6" />
+    </Svg16>
+  );
+}
+
+/** Copy — two overlapping rounded sheets. */
+export function IconCopy(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 14}>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.8" />
+      <path d="M10.5 3.9V3.8a1.3 1.3 0 0 0-1.3-1.3H3.8a1.3 1.3 0 0 0-1.3 1.3v5.4a1.3 1.3 0 0 0 1.3 1.3h.1" />
+    </Svg16>
+  );
+}
+
+/** Check — confirmation tick. */
+export function IconCheck(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 14}>
+      <path d="m3.5 8.5 3 3 6-7" />
+    </Svg16>
+  );
+}
+
+/** Mode glyph — Agent (bolt). */
+export function IconModeAgent(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 12}>
+      <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />
+    </Svg16>
+  );
+}
+
+/** Mode glyph — Ask (question mark in a circle). */
+export function IconModeAsk(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 12}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M6.3 6.2a1.8 1.8 0 1 1 2.5 1.7c-.5.3-.8.7-.8 1.3" />
+      <path d="M8 11.6v.01" />
+    </Svg16>
+  );
+}
+
+/** Mode glyph — Plan (checklist). */
+export function IconModePlan(props: IconProps) {
+  return (
+    <Svg16 {...props} size={props.size ?? 12}>
+      <path d="M2.5 4.5 3.7 5.7 5.5 3.5" />
+      <path d="M7.5 4.5h6" />
+      <path d="M2.5 10.5 3.7 11.7 5.5 9.5" />
+      <path d="M7.5 10.5h6" />
+    </Svg16>
   );
 }
 

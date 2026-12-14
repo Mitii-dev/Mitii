@@ -161,8 +161,26 @@ describe('ComposerControls', () => {
     expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 
+  it('lets approvalDisabled keep the approval picker usable while others are locked', () => {
+    renderControls({ disabled: true, approvalDisabled: false });
+    const isDisabled = (name: string) =>
+      (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+    expect(isDisabled('Approval')).toBe(false);
+    expect(isDisabled('Mode')).toBe(true);
+    expect(isDisabled('Thoroughness')).toBe(true);
+  });
+
   it('maps mode ids to accent colours with an Ask fallback', () => {
-    expect(composerModeColor('agent')).toBe('#ef4444');
+    expect(composerModeColor('agent')).toBe('#6366f1');
+    expect(composerModeColor('ask')).toBe('#14b8a6');
+    expect(composerModeColor('plan')).toBe('#a78bfa');
     expect(composerModeColor('review')).toBe(composerModeColor('ask'));
+  });
+
+  it('keeps status colours (red / green / amber) out of the mode palette', () => {
+    const statusColours = ['#ef4444', '#22c55e', '#f59e0b'];
+    for (const mode of ['ask', 'plan', 'agent', 'database']) {
+      expect(statusColours).not.toContain(composerModeColor(mode));
+    }
   });
 });

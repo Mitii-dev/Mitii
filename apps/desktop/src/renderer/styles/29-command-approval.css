@@ -1,0 +1,200 @@
+/* Command approval: quiet, terminal-style prompt. */
+.approval-card--command {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 90%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mitii-surface) 70%, var(--mitii-panel));
+  box-shadow: none;
+}
+
+/* Children keep their natural height; the card itself scrolls if needed. */
+.approval-card--command {
+  max-height: none;
+  overflow: visible;
+}
+
+.approval-card--command > * {
+  flex-shrink: 0;
+}
+
+.cmd-approval__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cmd-approval__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mitii-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cmd-approval__title svg {
+  color: var(--mitii-muted);
+}
+
+.cmd-approval__chip {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 85%, transparent);
+  border-radius: 999px;
+  color: var(--mitii-muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.cmd-approval__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--mitii-muted);
+  font-size: 11.5px;
+}
+
+.cmd-approval__status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c9b27a;
+  opacity: 0.85;
+}
+
+.cmd-approval__terminal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 168px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 80%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, #000 42%, var(--mitii-panel));
+  scrollbar-width: thin;
+}
+
+.cmd-approval__cwd {
+  overflow: hidden;
+  color: color-mix(in srgb, var(--mitii-muted) 80%, transparent);
+  font-family: var(--mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-approval__line {
+  display: flex;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cmd-approval__prompt {
+  flex: 0 0 auto;
+  color: var(--mitii-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  user-select: none;
+}
+
+.cmd-approval__command {
+  min-width: 0;
+  color: var(--mitii-text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cmd-approval__reasons {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmd-approval__reasons li {
+  position: relative;
+  padding-left: 14px;
+  color: var(--mitii-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cmd-approval__reasons li::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0.62em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mitii-muted) 70%, transparent);
+}
+
+.cmd-approval__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmd-approval__spacer {
+  flex: 1 1 auto;
+}
+
+.cmd-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 90%, transparent);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mitii-text);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.cmd-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mitii-text) 7%, transparent);
+  border-color: color-mix(in srgb, var(--mitii-text) 22%, var(--mitii-border));
+}
+
+.cmd-btn--quiet {
+  border-color: transparent;
+  color: var(--mitii-muted);
+}
+
+.cmd-btn--primary {
+  border-color: transparent;
+  background: var(--mitii-text);
+  color: var(--mitii-panel);
+}
+
+.cmd-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mitii-text) 88%, transparent);
+  border-color: transparent;
+}
+
+.cmd-btn:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--mitii-text) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.cmd-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

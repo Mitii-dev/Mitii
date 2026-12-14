@@ -46,6 +46,7 @@ export function ActivityBar({ m }: { m: AppModel }) {
                 <ActivityBarButton
                   key={id}
                   label={label}
+                  showLabel
                   active={settingsTab === id}
                   aria-current={settingsTab === id ? 'page' : undefined}
                   onClick={() => setSettingsTab(id)}
@@ -103,6 +104,7 @@ export function ActivityBar({ m }: { m: AppModel }) {
       <div className="activity-bar__foot">
         <ActivityBarButton
           label="Chat mode"
+          showLabel={view === 'settings'}
           active={view === 'chat' && chatLayout === 'chat'}
           onClick={() => setLayout('chat')}
         >
@@ -110,6 +112,7 @@ export function ActivityBar({ m }: { m: AppModel }) {
         </ActivityBarButton>
         <ActivityBarButton
           label="Code mode"
+          showLabel={view === 'settings'}
           active={inCodeMode}
           onClick={() => setLayout('code')}
         >
@@ -117,6 +120,7 @@ export function ActivityBar({ m }: { m: AppModel }) {
         </ActivityBarButton>
         <ActivityBarButton
           label="Settings"
+          showLabel={view === 'settings'}
           active={view === 'settings'}
           onClick={() => setView('settings')}
         >

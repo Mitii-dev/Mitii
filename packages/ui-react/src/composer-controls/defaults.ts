@@ -7,10 +7,10 @@ import type {
 } from './types.js';
 
 export const COMPOSER_MODE_COLORS: Readonly<Record<ComposerMode, string>> = {
-  ask: '#22c55e',
-  plan: '#f59e0b',
-  agent: '#ef4444',
-  database: '#06b6d4',
+  ask: '#14b8a6',
+  plan: '#a78bfa',
+  agent: '#6366f1',
+  database: '#38bdf8',
 };
 
 /** Accent colour for a mode id; unknown ids fall back to the Ask colour. */

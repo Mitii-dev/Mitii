@@ -12,7 +12,7 @@ Own UI that must look and behave the same in every shell:
 | `ConvergeReportBanner` | Post-Build W10 converge strip (converged / gaps vs plan). |
 | `MemoryPanel` | Workspace memory list with a compose box. |
 | `CheckpointPanel` | Checkpoint list with restore / review / delete / clear. |
-| `ModelQuickSelect` | Model picker with filter, custom model id, and profile shortcut. |
+| `ModelQuickSelect` | Model picker with filter, custom model id, and profile shortcut. Optional `profiles` + `onSelectProfile` turn it into one combined Profile / Model menu (trigger reads `Profile · model`). |
 | `ComposerControls` | Mode, approval (or DB access), and thoroughness pickers. Lives in `composer-controls/` with default option catalogs; see its README. |
 | `ReviewFindingChip` / `summarizeReviewFindings` | Review-finding DTO and open/fixed/complete split for the composer review strip. See `working-tree-review/`. |
 | `TokenBudgetAllocation` | Context-window allocation bar and legend. |

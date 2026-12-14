@@ -47,6 +47,11 @@ export interface ComposerControlsProps {
    */
   intensityCustom?: boolean;
   disabled?: boolean;
+  /**
+   * Overrides `disabled` for the approval picker only, so permissions can be
+   * widened or tightened while a run is in progress. Defaults to `disabled`.
+   */
+  approvalDisabled?: boolean;
   /** Per-option icons keyed by option id. Missing keys render no icon. */
   icons?: ComposerControlIcons;
   /**

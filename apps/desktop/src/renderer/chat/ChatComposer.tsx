@@ -87,6 +87,9 @@ export function ChatComposer({ m }: { m: AppModel }) {
     modelsLoading,
     onSelectModel,
     refreshModelsForActiveProfile,
+    profiles,
+    activeProfileId,
+    onSelectProfile,
   } = m;
 
   return (
@@ -420,6 +423,7 @@ export function ChatComposer({ m }: { m: AppModel }) {
               dbAccess={dbAccess}
               thoroughness={thoroughness}
               disabled={busy}
+              approvalDisabled={false}
               onModeChange={onModeChange}
               onApprovalModeChange={setApprovalMode}
               onDbAccessChange={(next) => {
@@ -496,6 +500,14 @@ export function ChatComposer({ m }: { m: AppModel }) {
               models={knownModels}
               loading={modelsLoading}
               disabled={busy}
+              profiles={profiles.map((profile) => ({
+                id: profile.id,
+                name: profile.name,
+                detail: profile.provider.model || profile.provider.preset,
+                active: profile.id === activeProfileId,
+              }))}
+              onSelectProfile={(id) => void onSelectProfile(id)}
+              editProfileLabel="Manage profiles…"
               onChange={(next) => void onSelectModel(next)}
               onOpen={() => {
                 void refreshModelsForActiveProfile();

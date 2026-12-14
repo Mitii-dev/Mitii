@@ -15,10 +15,74 @@
   word-break: normal;
 }
 
+/* Message copy: quiet icon under the reply, revealed on hover/focus. */
 .md-toolbar {
   display: flex;
-  justify-content: flex-end;
-  margin: 0;
+  justify-content: flex-start;
+  margin: -4px 0 0;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.md:hover > .md-toolbar,
+.md:focus-within > .md-toolbar,
+.md-toolbar:has(.is-copied) {
+  opacity: 1;
+}
+
+.md-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: color-mix(in srgb, var(--mitii-muted) 90%, transparent);
+  line-height: 0;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.md-copy-button:hover {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
+}
+
+.md-copy-button:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--mitii-text) 35%, transparent);
+  outline-offset: 1px;
+}
+
+.md-copy-button.is-copied {
+  color: var(--mitii-ok, #4ade80);
+}
+
+.md-text-button {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mitii-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.md-text-button:hover {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
+}
+
+.md-code-toolbar .md-copy-button {
+  width: 24px;
+  height: 24px;
 }
 
 .md-pending {
@@ -49,22 +113,13 @@
   line-height: 1.35;
   font-weight: 700;
   letter-spacing: 0.005em;
-  color: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 30%,
-    var(--mitii-chat-fg, var(--mitii-text))
-  );
+  color: var(--mitii-text);
   overflow-wrap: anywhere;
 }
 
 .md h1 {
   padding-bottom: 6px;
-  border-bottom: 1px solid
-    color-mix(
-      in srgb,
-      var(--turn-accent, var(--mitii-accent)) 20%,
-      var(--mitii-border-soft, var(--line))
-    );
+  border-bottom: 1px solid var(--mitii-border-soft, var(--line));
   font-size: 15px;
 }
 
@@ -84,11 +139,7 @@
 }
 
 .md li::marker {
-  color: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 72%,
-    var(--mitii-muted)
-  );
+  color: color-mix(in srgb, var(--mitii-muted) 85%, transparent);
 }
 
 .md li + li {
@@ -98,14 +149,9 @@
 .md blockquote {
   margin: 0;
   padding: 8px 10px;
-  border-left: 2px solid
-    color-mix(in srgb, var(--turn-accent, var(--mitii-accent)) 64%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--mitii-muted) 40%, transparent);
   border-radius: 0 7px 7px 0;
-  background: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 5%,
-    transparent
-  );
+  background: color-mix(in srgb, var(--mitii-text) 3.5%, transparent);
   color: color-mix(
     in srgb,
     var(--mitii-chat-fg, var(--mitii-text)) 78%,
@@ -115,12 +161,8 @@
 }
 
 .md strong {
-  color: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 18%,
-    var(--mitii-chat-fg, var(--mitii-text))
-  );
-  font-weight: 700;
+  color: var(--mitii-text);
+  font-weight: 650;
 }
 
 .md a {
@@ -142,11 +184,7 @@
   border: 0;
   background: linear-gradient(
     90deg,
-    color-mix(
-      in srgb,
-      var(--turn-accent, var(--mitii-accent)) 42%,
-      var(--mitii-border, var(--line))
-    ),
+    var(--mitii-border, var(--line)),
     transparent
   );
 }
@@ -193,16 +231,9 @@ button.md-file-link.md-code-inline {
   word-break: break-all;
 }
 
-button.md-file-link.md-code-inline::before {
-  content: '$';
-  flex: 0 0 auto;
-  color: var(--mitii-ok, var(--ok));
-  font-weight: 700;
-}
-
 button.md-file-link.md-code-inline:hover {
   background: color-mix(in srgb, var(--mitii-panel-raised, var(--panel)) 68%, #000 32%);
-  border-color: color-mix(in srgb, var(--mitii-accent) 34%, var(--mitii-border, var(--line)));
+  border-color: color-mix(in srgb, var(--mitii-text) 22%, var(--mitii-border, var(--line)));
   color: var(--mitii-chat-fg, var(--fg));
 }
 
@@ -239,17 +270,9 @@ button.md-file-link.md-code-inline:hover {
 }
 
 .md th {
-  background: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 7%,
-    var(--mitii-panel, var(--panel))
-  );
-  color: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 24%,
-    var(--mitii-chat-fg, var(--mitii-text))
-  );
-  font-weight: 700;
+  background: color-mix(in srgb, var(--mitii-text) 5%, var(--mitii-panel, var(--panel)));
+  color: var(--mitii-text);
+  font-weight: 600;
 }
 
 .md tbody tr:nth-child(even) {
@@ -259,5 +282,5 @@ button.md-file-link.md-code-inline:hover {
 .md input[type='checkbox'] {
   margin: 0 6px 0 0;
   vertical-align: -1px;
-  accent-color: var(--turn-accent, var(--mitii-accent));
+  accent-color: var(--mitii-accent);
 }

@@ -9,6 +9,8 @@ interface ToolOutputPaneProps {
   live: boolean;
   /** Settled output starts collapsed unless the command failed. */
   failed: boolean;
+  /** Controlled open state; the parent then owns the toggle control. */
+  expanded?: boolean;
 }
 
 function lineCount(segments: DesktopToolOutputSegment[]): number {
@@ -17,8 +19,14 @@ function lineCount(segments: DesktopToolOutputSegment[]): number {
 }
 
 /** Terminal-style output shown under the command that produced it. */
-export function ToolOutputPane({ segments, live, failed }: ToolOutputPaneProps) {
-  const [expanded, setExpanded] = useState(false);
+export function ToolOutputPane({
+  segments,
+  live,
+  failed,
+  expanded: controlled,
+}: ToolOutputPaneProps) {
+  const [uncontrolled, setExpanded] = useState(false);
+  const expanded = controlled ?? uncontrolled;
   const preRef = useRef<HTMLPreElement | null>(null);
   const followingRef = useRef(true);
   const open = live || failed || expanded;
@@ -35,7 +43,7 @@ export function ToolOutputPane({ segments, live, failed }: ToolOutputPaneProps) 
 
   return (
     <div className="timeline__terminal">
-      {!live && !failed ? (
+      {controlled === undefined && !live && !failed ? (
         <button
           type="button"
           className="timeline__terminal-toggle"

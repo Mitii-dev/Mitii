@@ -6,6 +6,7 @@ export {
 export {
   ModelQuickSelect,
   type ModelQuickSelectCustom,
+  type ModelQuickSelectProfile,
   type ModelQuickSelectProps,
 } from './ModelQuickSelect.js';
 export { PendingPlanBanner, type PendingPlanBannerProps } from './PendingPlanBanner.js';

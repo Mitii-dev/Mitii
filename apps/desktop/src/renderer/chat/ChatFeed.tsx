@@ -8,6 +8,8 @@ import { CommandRunsFooter } from './CommandRunsFooter.js';
 import { lastCommandRuns } from './commandRuns.js';
 import { mcpAppsFromActivity, McpAppCard } from '../mcp/McpAppCard.js';
 import { MarkdownBody } from './MarkdownBody.js';
+import { ModeChip } from './ModeChip.js';
+import { ChatHero } from './ChatHero.js';
 import type { AppModel } from '../app/useAppModel.js';
 
 export function ChatFeed({ m }: { m: AppModel }) {
@@ -19,15 +21,18 @@ export function ChatFeed({ m }: { m: AppModel }) {
     setOpenPathRequest,
     feedEndRef,
     onFeedScroll,
+    mode,
+    onModeChange,
   } = m;
 
   return (
-    <div className="feed" ref={feedRef} onScroll={onFeedScroll}>
+    <div
+      className={`feed${messages.length === 0 ? ' feed--empty' : ''}`}
+      ref={feedRef}
+      onScroll={onFeedScroll}
+    >
       {messages.length === 0 ? (
-        <div className="hero">
-          <h1>Mitii</h1>
-          <p>Ask · Plan · Agent — local-first coding agent.</p>
-        </div>
+        <ChatHero mode={mode} onModeChange={onModeChange} />
       ) : (
         messages.map((msg) => (
             <div
@@ -45,6 +50,9 @@ export function ChatFeed({ m }: { m: AppModel }) {
             >
               <div className="turn__role">
                 {msg.role === 'user' ? 'You' : 'Mitii'}
+                {msg.role === 'assistant' ? (
+                  <ModeChip mode={msg.mode ?? 'ask'} />
+                ) : null}
               </div>
               {msg.role === 'assistant' ? (
                 <>

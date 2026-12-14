@@ -1,0 +1,143 @@
+/* Chat code blocks: language-aware syntax colors, quiet frame. */
+
+.md-pre {
+  --tok-fg: #1f2328;
+  --tok-keyword: #af00db;
+  --tok-type: #267f99;
+  --tok-function: #795e26;
+  --tok-string: #a31515;
+  --tok-number: #098658;
+  --tok-comment: #6a8a5a;
+  --tok-variable: #0b4f9e;
+  --tok-literal: #0000ff;
+  --tok-tag: #800000;
+  --tok-add: #116329;
+  --tok-del: #b3261e;
+}
+
+:root[data-theme='dark'] .md-pre {
+  --tok-fg: #d4d4d8;
+  --tok-keyword: #c792ea;
+  --tok-type: #4ec9b0;
+  --tok-function: #e6c07b;
+  --tok-string: #e9a37c;
+  --tok-number: #b5cea8;
+  --tok-comment: #6b7a6a;
+  --tok-variable: #8ec8f5;
+  --tok-literal: #6aa9f5;
+  --tok-tag: #6aa9f5;
+  --tok-add: #7ee787;
+  --tok-del: #ff7b72;
+}
+
+.md .md-pre {
+  background: color-mix(in srgb, var(--mitii-panel) 82%, black);
+  border-color: color-mix(in srgb, var(--mitii-border) 85%, transparent);
+}
+
+:root[data-theme='light'] .md .md-pre {
+  background: color-mix(in srgb, var(--mitii-panel) 94%, black);
+}
+
+.md .md-pre code {
+  color: var(--tok-fg);
+  font-size: 12px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.md .md-pre code .hljs-keyword,
+.md .md-pre code .hljs-selector-tag,
+.md .md-pre code .hljs-meta .hljs-keyword,
+.md .md-pre code .hljs-doctag,
+.md .md-pre code .hljs-operator {
+  color: var(--tok-keyword);
+}
+
+.md .md-pre code .hljs-operator,
+.md .md-pre code .hljs-punctuation {
+  color: color-mix(in srgb, var(--tok-fg) 70%, transparent);
+}
+
+.md .md-pre code .hljs-built_in,
+.md .md-pre code .hljs-type,
+.md .md-pre code .hljs-class .hljs-title,
+.md .md-pre code .hljs-title.class_,
+.md .md-pre code .hljs-title.class_.inherited__ {
+  color: var(--tok-type);
+}
+
+.md .md-pre code .hljs-title,
+.md .md-pre code .hljs-title.function_,
+.md .md-pre code .hljs-section {
+  color: var(--tok-function);
+}
+
+.md .md-pre code .hljs-string,
+.md .md-pre code .hljs-regexp,
+.md .md-pre code .hljs-template-tag,
+.md .md-pre code .hljs-template-variable,
+.md .md-pre code .hljs-meta .hljs-string {
+  color: var(--tok-string);
+}
+
+.md .md-pre code .hljs-number,
+.md .md-pre code .hljs-bullet,
+.md .md-pre code .hljs-symbol {
+  color: var(--tok-number);
+}
+
+.md .md-pre code .hljs-literal {
+  color: var(--tok-literal);
+}
+
+.md .md-pre code .hljs-variable,
+.md .md-pre code .hljs-params,
+.md .md-pre code .hljs-attr,
+.md .md-pre code .hljs-attribute,
+.md .md-pre code .hljs-property,
+.md .md-pre code .hljs-selector-class,
+.md .md-pre code .hljs-selector-id,
+.md .md-pre code .hljs-selector-attr,
+.md .md-pre code .hljs-selector-pseudo {
+  color: var(--tok-variable);
+}
+
+.md .md-pre code .hljs-tag,
+.md .md-pre code .hljs-name {
+  color: var(--tok-tag);
+}
+
+.md .md-pre code .hljs-tag .hljs-attr {
+  color: var(--tok-variable);
+}
+
+.md .md-pre code .hljs-comment,
+.md .md-pre code .hljs-quote,
+.md .md-pre code .hljs-meta {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.md .md-pre code .hljs-meta .hljs-keyword,
+.md .md-pre code .hljs-meta {
+  font-style: normal;
+}
+
+.md .md-pre code .hljs-addition {
+  color: var(--tok-add);
+  background: color-mix(in srgb, var(--tok-add) 12%, transparent);
+}
+
+.md .md-pre code .hljs-deletion {
+  color: var(--tok-del);
+  background: color-mix(in srgb, var(--tok-del) 12%, transparent);
+}
+
+.md .md-pre code .hljs-emphasis {
+  font-style: italic;
+}
+
+.md .md-pre code .hljs-strong {
+  font-weight: 650;
+}

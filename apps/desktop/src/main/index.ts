@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { appendDesktopLog, errorMessage } from '../shared/project-logs.js';
+import { applyDockIcon, existingAppIconPath } from './app-icon.js';
 import { createDesktopStoreClient } from './desktop-store-client.js';
 import { startEngine, stopEngine } from './engine-lifecycle.js';
 import { desktopLogsDir, logDesktop } from './main-log.js';
@@ -51,7 +52,9 @@ async function boot(): Promise<void> {
   registerIpc(runtime);
   installApplicationMenu(() => runtime.mainWindow);
 
+  applyDockIcon(distRoot);
   const mainWindow = createMainWindow({
+    iconPath: existingAppIconPath(distRoot),
     preloadPath: resolvePreloadPath(distRoot),
     rendererHtmlPath: resolveRendererHtml(distRoot),
     devServerUrl: process.env.MITII_DESKTOP_DEV_SERVER,

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { DesktopActivityItem } from '../../shared/activity.js';
-import { ToolOutputPane } from './ToolOutputPane.js';
+import { ActionRow, CommandRow, MetaRow } from './ActivityRows.js';
+import { describeActivityRow } from './activityView.js';
 import {
   nextTypedLength,
   typedSlice,
@@ -186,6 +187,7 @@ export function ActivityTimeline({
         const branch = BRANCHES[index % BRANCHES.length];
         const isThinking = item.kind === 'thinking';
         const thinkingActive = isThinking && running;
+        const view = isThinking ? null : describeActivityRow(item);
 
         return (
           <li
@@ -196,6 +198,7 @@ export function ActivityTimeline({
               `timeline__row--kind-${item.kind}`,
               `timeline__row--branch-${branch}`,
               item.kind === 'tool' ? 'timeline__row--tool' : '',
+              view?.kind === 'meta' ? 'timeline__row--meta' : '',
               thinkingActive ? 'timeline__row--thinking-active' : '',
             ]
               .filter(Boolean)
@@ -211,6 +214,16 @@ export function ActivityTimeline({
                 endAt={endAt}
                 running={running}
               />
+            ) : view ? (
+              <span className="timeline__row-text timeline__row-text--rich">
+                {view.kind === 'command' ? (
+                  <CommandRow view={view} item={item} />
+                ) : view.kind === 'action' ? (
+                  <ActionRow view={view} />
+                ) : (
+                  <MetaRow view={view} />
+                )}
+              </span>
             ) : (
               <span
                 className={`timeline__row-text${
@@ -227,13 +240,7 @@ export function ActivityTimeline({
                     ))}
                   </span>
                 ) : null}
-                {item.output && item.output.length > 0 ? (
-                  <ToolOutputPane
-                    segments={item.output}
-                    live={running}
-                    failed={state === 'warn'}
-                  />
-                ) : item.detail && !(item.paths && item.paths.length > 0) ? (
+                {item.detail && !(item.paths && item.paths.length > 0) ? (
                   <span className="timeline__row-detail">{item.detail}</span>
                 ) : null}
               </span>

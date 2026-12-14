@@ -22,6 +22,8 @@ export interface CreateMainWindowOptions {
   /** Dev: load Vite URL instead of file. */
   devServerUrl?: string;
   show?: boolean;
+  /** Window icon (Windows/Linux; macOS uses the dock icon). */
+  iconPath?: string;
 }
 
 export function createMainWindow(
@@ -34,6 +36,7 @@ export function createMainWindow(
     minHeight: 640,
     show: options.show ?? false,
     title: 'Mitii',
+    ...(options.iconPath ? { icon: options.iconPath } : {}),
     backgroundColor: '#0b0d10',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 16, y: 14 },

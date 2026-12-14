@@ -1,12 +1,9 @@
-/** Top bar: layout toggle, run status, index chip and workspace / profile pickers. */
+/** Top bar: layout toggle, run status, index chip, history and theme. Profile + model live in the composer. */
 
 import logoUrl from '../assets/mitii-logo.svg';
 import {
   IconChat,
   IconCode,
-  IconUser,
-  IconChevronDown,
-  IconWorkspace,
   IconHistory,
   IconSun,
   IconMoon,
@@ -35,9 +32,6 @@ export function AppTopbar({ m }: { m: AppModel }) {
     pauseIndex,
     setSettingsTab,
     setFeatureTab,
-    picker,
-    setPicker,
-    activeProfile,
     historyMenuRef,
     historyMenuOpen,
     setHistoryMenuOpen,
@@ -110,56 +104,7 @@ export function AppTopbar({ m }: { m: AppModel }) {
           }}
         />
         <div className="status-icons status-icons--identity">
-          <div className="top-select">
-            <button
-              type="button"
-              className="top-select__trigger"
-              disabled={busy}
-              title={busy ? 'Agent is running' : 'Profile'}
-              aria-expanded={picker === 'profile'}
-              onClick={() =>
-                setPicker((v) => (v === 'profile' ? null : 'profile'))
-              }
-            >
-              <IconUser size={14} />
-              <span className="top-select__label">Profile</span>
-              <span className="top-select__value">
-                {activeProfile?.name ?? 'Default'}
-              </span>
-              <IconChevronDown
-                className="top-select__chevron"
-                size={11}
-              />
-            </button>
-          </div>
           <div className="top-workspace-cluster">
-            <div className="top-select">
-              <button
-                type="button"
-                className="top-select__trigger top-select__trigger--repo"
-                disabled={busy}
-                aria-expanded={picker === 'workspace'}
-                title={
-                  busy
-                    ? 'Agent is running'
-                    : (snapshot?.workspaceRoot ?? 'Workspace')
-                }
-                onClick={() =>
-                  setPicker((v) => (v === 'workspace' ? null : 'workspace'))
-                }
-              >
-                <IconWorkspace size={14} />
-                <span className="top-select__label">Workspace</span>
-                <span className="top-select__value">
-                  {workspaceLabel(snapshot?.workspaceRoot ?? '') ||
-                    'Select folder'}
-                </span>
-                <IconChevronDown
-                  className="top-select__chevron"
-                  size={11}
-                />
-              </button>
-            </div>
             {inCodeMode ? (
               <div className="top-history" ref={historyMenuRef}>
                 <button

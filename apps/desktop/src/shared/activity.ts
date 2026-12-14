@@ -46,6 +46,8 @@ export interface DesktopActivityItem {
   output?: DesktopToolOutputSegment[];
   /** Effect class the engine reported for the call ("process" = a command). */
   effect?: string;
+  /** Engine tool name (e.g. `read_file`) for rows of kind `tool`. */
+  toolName?: string;
   /** Tool call preview (argv for commands), without the tool name. */
   summary?: string;
   /** Stable engine reason for the outcome (e.g. `timeout`). */
@@ -267,6 +269,7 @@ export function runEventToActivity(event: unknown): DesktopActivityItem | null {
         kind: 'tool',
         ...callIdField(e),
         ...effectField(e),
+        toolName,
         ...(summary ? { summary } : {}),
         title: summary ? `${toolName} · ${summary}` : `Running ${toolName}`,
         detail: summary,
@@ -298,6 +301,7 @@ export function runEventToActivity(event: unknown): DesktopActivityItem | null {
         kind: 'tool',
         ...callIdField(e),
         ...effectField(e),
+        toolName,
         ...(summary ? { summary } : {}),
         ...(reason ? { reasonCode: reason } : {}),
         title: failed ? `Failed ${label}` : label,
@@ -512,6 +516,7 @@ export function appendActivity(
         status: incoming.status,
         paths: incoming.paths ?? row.paths,
         effect: incoming.effect ?? row.effect,
+        toolName: incoming.toolName ?? row.toolName,
         summary: incoming.summary ?? row.summary,
         ...(incoming.reasonCode ? { reasonCode: incoming.reasonCode } : {}),
         at: row.at,

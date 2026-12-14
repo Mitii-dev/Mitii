@@ -37,6 +37,10 @@ import type { useChatThreadState } from './useChatThreadState.js';
 import type { useComposerState } from './useComposerState.js';
 import type { useShellUiState } from '../../shell/hooks/useShellUiState.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
+import {
+  isNarrationBoundary,
+  joinAssistantDelta,
+} from '../../../shared/extract-run-text.js';
 import { extractTurnTokens, isToolCompleted } from '../turnTokens.js';
 
 export function useRunStream(deps: Pick<
@@ -104,6 +108,7 @@ export function useRunStream(deps: Pick<
       status?: string;
     }> => {
       let assistant = '';
+      let narrationBreak = false;
       let activity: DesktopActivityItem[] = [];
       let nextSuspension: DesktopSuspension | null = null;
       let resultPlan: PlanArtifact | undefined;
@@ -259,8 +264,12 @@ export function useRunStream(deps: Pick<
           if (item) {
             activity = appendActivity(activity, item);
           }
+          if (isNarrationBoundary(line.event)) narrationBreak = true;
           const delta = extractAssistantText(line);
-          if (delta) assistant += delta;
+          if (delta) {
+            assistant = joinAssistantDelta(assistant, delta, narrationBreak);
+            narrationBreak = false;
+          }
           paintAssistant({
             text: assistant,
             activity,

@@ -1,12 +1,13 @@
 /** Approve, deny, clarify, continue and stop suspended runs. */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { buildChallengePlanPrompt } from '@mitii/ui-react';
 import type { useChatThreadState } from './useChatThreadState.js';
 import type { useRunResume } from './useRunResume.js';
 import type { useComposerState } from './useComposerState.js';
 import type { useRunSubmit } from './useRunSubmit.js';
 import { resolvePlanApprovalAction } from '../resolvePlanApprovalAction.js';
+import { shouldAutoApproveTool } from '../autoApprove.js';
 
 export function useSuspensionActions(deps: Pick<
     ReturnType<typeof useChatThreadState>,
@@ -139,6 +140,17 @@ export function useSuspensionActions(deps: Pick<
       },
     });
   };
+
+  // Full access: approve pending tool calls, including when the picker was
+  // widened mid-run and the approval card is already (or about to be) shown.
+  const autoApprovedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (busy || !shouldAutoApproveTool(suspension, approvalMode)) return;
+    const approvalId = suspension.approval.approvalId;
+    if (autoApprovedIdRef.current === approvalId) return;
+    autoApprovedIdRef.current = approvalId;
+    onApproveSuspension();
+  }, [suspension, approvalMode, busy]);
 
   // Pilot: auto-Continue stall walls without flashing the ApprovalCard.
   useEffect(() => {

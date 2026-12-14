@@ -10,6 +10,15 @@ export interface ModelQuickSelectCustom {
   onCommit: () => void;
 }
 
+/** One selectable profile row in the combined profile + model menu. */
+export interface ModelQuickSelectProfile {
+  id: string;
+  name: string;
+  /** Secondary text, e.g. the profile's provider model. */
+  detail?: string;
+  active: boolean;
+}
+
 export interface ModelQuickSelectProps {
   /** Active model id. */
   model: string;
@@ -35,9 +44,15 @@ export interface ModelQuickSelectProps {
   filterThreshold?: number;
   /** Adds a "Custom model" row and an inline id input. */
   custom?: ModelQuickSelectCustom;
+  /**
+   * Profiles to switch between. When provided the menu shows a Profile section
+   * above the Model section and the trigger reads `Profile · model`.
+   */
+  profiles?: readonly ModelQuickSelectProfile[];
+  onSelectProfile?: (id: string) => void;
 }
 
-/** Compact model picker with filter, custom id, and profile shortcut. */
+/** Compact model picker with filter, custom id, profile switcher and profile shortcut. */
 export function ModelQuickSelect({
   model,
   models,
@@ -53,6 +68,8 @@ export function ModelQuickSelect({
   showCaret = true,
   filterThreshold = 8,
   custom,
+  profiles,
+  onSelectProfile,
 }: ModelQuickSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -90,9 +107,17 @@ export function ModelQuickSelect({
     if (!open) setQuery('');
   }, [open]);
 
+  const activeProfile = profiles?.find((p) => p.active);
+  const modelText = model || 'Select model';
   const triggerText = loading
     ? 'Loading models…'
-    : (label ?? (model || 'Select model'));
+    : (label ??
+      (activeProfile ? `${activeProfile.name} · ${modelText}` : modelText));
+  const triggerTitle = activeProfile
+    ? `Profile: ${activeProfile.name} · Model: ${model || 'none'}`
+    : label
+      ? `Model: ${label}`
+      : 'Model';
 
   return (
     <div className="model-quick-select" ref={rootRef}>
@@ -102,7 +127,7 @@ export function ModelQuickSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
-        title={label ? `Model: ${label}` : 'Model'}
+        title={triggerTitle}
         onClick={() => {
           const next = !open;
           setOpen(next);
@@ -114,7 +139,39 @@ export function ModelQuickSelect({
         {showCaret ? <span aria-hidden>▾</span> : null}
       </button>
       {open ? (
-        <div className="model-quick-select__menu" role="listbox" aria-label="Model">
+        <div className="model-quick-select__menu" role="listbox" aria-label={profiles ? 'Profile and model' : 'Model'}>
+          {profiles && profiles.length > 0 ? (
+            <div role="group" aria-label="Profile">
+              <div className="model-quick-select__section">Profile</div>
+              {profiles.map((profile) => (
+                <button
+                  key={profile.id}
+                  type="button"
+                  role="option"
+                  aria-selected={profile.active}
+                  className={`model-quick-select__option model-quick-select__option--profile${profile.active ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    if (!profile.active) onSelectProfile?.(profile.id);
+                  }}
+                >
+                  <span className="model-quick-select__option-text">
+                    {profile.name}
+                    {profile.detail ? (
+                      <span className="model-quick-select__detail">
+                        {profile.detail}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="model-quick-select__check" aria-hidden>
+                    {profile.active ? checkIcon : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {profiles && profiles.length > 0 ? (
+            <div className="model-quick-select__section">Model</div>
+          ) : null}
           {models.length > filterThreshold ? (
             <input
               className="model-quick-select__search"

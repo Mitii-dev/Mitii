@@ -36,6 +36,8 @@ interface DropdownSpec {
   onChange: (value: string) => void;
   /** Hide the "selected" mark on every row (custom thoroughness). */
   suppressSelection?: boolean;
+  /** Per-picker override of the global `disabled` flag. */
+  disabled?: boolean;
 }
 
 function pickActive<T extends string>(
@@ -122,6 +124,7 @@ export function ComposerControls({
   onDbAccessChange,
   intensityCustom = false,
   disabled,
+  approvalDisabled = disabled,
   icons,
   checkIcon,
   modeOptions = DEFAULT_MODE_OPTIONS,
@@ -165,6 +168,7 @@ export function ComposerControls({
     options,
     onChange,
     suppressSelection,
+    disabled: pickerDisabled = disabled,
   }: DropdownSpec) => {
     const isOpen = openSelect === id;
     const triggerIcon = iconFor(icons, selected.id as ComposerIconKey);
@@ -182,7 +186,7 @@ export function ComposerControls({
           aria-expanded={isOpen}
           aria-label={label}
           title={`${label}: ${selected.description}`}
-          disabled={disabled}
+          disabled={pickerDisabled}
           onClick={() => setOpenSelect((current) => (current === id ? null : id))}
         >
           <span className="composer-dropdown__value">
@@ -274,6 +278,7 @@ export function ComposerControls({
             value: approvalMode,
             selected: pickActive(approvalOptions, approvalMode, 1),
             options: approvalOptions,
+            disabled: approvalDisabled,
             onChange: (next) => onApprovalModeChange(next as typeof approvalMode),
           })}
       {renderDropdown({

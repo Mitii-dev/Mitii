@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import type { DesktopSuspension } from '../../shared/suspension.js';
 import { DiffView } from '../explorer/DiffView.js';
 import { buildPatchPreview } from './patchPreview.js';
+import { describeCommandApproval } from './commandApproval.js';
+import { CommandApprovalCard } from './CommandApprovalCard.js';
 
 interface ApprovalCardProps {
   suspension: DesktopSuspension;
@@ -143,6 +145,22 @@ export function ApprovalCard({
           </div>
         </div>
       </div>
+    );
+  }
+
+  const commandView =
+    approval && !isClarify && !isContinue && !isGrant
+      ? describeCommandApproval(suspension)
+      : null;
+  if (commandView) {
+    return (
+      <CommandApprovalCard
+        view={commandView}
+        busy={busy}
+        onApprove={onApprove}
+        onDeny={onDeny}
+        onStop={onStop}
+      />
     );
   }
 

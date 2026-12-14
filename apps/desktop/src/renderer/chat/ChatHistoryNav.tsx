@@ -1,5 +1,5 @@
 /**
- * Chat sidebar — simple reference layout: actions, workspace chats, profile.
+ * Chat sidebar — simple reference layout: actions, workspace chats, settings.
  */
 
 import {
@@ -10,7 +10,6 @@ import {
   IconNewFolder,
   IconSettings,
   IconSkills,
-  IconUser,
 } from '../shell/ActivityIcons.js';
 import { workspaceLabel } from '../api.js';
 import { formatThreadAge } from './threadAge.js';
@@ -27,14 +26,12 @@ interface ChatHistoryNavProps {
   activeThreadId?: string;
   busy?: boolean;
   loading?: boolean;
-  profileName?: string;
   onOpenThread: (threadId: string) => void;
   onDeleteThread: (threadId: string) => void;
   onNewChat: () => void;
   onOpenWorkspace: () => void;
   onOpenSkills: () => void;
   onOpenSettings: () => void;
-  onOpenProfile?: () => void;
 }
 
 const RUNNING_HINT = 'Agent is running — wait for the current reply';
@@ -53,8 +50,6 @@ export function ChatHistoryNav(props: ChatHistoryNavProps) {
   const locked = Boolean(props.busy);
   const newDisabled = locked || props.loading || !props.workspaceRoot;
   const shortcut = isMacPlatform() ? '⌘N' : 'Ctrl+N';
-  const profileName = props.profileName?.trim() || 'Mitii';
-
   return (
     <nav
       className={`side-nav${locked ? ' side-nav--busy' : ''}`}
@@ -216,22 +211,13 @@ export function ChatHistoryNav(props: ChatHistoryNavProps) {
         <button
           type="button"
           className="side-profile__user"
-          title="Switch profile"
-          onClick={() => props.onOpenProfile?.()}
-        >
-          <span className="side-profile__avatar" aria-hidden>
-            <IconUser size={14} />
-          </span>
-          <span className="side-profile__name">{profileName}</span>
-        </button>
-        <button
-          type="button"
-          className="side-profile__settings"
           title="Settings"
-          aria-label="Settings"
           onClick={() => props.onOpenSettings()}
         >
-          <IconSettings size={15} />
+          <span className="side-profile__avatar" aria-hidden>
+            <IconSettings size={15} />
+          </span>
+          <span className="side-profile__name">Settings</span>
         </button>
       </div>
     </nav>

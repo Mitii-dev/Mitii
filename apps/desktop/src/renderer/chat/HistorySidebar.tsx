@@ -13,7 +13,6 @@ export function HistorySidebar({ m }: { m: AppModel }) {
     threadId,
     busy,
     historyLoading,
-    activeProfile,
     onOpenThread,
     onDeleteThread,
     onNewChat,
@@ -37,7 +36,6 @@ export function HistorySidebar({ m }: { m: AppModel }) {
           activeThreadId={threadId}
           busy={busy}
           loading={historyLoading}
-          profileName={activeProfile?.name}
           onOpenThread={(id) => void onOpenThread(id)}
           onDeleteThread={(id) => void onDeleteThread(id)}
           onNewChat={() => void onNewChat()}
@@ -49,9 +47,6 @@ export function HistorySidebar({ m }: { m: AppModel }) {
             setWorkspaceSide('skills');
           }}
           onOpenSettings={() => setView('settings')}
-          onOpenProfile={() =>
-            setPicker((v) => (v === 'profile' ? null : 'profile'))
-          }
         />
       </aside>
       <ResizeHandle

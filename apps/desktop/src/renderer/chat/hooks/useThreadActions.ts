@@ -13,7 +13,7 @@ import type { useChatPersistence } from './useChatPersistence.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
 import type { useShellUiState } from '../../shell/hooks/useShellUiState.js';
 import { type HistoryThread, type ChatMessage } from '../chatTypes.js';
-import { tokenUsageFromThread } from '../threadHistory.js';
+import { isBlankChat, tokenUsageFromThread } from '../threadHistory.js';
 
 export function useThreadActions(deps: Pick<
     ReturnType<typeof useRunAbort>,
@@ -21,7 +21,7 @@ export function useThreadActions(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useChatThreadState>,
-    'setSuspension' | 'threadId' | 'tokenUsageRef' | 'setMessages' | 'setThreadId'
+    'setSuspension' | 'threadId' | 'messages' | 'tokenUsageRef' | 'setMessages' | 'setThreadId'
     | 'setTokenUsage' | 'setHistory'     | 'setPendingPlan' | 'setPendingPlanStrategy'
     | 'setPendingTaskList' | 'setCompletedPlanStepIds'
     | 'setPendingNextActionPrompt' | 'setPendingConverge'
@@ -46,6 +46,7 @@ export function useThreadActions(deps: Pick<
     stopRun,
     setSuspension,
     threadId,
+    messages,
     tokenUsageRef,
     setMessages,
     setThreadId,
@@ -67,6 +68,11 @@ export function useThreadActions(deps: Pick<
   } = deps;
 
   const onNewChat = async () => {
+    // Already on an empty chat: stay on it instead of creating a duplicate.
+    if (isBlankChat({ threadId, messages })) {
+      setView('chat');
+      return;
+    }
     stopRun();
     setSuspension(null);
     onResetComposerMode?.();

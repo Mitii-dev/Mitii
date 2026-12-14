@@ -113,6 +113,39 @@ describe('ModelQuickSelect', () => {
     expect(onEditProfile).toHaveBeenCalledTimes(1);
   });
 
+  it('combines profile and model: trigger label, profile switch, model switch', async () => {
+    const onSelectProfile = vi.fn();
+    const onChange = vi.fn();
+    render(
+      <ModelQuickSelect
+        model="gpt-a"
+        models={['gpt-a', 'gpt-b']}
+        onChange={onChange}
+        profiles={[
+          { id: 'p1', name: 'Work', detail: 'gpt-a', active: true },
+          { id: 'p2', name: 'Personal', detail: 'claude-x', active: false },
+        ]}
+        onSelectProfile={onSelectProfile}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /Work · gpt-a/ })).toBeTruthy();
+    await openMenu();
+    // Active profile is a no-op; another profile fires the callback and keeps the menu open.
+    fireEvent.click(screen.getByRole('option', { name: /Work/ }));
+    expect(onSelectProfile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('option', { name: /Personal/ }));
+    expect(onSelectProfile).toHaveBeenCalledWith('p2');
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: 'gpt-b' }));
+    expect(onChange).toHaveBeenCalledWith('gpt-b');
+  });
+
+  it('keeps the model-only layout when no profiles are supplied', async () => {
+    render(<ModelQuickSelect model="a" models={['a']} onChange={vi.fn()} />);
+    await openMenu();
+    expect(screen.queryByText('Profile')).toBeNull();
+  });
+
   it('shows loading text and respects disabled', () => {
     const { rerender } = render(
       <ModelQuickSelect model="" models={[]} loading onChange={vi.fn()} />,

@@ -44,13 +44,13 @@
   color-scheme: dark;
 
   --mitii-brand-hover: #ff8a3d;
-  --mitii-brand-tint: color-mix(in srgb, #ff751f 14%, #15171a);
+  --mitii-brand-tint: color-mix(in srgb, #ff751f 14%, #090a0c);
 
-  --mitii-surface: #1d1f20;
-  --mitii-panel: #15171a;
-  --mitii-panel-raised: #262a2e;
-  --mitii-border: #3a3f44;
-  --mitii-border-soft: #2e3338;
+  --mitii-surface: #101214;
+  --mitii-panel: #090a0c;
+  --mitii-panel-raised: #181b1e;
+  --mitii-border: #2a2e33;
+  --mitii-border-soft: #1d2024;
   --mitii-text: #e4e6e7;
   --mitii-muted: #9ba1a6;
   --mitii-chat-fg: #e4e6e7;

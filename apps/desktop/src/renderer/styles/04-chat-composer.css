@@ -293,6 +293,63 @@
   border-style: dashed;
 }
 
+/* Secondary pickers (approval / DB access / thoroughness): quiet text
+   controls. Only the mode chip carries colour. */
+.composer-dropdown--approval .composer-dropdown__button--link,
+.composer-dropdown--dbAccess .composer-dropdown__button--link,
+.composer-dropdown--thoroughness .composer-dropdown__button--link {
+  gap: 3px;
+  padding: 3px 7px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--mitii-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.composer-dropdown--approval .composer-dropdown__button--link:hover,
+.composer-dropdown--approval .composer-dropdown__button--link[aria-expanded='true'],
+.composer-dropdown--dbAccess .composer-dropdown__button--link:hover,
+.composer-dropdown--dbAccess .composer-dropdown__button--link[aria-expanded='true'],
+.composer-dropdown--thoroughness .composer-dropdown__button--link:hover,
+.composer-dropdown--thoroughness .composer-dropdown__button--link[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--mitii-text) 7%, transparent);
+  border-color: transparent;
+  color: var(--mitii-text);
+  box-shadow: none;
+}
+
+.composer-dropdown--approval .composer-dropdown__button--warning,
+.composer-dropdown--dbAccess .composer-dropdown__button--warning {
+  border-style: solid;
+  color: #c9b27a;
+}
+
+.composer-dropdown--approval .composer-dropdown__chevron,
+.composer-dropdown--dbAccess .composer-dropdown__chevron,
+.composer-dropdown--thoroughness .composer-dropdown__chevron {
+  font-size: 9px;
+  opacity: 0.6;
+}
+
+.composer-dropdown--approval .composer-dropdown__option-text span,
+.composer-dropdown--dbAccess .composer-dropdown__option-text span,
+.composer-dropdown--thoroughness .composer-dropdown__option-text span {
+  color: var(--mitii-text);
+}
+
+.composer-dropdown--approval .composer-dropdown__option--warning .composer-dropdown__option-text span,
+.composer-dropdown--dbAccess .composer-dropdown__option--warning .composer-dropdown__option-text span {
+  color: #c9b27a;
+}
+
+.composer-dropdown--approval .composer-dropdown__option-check,
+.composer-dropdown--dbAccess .composer-dropdown__option-check,
+.composer-dropdown--thoroughness .composer-dropdown__option-check {
+  color: var(--mitii-text);
+}
+
 .composer-dropdown__chevron {
   font-size: 10px;
   opacity: 0.85;

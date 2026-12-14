@@ -49,6 +49,28 @@ export function extractAssistantDelta(event: unknown): string {
   return '';
 }
 
+/** Run events that end one stretch of assistant narration (a model turn or a tool call). */
+export function isNarrationBoundary(event: unknown): boolean {
+  if (!event || typeof event !== 'object') return false;
+  const type = (event as Record<string, unknown>).type;
+  return type === 'tool_started' || type === 'model_turn';
+}
+
+/**
+ * Append a streamed delta to the answer. Narration that resumes after a
+ * boundary starts a new paragraph instead of running into the previous
+ * sentence; an open code fence is never split.
+ */
+export function joinAssistantDelta(
+  current: string,
+  delta: string,
+  afterBoundary: boolean,
+): string {
+  if (!afterBoundary || !delta || !current.trim()) return current + delta;
+  if ((current.match(/```/g)?.length ?? 0) % 2 === 1) return current + delta;
+  return `${current.trimEnd()}\n\n${delta.trimStart()}`;
+}
+
 export function extractReasoningDelta(event: unknown): string {
   if (!event || typeof event !== 'object') return '';
   const record = event as Record<string, unknown>;

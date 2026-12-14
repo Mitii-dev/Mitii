@@ -172,6 +172,49 @@
   background: color-mix(in srgb, var(--mitii-brand) 12%, transparent);
 }
 
+/* Settings: wide rail with icon + visible name per row. */
+.activity-bar--settings {
+  width: 216px;
+  flex: 0 0 216px;
+  align-items: stretch;
+  padding: 14px 10px;
+}
+
+.activity-bar--settings .activity-bar__nav,
+.activity-bar--settings .activity-bar__foot {
+  align-items: stretch;
+}
+
+.activity-bar--settings .activity-bar__nav button.has-label,
+.activity-bar--settings .activity-bar__foot button.has-label {
+  width: 100%;
+  height: 36px;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 0 12px;
+  line-height: normal;
+  text-align: left;
+}
+
+.activity-bar--settings button.has-label svg {
+  width: 18px;
+  height: 18px;
+}
+
+.activity-bar__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+.activity-bar--settings button.has-label.is-active::before {
+  left: -10px;
+}
+
 /* Activity bar tooltips — delayed, elevated, IDE-grade */
 .activity-tooltip {
   position: absolute;

@@ -10,27 +10,33 @@ import {
   parseFileRef,
 } from '@mitii/ui-core';
 
+import { highlightFence } from '../explorer/codeHighlight.js';
+import { IconCheck, IconCopy } from '../shell/ActivityIcons.js';
+
 interface MarkdownBodyProps {
   text: string;
   streaming?: boolean;
   onOpenFile?: (path: string, line?: number, column?: number) => void;
 }
 
+/** Icon-only copy control; label feeds the tooltip and accessible name. */
 function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
+  const name = copied ? 'Copied' : label === 'Copy' ? 'Copy' : `Copy ${label.toLowerCase()}`;
   return (
     <button
       type="button"
-      className="md-copy-button"
-      title={copied ? 'Copied' : label}
+      className={`md-copy-button${copied ? ' is-copied' : ''}`}
+      title={name}
+      aria-label={name}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setCopied(true);
-          window.setTimeout(() => setCopied(false), 1100);
+          window.setTimeout(() => setCopied(false), 1400);
         });
       }}
     >
-      {copied ? 'Copied' : label}
+      {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
     </button>
   );
 }
@@ -54,6 +60,7 @@ function CodeBlock({
   text: string;
 }) {
   const lang = normalizeLanguage(language);
+  const html = useMemo(() => highlightFence(text, lang), [text, lang]);
   return (
     <figure className="md-code-card">
       <figcaption className="md-code-toolbar">
@@ -61,7 +68,14 @@ function CodeBlock({
         <CopyButton text={text} />
       </figcaption>
       <pre className="md-pre">
-        <code className={`language-${lang}`}>{text}</code>
+        {html !== null ? (
+          <code
+            className={`language-${lang} hljs`}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        ) : (
+          <code className={`language-${lang}`}>{text}</code>
+        )}
       </pre>
     </figure>
   );
@@ -99,7 +113,7 @@ function ExcalidrawBlock({ text }: { text: string }) {
         <div className="md-diagram-actions">
           <button
             type="button"
-            className="md-copy-button"
+            className="md-text-button"
             onClick={() => setShowSource((v) => !v)}
           >
             {showSource ? 'Hide source' : 'Source'}
@@ -172,7 +186,7 @@ function MermaidBlock({ text }: { text: string }) {
         <div className="md-diagram-actions">
           <button
             type="button"
-            className="md-copy-button"
+            className="md-text-button"
             onClick={() => setShowSource((v) => !v)}
           >
             {showSource ? 'Hide source' : 'Source'}
@@ -201,9 +215,6 @@ export function MarkdownBody({ text, streaming, onOpenFile }: MarkdownBodyProps)
   }
   return (
     <div className={`md${streaming ? ' md--streaming' : ''}`}>
-      <div className="md-toolbar">
-        <CopyButton text={text} label="Copy" />
-      </div>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -295,6 +306,11 @@ export function MarkdownBody({ text, streaming, onOpenFile }: MarkdownBodyProps)
       >
         {text}
       </ReactMarkdown>
+      {streaming ? null : (
+        <div className="md-toolbar">
+          <CopyButton text={text} label="Copy" />
+        </div>
+      )}
     </div>
   );
 }

@@ -55,7 +55,7 @@ export function useShellUiState() {
 
   const [featureTab, setFeatureTab] = useState<FeatureTabId>('autocomplete');
 
-  const [picker, setPicker] = useState<'workspace' | 'profile' | null>(null);
+  const [picker, setPicker] = useState<'workspace' | null>(null);
 
   const [gitBadge, setGitBadge] = useState(0);
 

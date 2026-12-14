@@ -95,6 +95,12 @@ function ensureLanguages(): void {
   hljs.registerAliases(['pl'], { languageName: 'perl' });
   hljs.registerAliases(['cc', 'cxx', 'h', 'hpp', 'hh'], { languageName: 'cpp' });
   hljs.registerAliases(['m', 'mm'], { languageName: 'objectivec' });
+  hljs.registerAliases(['jsonc', 'json5', 'jsonl'], { languageName: 'json' });
+  hljs.registerAliases(['console', 'terminal', 'shell-session', 'powershell', 'ps1'], {
+    languageName: 'shell',
+  });
+  hljs.registerAliases(['patch'], { languageName: 'diff' });
+  hljs.registerAliases(['gql'], { languageName: 'graphql' });
 }
 
 const EXT_LANG: Record<string, string> = {
@@ -212,5 +218,26 @@ export function highlightCode(source: string, path: string): string {
     return hljs.highlight(source, { language: lang, ignoreIllegals: true }).value;
   } catch {
     return escapeHtml(source);
+  }
+}
+
+/** Longest fenced block that is highlighted; larger ones stay plain. */
+export const FENCE_HIGHLIGHT_MAX_CHARS = 60_000;
+
+/**
+ * Highlight a fenced code block by its info-string language.
+ * Returns safe HTML, or null when the language is unknown or the block is
+ * too large — callers then render the text as-is.
+ */
+export function highlightFence(source: string, language: string): string | null {
+  ensureLanguages();
+  const lang = language.trim().toLowerCase();
+  if (!lang || source.length > FENCE_HIGHLIGHT_MAX_CHARS) return null;
+  const def = hljs.getLanguage(lang);
+  if (!def || def === hljs.getLanguage('plaintext')) return null;
+  try {
+    return hljs.highlight(source, { language: lang, ignoreIllegals: true }).value;
+  } catch {
+    return null;
   }
 }

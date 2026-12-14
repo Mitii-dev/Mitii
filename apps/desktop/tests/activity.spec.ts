@@ -170,3 +170,19 @@ describe('live command output', () => {
     expect(merged.at(-1)!.text.endsWith('tail')).toBe(true);
   });
 });
+
+describe('tool rows keep the engine tool name', () => {
+  it('carries toolName from start through completion', () => {
+    const at = new Date().toISOString();
+    const started = runEventToActivity({
+      type: 'tool_started', callId: 'c1', toolName: 'read_file', summary: 'path=a.ts', at,
+    })!;
+    const done = runEventToActivity({
+      type: 'tool_completed', callId: 'c1', toolName: 'read_file', summary: 'path=a.ts', status: 'succeeded', at,
+    })!;
+    expect(started.toolName).toBe('read_file');
+    const merged = appendActivity(appendActivity([], started), done);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ toolName: 'read_file', status: 'succeeded' });
+  });
+});

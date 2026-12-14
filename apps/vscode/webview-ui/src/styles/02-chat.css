@@ -23,15 +23,15 @@
 }
 
 .turn--mode-ask {
-  --turn-accent: #22c55e;
+  --turn-accent: #14b8a6;
 }
 
 .turn--mode-plan {
-  --turn-accent: #f59e0b;
+  --turn-accent: #a78bfa;
 }
 
 .turn--mode-agent {
-  --turn-accent: #ef4444;
+  --turn-accent: #6366f1;
 }
 
 .turn--mode-review {

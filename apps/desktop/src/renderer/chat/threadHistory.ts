@@ -100,3 +100,14 @@ export function tokenUsageFromThread(
     live: false,
   };
 }
+
+/**
+ * A chat is "blank" when it has an id but no messages yet — starting another
+ * new chat from it would only create a duplicate empty thread.
+ */
+export function isBlankChat(input: {
+  threadId?: string;
+  messages: readonly ChatMessage[];
+}): boolean {
+  return Boolean(input.threadId) && input.messages.length === 0;
+}

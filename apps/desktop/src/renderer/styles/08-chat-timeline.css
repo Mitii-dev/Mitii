@@ -4,12 +4,12 @@
   --timeline-trunk-x: 10px;
   --timeline-branch: color-mix(
     in srgb,
-    var(--turn-accent, var(--mitii-accent)) 42%,
+    var(--mitii-muted) 28%,
     var(--mitii-border-soft)
   );
   --timeline-branch-strong: color-mix(
     in srgb,
-    var(--turn-accent, var(--mitii-accent)) 78%,
+    var(--mitii-muted) 45%,
     var(--mitii-border)
   );
   position: relative;
@@ -139,7 +139,7 @@
   border-radius: 50%;
   background: var(--mitii-panel);
   border: 1.5px solid
-    color-mix(in srgb, var(--turn-accent, var(--mitii-accent)) 55%, var(--mitii-border));
+    color-mix(in srgb, var(--mitii-muted) 55%, var(--mitii-border));
   box-shadow: 0 0 0 3px var(--mitii-panel);
 }
 
@@ -172,18 +172,18 @@
 }
 
 .timeline__row--done .timeline__marker {
-  background: var(--turn-accent, var(--mitii-accent));
-  border-color: var(--turn-accent, var(--mitii-accent));
+  background: color-mix(in srgb, var(--mitii-muted) 70%, var(--mitii-panel));
+  border-color: color-mix(in srgb, var(--mitii-muted) 70%, var(--mitii-panel));
 }
 
 .timeline__row--active .timeline__marker,
 .timeline__row--thinking-active .timeline__marker {
   background: color-mix(
     in srgb,
-    var(--turn-accent, var(--mitii-accent)) 72%,
+    var(--mitii-accent) 72%,
     var(--mitii-panel)
   );
-  border-color: var(--turn-accent, var(--mitii-accent));
+  border-color: var(--mitii-accent);
 }
 
 .timeline__row--kind-tool.timeline__row--active .timeline__marker {
@@ -261,7 +261,7 @@
 .timeline__row--thinking-active .timeline__thinking-status-dot {
   background: color-mix(
     in srgb,
-    var(--turn-accent, var(--mitii-accent)) 55%,
+    var(--mitii-accent) 55%,
     var(--mitii-muted)
   );
   opacity: 0.85;
@@ -350,7 +350,7 @@
   vertical-align: -0.12em;
   background: color-mix(
     in srgb,
-    var(--turn-accent, var(--mitii-accent)) 42%,
+    var(--mitii-accent) 42%,
     var(--mitii-muted)
   );
   opacity: 0.55;
@@ -428,7 +428,7 @@
 }
 
 .timeline__row--tool.timeline__row--active .timeline__row-title {
-  color: var(--turn-accent, var(--mitii-accent));
+  color: var(--mitii-accent);
 }
 
 .timeline__row-detail {
