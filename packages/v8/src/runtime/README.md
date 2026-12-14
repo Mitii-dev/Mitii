@@ -75,6 +75,92 @@ One active task. Completing/skipping writes a `TaskHandoffNote` into RunState.
 Briefcase peaks = active task + previous handoff (truncated) + plan objective —
 not the full handoff history.
 
+## Approval, resume and policy exceptions
+
+- **Resume carries host policy.** `helpers/carry/HostPolicyCarry` records the
+  start-time host policy (approval mode, MCP/skill/rule ids, protected paths,
+  …) and re-applies it on resume; an explicit `approvalMode` on the resume
+  input overrides. A proceed-resume reuses the sealed direction ballot
+  (`SealedAssessmentReuse`) instead of re-asking the model.
+- **Approval follows what a command does.** Before a program run, the turn loop
+  classifies the argv with `classifyCommandRisk` (decision-policy) against the
+  host workspace root and consults `COMMAND_RISK_REQUIRES_APPROVAL`:
+  Ask-for-approval (`every_mutation`) asks for everything; Approve-for-me
+  (`when_required`) runs routine commands and asks for destructive,
+  outside-workspace and critical ones; Full access (`never`) also runs
+  destructive commands and still asks for outside-workspace and critical ones.
+  A cleared `run_command` carries its exact argv as single-call authority, so
+  the granted-prefix list is not asked again; a cleared command a read-only tool
+  refused is run once through `run_command` (`SettleCallWithRiskClearance`).
+  The approval card names the reason (`commandRisk.detail`). File deletes and
+  renames use the same `destructive` column.
+- **Ask instead of deny.** A command refused as `command_not_allowed` /
+  `command_injection` whose class requires approval in the current mode
+  suspends as `mutation_approval_required` (`policyException` on the pending
+  approval). Approving settles exactly that argv through
+  `grant.approvedCommands`.
+- **Declining continues the run.** A rejected mutation approval becomes the
+  call's tool result (`denied_by_user`, `SettleDeniedMutationOnResume`) and the
+  turn loop continues from the saved conversation; with none saved, the run
+  ends `cancelled`.
+- **Suspension rationale.** A clarification suspension's rationale is the
+  question itself, so logs show what was asked.
+- **Superseded failures.** A failed test command stops counting once a later
+  run of the same command, a package-wide run, or a run containing all of its
+  arguments passes.
+- A refused `run_readonly_command` escalates the same way, but the approved
+  call runs through `run_command` (`PolicyException.toolId`) with a single-call
+  grant, so a read-only route is never a dead end.
+- **Scratch cleanup.** Files and root entries created during the run
+  (`RunCreatedPaths`, `ObserveWorkspaceRoot`) and anything beneath them may be
+  deleted without asking.
+- **Environment refusals.** A failed command whose output carries an OS
+  refusal line is recorded as `environmentDenied`; a verify row then rejects
+  with `outcome_rejected_environment_limited`, directing the agent to report
+  `blocked` rather than retry variants.
+- **Commands stopped at their limit.** A command that produced no exit status
+  is still recorded (`exitCode: null`); a verify row whose own command did
+  that rejects with `outcome_rejected_verify_timed_out`, directing the agent to
+  run a narrower form or report `blocked` instead of repeating the same line.
+- **Cached reads are inspection.** A read answered from the tool cache still
+  records the path as read for the active task row.
+- **Stopping during an approved call.** If the host aborts while the approved
+  call is running, the resume ends `cancelled`
+  (`runtime_resume_cancelled_during_approved_call`), not as a completed or
+  failed run.
+
+## Live command output and cancellation
+
+While a command runs, `ProcessPort` reports stdout/stderr through
+`onOutput`. The turn loop relays it as `tool_output` run events
+(`helpers/events/ToolOutputRelay.ts`): chunks are coalesced (~120 ms), each event
+carries at most 4,000 characters, and one call streams at most 64,000
+characters before a final `truncated` event. The complete bounded result still
+reaches the model through the normal tool result; `tool_output` is display only
+and is not written to session logs.
+
+The run's abort signal is passed to every tool call, so cancelling a run ends a
+command that is still running (the whole process tree is killed).
+
+## Tool event effect
+
+`tool_started` and `tool_completed` carry an optional `effect`
+(`none | read | mutate | process | external`) from `classifyToolEffect`, so
+hosts can tell command runs apart from reads and edits without matching tool
+names. Hosts that omit it remain valid.
+
+## Resuming an approved command
+
+An approved policy-exception command runs once on resume under a single-call
+grant that carries both `process_execute` and `workspace_write`, so it executes
+whatever route the run was on. Its outcome is always handed back to the model
+as the tool result and the turn loop continues: a timeout shows the partial
+output, a refusal shows the reason, and the model reports it. A run fails on
+resume only when there is no conversation to continue; then
+`RuntimeRunResult.failure { code, message }` explains why and the bridge exposes
+it as `AgentRunResult.error`. The approval summary is clamped to
+`PENDING_APPROVAL_SUMMARY_MAX_CHARS`; the full call stays in `arguments`.
+
 ## Storeroom (S11-RS)
 
 `RunState` wraps `StoreManager` for the live visit inventory. Checkpoints embed

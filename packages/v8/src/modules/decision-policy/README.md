@@ -51,5 +51,18 @@ Output (illustrative, abbreviated):
 { "route": "diagnose", "grant": { "allowedTools": ["read_file", "edit_file"] }, "verification": { "required": true }, "reasonCodes": ["…"] }
 ```
 
+## Command risk
+
+`classifyCommandRisk({ argv, workspaceRoot })` returns `routine`, `destructive`,
+`outside_workspace` or `critical` with a stable `command_risk_*` reason code and
+a short detail. It judges what a command can do, not which tool family it is
+from: shell wrappers (`bash -c`), pipes, redirections, command substitutions and
+transparent wrappers (`env`, `nohup`, `xargs`, …) are unpacked, each program is
+rated from the tables in `rules/commandRisk.ts`, path-like arguments are checked
+against the workspace root, and a destructive program aimed outside the
+workspace is `critical`. `COMMAND_RISK_REQUIRES_APPROVAL` maps approval mode ×
+risk to "pause for the user". Limits: it reads argv and scripts, not the code an
+interpreter runs (`node -e`), and it cannot follow symlinks.
+
 ## Non-responsibilities
 Does not run tools or plans, index the repository, build prompts, or classify intent (request-understanding does that).

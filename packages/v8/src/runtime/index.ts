@@ -98,6 +98,7 @@ export {
   isGrantDenyReason,
   checkToolAgainstGrant,
   classifyToolEffect,
+  mayChangeWorkspace,
   needsMutationApproval,
   toModelToolSurface,
 } from "./tools";

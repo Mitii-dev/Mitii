@@ -31,12 +31,14 @@ import {
   AGENT_REASON_CODES,
   AGENT_RUN_STATUSES,
   AGENT_SUSPENSION_KINDS,
+  TOOL_EFFECT_CLASSES,
 } from "../constants";
 import { agentRunResultSchema } from "./AgentRunResult";
 import { runEvidenceSchema } from "./RunEvidence";
 
 export const agentActiveStageSchema = z.enum(AGENT_ACTIVE_STAGES);
 export const agentEventTypeSchema = z.enum(AGENT_EVENT_TYPES);
+export const toolEffectClassSchema = z.enum(TOOL_EFFECT_CLASSES);
 
 /**
  * Structured run events. Never include secrets, full prompts, or raw tool
@@ -369,6 +371,8 @@ export const runEventSchema = z.discriminatedUnion("type", [
       runId: z.string().min(1),
       callId: z.string().min(1),
       toolName: z.string().min(1),
+      /** What the call can do to the workspace or world (display only). */
+      effect: toolEffectClassSchema.optional(),
       summary: z.string().min(1).max(500).optional(),
       at: z.string().datetime(),
     })
@@ -379,6 +383,7 @@ export const runEventSchema = z.discriminatedUnion("type", [
       runId: z.string().min(1),
       callId: z.string().min(1),
       toolName: z.string().min(1),
+      effect: toolEffectClassSchema.optional(),
       status: z.string().min(1),
       summary: z.string().min(1).max(500).optional(),
       reasonCode: z.string().min(1).max(80).optional(),
@@ -388,6 +393,19 @@ export const runEventSchema = z.discriminatedUnion("type", [
       bytesProduced: z.number().int().nonnegative().optional(),
       truncated: z.boolean().optional(),
       redacted: z.boolean().optional(),
+      at: z.string().datetime(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("tool_output"),
+      runId: z.string().min(1),
+      callId: z.string().min(1),
+      stream: z.enum(["stdout", "stderr"]),
+      /** Live text a running command wrote; bounded per event and per call. */
+      text: z.string().min(1).max(4_000),
+      /** True on the final event when the per-call output cap was reached. */
+      truncated: z.boolean().optional(),
       at: z.string().datetime(),
     })
     .strict(),

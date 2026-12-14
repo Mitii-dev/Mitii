@@ -20,6 +20,8 @@ export interface AdaptedEngineResume {
   livingPlanReviseEnabled?: boolean;
   approvedPlanFingerprint?: string;
   savedPlanPath?: string;
+  /** Host approval override at resume time. */
+  approvalMode?: "never" | "when_required" | "every_mutation";
 }
 
 /**
@@ -37,6 +39,7 @@ export function adaptEngineResumeToRuntime(params: {
     runId: input.runId,
     mode,
     ...(savedPlanPath ? { savedPlanPath } : {}),
+    ...(input.approvalMode ? { approvalMode: input.approvalMode } : {}),
   };
 
   if (input.clarificationAnswer) {

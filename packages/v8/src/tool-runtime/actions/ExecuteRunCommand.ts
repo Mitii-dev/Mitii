@@ -1,6 +1,7 @@
 import type { ToolGrant } from "../../modules/decision-policy";
 
-import type { ProcessPort } from "../contracts";
+import { resolveCommandTimeoutMs } from "./commandTimeout";
+import type { ProcessExecRequest, ProcessPort } from "../contracts";
 import { validateReadonlyCommand } from "../internal/CommandPolicy";
 import { sanitizeTextOutput } from "../internal/OutputSanitizer";
 import {
@@ -27,6 +28,7 @@ export async function executeRunCommand(params: {
   timeoutMs: number;
   maxOutputBytes: number;
   signal?: AbortSignal;
+  onOutput?: ProcessExecRequest["onOutput"];
   /** When true, apply soft file-edit heuristic (plan-mode defense). */
   softBlockMutatingCommands?: boolean;
 }): Promise<{
@@ -66,6 +68,7 @@ export async function executeRunCommand(params: {
   const validated = validateReadonlyCommand({
     argv: input.argv,
     commandRules: params.grant.commandRules,
+    approvedCommands: params.grant.approvedCommands,
   });
   // Always block .tmp script write helpers — apply_patch is the mutation path.
   assertNoTempScriptWriteHelper(validated.argv);
@@ -77,7 +80,7 @@ export async function executeRunCommand(params: {
     argv: validated.argv,
     cwd: params.workspaceRoot,
     env: validated.env,
-    timeoutMs: params.timeoutMs,
+    timeoutMs: resolveCommandTimeoutMs(input.timeoutSec, params.timeoutMs),
     maxOutputBytes: Math.min(
       params.maxOutputBytes,
       params.grant.commandRules?.find((rule) =>
@@ -85,6 +88,7 @@ export async function executeRunCommand(params: {
       )?.maxOutputBytes ?? params.maxOutputBytes,
     ),
     signal: params.signal,
+    onOutput: params.onOutput,
   });
 
   const stdout = sanitizeTextOutput(result.stdout, params.maxOutputBytes);

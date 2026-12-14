@@ -6,6 +6,7 @@ import {
   argvMatchesPrefix,
   containsShellMetacharacters,
 } from "../policy";
+import { isLoaderEnvName, unwrapShellCommand } from "./ShellWrapperPolicy";
 
 export class CommandPolicyError extends Error {
   public readonly reasonCode: ToolReasonCode;
@@ -31,6 +32,11 @@ export function validateReadonlyCommand(params: {
   argv: unknown;
   commandRules: readonly CommandRule[] | undefined;
   allowShellMetacharacters?: boolean;
+  /**
+   * Exact argv lists the user approved for this call. An exact match skips the
+   * prefix / metacharacter / package-manager checks — the user decided.
+   */
+  approvedCommands?: ReadonlyArray<readonly string[]>;
 }): ValidatedCommand {
   if (!Array.isArray(params.argv) || params.argv.length === 0) {
     throw new CommandPolicyError(
@@ -54,6 +60,14 @@ export function validateReadonlyCommand(params: {
       );
     }
     argv.push(part);
+  }
+
+  if (isUserApprovedArgv(argv, params.approvedCommands)) {
+    return {
+      argv,
+      matchedPrefix: USER_APPROVED_COMMAND_MARKER,
+      env: commandEnv(),
+    };
   }
 
   const rules = params.commandRules ?? [];
@@ -106,16 +120,74 @@ export function validateReadonlyCommand(params: {
     }
   }
 
+  assertShellWrapperInnerAllowed(argv, rules);
   rejectUnsafePackageManagerMutation(argv);
 
+  return { argv, matchedPrefix, env: commandEnv() };
+}
+
+function coveredByRules(
+  argv: readonly string[],
+  rules: readonly CommandRule[],
+): boolean {
+  return rules.some((rule) =>
+    rule.prefixes.some((prefix) => argvMatchesPrefix(argv, prefix)),
+  );
+}
+
+/**
+ * An interpreter `-c` call runs an inner program the argv does not name; that
+ * program must be covered by the same granted prefixes, or the interpreter's
+ * own prefix would open every command.
+ */
+function assertShellWrapperInnerAllowed(
+  argv: readonly string[],
+  rules: readonly CommandRule[],
+): void {
+  const unwrapped = unwrapShellCommand(argv);
+  if (!unwrapped) return;
+  if ("malformed" in unwrapped) {
+    throw new CommandPolicyError(
+      "command_not_allowed",
+      `Shell wrapper refused: ${unwrapped.malformed}.`,
+    );
+  }
+  for (const step of unwrapped.inner) {
+    const hijack = step.assignedEnv.find(isLoaderEnvName);
+    if (hijack) {
+      throw new CommandPolicyError(
+        "command_not_allowed",
+        `Shell wrapper sets ${hijack}, which changes how programs load or resolve.`,
+      );
+    }
+    if (!coveredByRules(step.argv, rules)) {
+      throw new CommandPolicyError(
+        "command_not_allowed",
+        `Shell wrapper runs "${step.argv.join(" ")}", which is not covered by granted prefixes.`,
+      );
+    }
+  }
+}
+
+/** `matchedPrefix` reported when the user approved this exact argv. */
+export const USER_APPROVED_COMMAND_MARKER = "(user-approved)";
+
+function isUserApprovedArgv(
+  argv: readonly string[],
+  approved: ReadonlyArray<readonly string[]> | undefined,
+): boolean {
+  return (approved ?? []).some(
+    (candidate) =>
+      candidate.length === argv.length &&
+      candidate.every((part, index) => part === argv[index]),
+  );
+}
+
+function commandEnv(): Record<string, string> {
   return {
-    argv,
-    matchedPrefix,
-    env: {
-      ...pickAllowedEnv(process.env),
-      // Always set for Node module-load / fixture servers during verify.
-      MITII_NO_LISTEN: process.env.MITII_NO_LISTEN?.trim() || "1",
-    },
+    ...pickAllowedEnv(process.env),
+    // Always set for Node module-load / fixture servers during verify.
+    MITII_NO_LISTEN: process.env.MITII_NO_LISTEN?.trim() || "1",
   };
 }
 

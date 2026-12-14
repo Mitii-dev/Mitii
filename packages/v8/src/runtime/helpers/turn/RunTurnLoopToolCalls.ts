@@ -4,8 +4,11 @@
 
 import type { ToolInvocationRecord } from "../tool-journal";
 import { evaluateAfterToolGate } from "./EvaluateAfterToolGate";
-import { mapGateVerdictToTurnGate, type TurnLoopHubGate } from "./MapGateVerdictToTurnGate";
-import { settleToolCallWithCache } from "./SettleToolCallWithCache";
+import {
+  mapGateVerdictToTurnGate,
+  type TurnLoopHubGate,
+} from "./MapGateVerdictToTurnGate";
+import { settleCallWithRiskClearance } from "./SettleCallWithRiskClearance";
 import { emitTaskListProgress } from "../events/EmitTaskListProgress";
 import {
   extractProcessExitCode,
@@ -27,7 +30,17 @@ import type {
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import { checkToolAgainstGrant } from "../../tools/CheckToolAgainstGrant";
+import { createToolOutputRelay } from "../events/ToolOutputRelay";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
+import {
+  commandExecutorFor,
+  policyExceptionFor,
+} from "../../tools/CommandPolicyEscalation";
+import { assessCommandCall } from "../../tools/CommandRiskGate";
+import {
+  ensureWorkspaceRootBaseline,
+  recordNewWorkspaceRootEntries,
+} from "./ObserveWorkspaceRoot";
 import { targetsRunCreatedPath } from "./RunCreatedPaths";
 import { isPhaseOutcomeToolName } from "../../tools/PhaseOutcomeTool";
 import { recordPhaseOutcome } from "../campaign/RecordPhaseOutcome";
@@ -60,6 +73,10 @@ export type RunTurnLoopToolCallsInput = {
   enableExtendedGates: boolean;
   sink: RuntimeEventSink | undefined;
   restorePoints?: RestorePointWriter;
+  /** Run cancellation; ends a command that is still running. */
+  abortSignal?: AbortSignal;
+  /** Absolute workspace root; lets command paths be checked against it. */
+  workspaceRoot?: string;
 };
 
 export type RunTurnLoopToolCallsResult = {
@@ -287,6 +304,14 @@ export async function runTurnLoopToolCalls(
       call.toolId,
       call.args,
     );
+    // What a program run is about to do decides whether it waits for the user.
+    const commandCall = commandExecutorFor(call.toolId)
+      ? assessCommandCall({
+          toolId: call.toolId,
+          args: call.args,
+          workspaceRoot: input.workspaceRoot,
+        })
+      : undefined;
     const hubGate = mapGateVerdictToTurnGate(
       evaluateAfterToolGate({
         runId,
@@ -298,6 +323,7 @@ export async function runTurnLoopToolCalls(
         runCreatedTarget: ownScratchDelete,
         needsExternalSideEffectApproval: effect === "external",
         enableExtendedGates: input.enableExtendedGates,
+        commandRisk: commandCall?.risk,
       }),
       {
         toolId: call.toolId,
@@ -316,10 +342,22 @@ export async function runTurnLoopToolCalls(
           toolId: call.toolId,
         }),
       });
+      if (commandCall) reasonCodes.push(commandCall.reasonCode);
       input.store.setSlice("pendingMutationApproval", {
-        toolId: call.toolId,
+        // A read-only tool never runs a program it does not list; the approved
+        // call is made through the program-execution tool.
+        toolId: commandExecutorFor(call.toolId) ?? call.toolId,
         invocationId: hubGate.invocationId,
         args: call.args,
+        ...(commandCall
+          ? {
+              commandRisk: {
+                risk: commandCall.risk,
+                reasonCode: commandCall.reasonCode,
+                detail: commandCall.detail,
+              },
+            }
+          : {}),
       });
       input.store.setSlice("turnLoopMessages", messages);
       recordToolSummary(toolSummaries, invocationId, {
@@ -340,40 +378,138 @@ export async function runTurnLoopToolCalls(
       break;
     }
 
-    const settled = await settleToolCallWithCache({
+    // Root-level entries this call creates are the run's own scratch.
+    const mayCreateEntries = effect === "mutate" || effect === "process";
+    if (mayCreateEntries) {
+      await ensureWorkspaceRootBaseline({
+        store: input.store,
+        tools: input.tools,
+        invocationId,
+      });
+    }
+    const outputRelay = createToolOutputRelay({
+      sink,
+      runId,
+      callId: invocationId,
+    });
+    const cleared = await settleCallWithRiskClearance({
       journal,
       toolCache: input.toolCache,
       store: input.store,
+      tools: input.tools,
       toolId: call.toolId,
       args: call.args,
       effect,
       invocationId,
-      execute: input.tools
-        ? () =>
-            input.tools!.execute({
-              toolId: call.toolId,
-              args: call.args,
-              grant: ownScratchDelete
-                ? { ...grant, approvalMode: "never" as const }
-                : grant,
-              invocationId,
-            })
-        : undefined,
+      grant: ownScratchDelete
+        ? { ...grant, approvalMode: "never" as const }
+        : grant,
+      command: commandCall,
+      signal: input.abortSignal,
+      outputRelay,
     });
-    journal = settled.journal;
-    reasonCodes.push(...settled.reasonCodes);
+    let { settled } = cleared;
+    const { execToolId, execId } = cleared;
+    journal = cleared.journal;
+    reasonCodes.push(...cleared.reasonCodes);
     emitTaskListProgress({
       sink,
       runId,
       store: input.store,
     });
+    // A refusal that only says "outside what was granted" is the user's call:
+    // ask for that exact command instead of handing the model a dead end.
+    const policyException =
+      settled.status === "failed"
+        ? policyExceptionFor({
+            toolId: call.toolId,
+            args: call.args,
+            reasonCode: settled.denial,
+          })
+        : undefined;
+    const exceptionGate = policyException
+      ? mapGateVerdictToTurnGate(
+          evaluateAfterToolGate({
+            runId,
+            mode: input.mode,
+            route: input.route,
+            effect,
+            grant,
+            toolId: call.toolId,
+            policyExceptionRequested: true,
+            enableExtendedGates: input.enableExtendedGates,
+          }),
+          { toolId: policyException.toolId, invocationId },
+        )
+      : undefined;
+    if (policyException && exceptionGate) {
+      gate = exceptionGate;
+      reasonCodes.push(
+        ...exceptionGate.reasonCodes,
+        "command_policy_exception_requested",
+      );
+      messages.push({
+        role: "tool",
+        toolCallId: invocationId,
+        content: JSON.stringify({
+          ok: false,
+          reason: "pending_approval",
+          toolId: call.toolId,
+        }),
+      });
+      input.store.setSlice("pendingMutationApproval", {
+        toolId: policyException.toolId,
+        invocationId: exceptionGate.invocationId,
+        args: call.args,
+        policyException,
+        ...(commandCall
+          ? {
+              commandRisk: {
+                risk: commandCall.risk,
+                reasonCode: commandCall.reasonCode,
+                detail: commandCall.detail,
+              },
+            }
+          : {}),
+      });
+      input.store.setSlice("turnLoopMessages", messages);
+      recordToolSummary(toolSummaries, invocationId, {
+        summary,
+        reasonCode: "pending_approval",
+        outputPreview: "pending_approval",
+      });
+      if (sink) {
+        pushRuntimeToolCompletedEvent(sink, {
+          runId,
+          callId: invocationId,
+          toolName: call.toolId,
+          status: "skipped",
+          ...(summary ? { summary } : {}),
+          reasonCode: "pending_approval",
+        });
+      }
+      break;
+    }
+    if (mayCreateEntries && settled.status === "succeeded") {
+      const appeared = await recordNewWorkspaceRootEntries({
+        store: input.store,
+        tools: input.tools,
+        invocationId,
+      });
+      if (appeared.length > 0) {
+        reasonCodes.push("run_created_root_entry_observed");
+      }
+    }
     if (settled.denial) denials.push(settled.denial);
+    if (settled.status === "succeeded" && effect === "process") {
+      usedMutationTool = true;
+    }
     if (settled.status === "succeeded" && effect === "mutate") {
       await recordRuntimeRestorePoint({
         writer: input.restorePoints,
         runId,
         mode: input.mode,
-        output: input.toolCache.get(invocationId)?.output,
+        output: input.toolCache.get(execId)?.output,
         messages,
         store: input.store,
       });
@@ -381,20 +517,16 @@ export async function runTurnLoopToolCalls(
 
     const repeated = settled.status === "skipped_idempotent";
     const cached =
-      input.toolCache.get(invocationId) ??
+      input.toolCache.get(execId) ??
       (repeated && settled.repeatOf
         ? input.toolCache.get(settled.repeatOf)
         : undefined) ??
-      input.toolCache.getByContent(call.toolId, call.args);
+      input.toolCache.getByContent(execToolId, call.args);
     const toolOk = repeated
       ? true
       : (cached?.ok ?? settled.status === "succeeded");
     const failReason = settled.denial ?? cached?.reasonCode;
-    const outputPreview = previewToolOutput(
-      cached?.output,
-      failReason,
-      toolOk,
-    );
+    const outputPreview = previewToolOutput(cached?.output, failReason, toolOk);
     const processExitCode = extractProcessExitCode(cached?.output);
     recordToolSummary(toolSummaries, invocationId, {
       summary,
@@ -431,7 +563,7 @@ export async function runTurnLoopToolCalls(
     });
   }
 
-return {
+  return {
     journal,
     messages,
     gate,

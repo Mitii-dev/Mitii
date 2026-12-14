@@ -67,6 +67,19 @@ Reason codes: `sandbox_unavailable`, `sandbox_disabled`, `backend_missing`,
 - File/MCP/`NetworkPort` tools that never call `ProcessPort`.
 - Managed outbound proxy for selective process egress.
 
+## Network and loopback
+
+`network: deny` blocks reaching other machines. Host-local sockets
+(`loopback`, default `allow`) stay open so dev servers and test fixtures can
+bind and connect to `localhost`; set `loopback: 'deny'` to close them. The
+macOS seatbelt profile also admits `com.apple.system*` lookup services so
+toolchains can resolve their temp directory. Bubblewrap `--unshare-net`
+leaves loopback down on Linux; that backend does not honour `loopback` yet.
+
+Writable, readable and deny-read paths are emitted both as written and in
+their resolved form (`helpers/resolvePathAliases`): the macOS temp directory
+`/var/folders` is a symlink, and seatbelt only matches the resolved path.
+
 ## Env contract
 
 | Variable | Meaning |

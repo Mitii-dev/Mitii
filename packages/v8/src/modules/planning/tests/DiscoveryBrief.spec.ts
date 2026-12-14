@@ -164,6 +164,43 @@ describe("DiscoveryBrief contract", () => {
     expect(compiled.confidence).toBe("high");
   });
 
+  it("does not promote sampled data files into change surfaces", () => {
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: "Add a loopback helper to the plan package",
+      filesRead: [
+        { path: "packages/plan/src/version.js", reason: "discovery_tool_read" },
+        { path: "runner.config.json", reason: "discovery_sample_read" },
+        {
+          path: "cases/js/tasks/backend/http/notes-api/task.yaml",
+          reason: "discovery_sample_read",
+        },
+      ],
+    });
+    expect(compiled.proposedChangeSurfaces.map((item) => item.path)).toEqual([
+      "packages/plan/src/version.js",
+    ]);
+  });
+
+  it("keeps a sampled file when the ask named it", () => {
+    const compiled = compileDiscoveryBrief({
+      schemaVersion: 1,
+      objective: "Bump timeoutSec in runner.config.json",
+      filesRead: [{ path: "runner.config.json", reason: "discovery_sample_read" }],
+      explicitTargets: [
+        {
+          kind: "file",
+          value: "runner.config.json",
+          reason: "Named in ask",
+          explicit: true,
+        },
+      ],
+    });
+    expect(compiled.proposedChangeSurfaces.map((item) => item.path)).toEqual([
+      "runner.config.json",
+    ]);
+  });
+
   it("does not promote discovery_root_peek files into change surfaces", () => {
     const compiled = compileDiscoveryBrief({
       schemaVersion: 1,

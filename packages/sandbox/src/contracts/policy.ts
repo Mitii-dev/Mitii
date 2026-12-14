@@ -10,6 +10,13 @@ import {
 export const sandboxNetworkModeSchema = z.enum(['deny', 'allow']);
 export type SandboxNetworkMode = z.infer<typeof sandboxNetworkModeSchema>;
 
+/**
+ * Loopback is host-local traffic (dev servers, test fixtures). It is separate
+ * from `network`, which governs reaching other machines.
+ */
+export const sandboxLoopbackModeSchema = z.enum(['deny', 'allow']);
+export type SandboxLoopbackMode = z.infer<typeof sandboxLoopbackModeSchema>;
+
 export const sandboxIsolationProfileSchema = z.enum(SANDBOX_ISOLATION_PROFILES);
 export type SandboxIsolationProfile = z.infer<
   typeof sandboxIsolationProfileSchema
@@ -43,6 +50,8 @@ export type SandboxResources = z.infer<typeof sandboxResourcesSchema>;
 export const sandboxPolicySchema = z.object({
   enabled: z.boolean(),
   network: sandboxNetworkModeSchema,
+  /** Host-local sockets while `network` is deny. Default allow. */
+  loopback: sandboxLoopbackModeSchema.optional(),
   writablePaths: z.array(z.string().min(1)).default([]),
   workspaceRoot: z.string().min(1),
   /** Extra absolute paths the child may read (beyond workspace + platform defaults). */
@@ -69,6 +78,7 @@ export interface SandboxBackend {
 export function resolveSandboxPolicy(options: {
   enabled?: boolean;
   network?: SandboxNetworkMode;
+  loopback?: SandboxLoopbackMode;
   writablePaths?: string[];
   readablePaths?: string[];
   denyReadPaths?: string[];
@@ -81,6 +91,7 @@ export function resolveSandboxPolicy(options: {
   return sandboxPolicySchema.parse({
     enabled: options.enabled === true,
     network: options.network === 'allow' ? 'allow' : 'deny',
+    ...(options.loopback ? { loopback: options.loopback } : {}),
     writablePaths: options.writablePaths ?? [],
     workspaceRoot: options.workspaceRoot,
     isolationProfile: options.isolationProfile ?? 'balanced',

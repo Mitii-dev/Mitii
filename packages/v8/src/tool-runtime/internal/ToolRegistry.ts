@@ -1,6 +1,7 @@
 import type { ToolGrant } from "../../modules/decision-policy";
 
 import type {
+  ProcessOutputChunk,
   ToolCapabilityDescriptor,
   ToolRuntimePorts,
 } from "../contracts";
@@ -20,6 +21,8 @@ export interface ToolExecutionContext {
    */
   maxContentChars?: number;
   signal?: AbortSignal;
+  /** Live process output (run_command family). Observational only. */
+  onOutput?: (chunk: ProcessOutputChunk) => void;
  /** Present when Tool Runtime is configured for mutations. */
   transactions?: MutationTransactionRegistry;
   dirtyPaths?: readonly string[];

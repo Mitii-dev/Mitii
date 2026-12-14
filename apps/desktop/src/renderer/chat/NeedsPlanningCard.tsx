@@ -8,15 +8,15 @@ export function NeedsPlanningCard({ visible }: NeedsPlanningCardProps) {
   if (!visible) return null;
   return (
     <div
-      className="approval-card needs-planning-card"
+      className="needs-planning-card"
       role="status"
       aria-label="This task needs planning"
     >
-      <h3>This task needs planning</h3>
-      <p className="approval-card__prompt">
-        Mitii is researching and writing the plan. Review it, then Build to
-        execute.
-      </p>
+      <span className="needs-planning-card__pulse" aria-hidden />
+      <span className="needs-planning-card__title">Planning</span>
+      <span className="needs-planning-card__hint">
+        Mitii is writing the plan. Review it, then Build.
+      </span>
     </div>
   );
 }

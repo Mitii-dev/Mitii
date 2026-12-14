@@ -121,6 +121,8 @@ export const moveFileOutputSchema = z
 export const runCommandInputSchema = z
   .object({
     argv: z.array(z.string().min(1)).min(1),
+    /** Stop the command after this many seconds (capped by the tool limit). */
+    timeoutSec: z.number().int().min(1).optional(),
   })
   .strict();
 

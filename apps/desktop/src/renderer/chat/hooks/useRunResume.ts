@@ -4,11 +4,6 @@ import { useCallback } from 'react';
 import { type DesktopShellSnapshot } from '../../../shared/bridge.js';
 import { streamResume } from '../../api.js';
 import { isTransientEngineNetworkError } from '../../shell/engineNetwork.js';
-import {
-  type PlanArtifact,
-  type PlanStrategyDecision,
-  type TaskList,
-} from '../../../shared/planFormat.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
 import type { useChatThreadState } from './useChatThreadState.js';
 import type { useRunAbort } from './useRunAbort.js';
@@ -18,6 +13,7 @@ import type { useEngineLifecycle } from '../../shell/hooks/useEngineLifecycle.js
 import type { useRunStream } from './useRunStream.js';
 import type { useShellUiState } from '../../shell/hooks/useShellUiState.js';
 import type { useChatPersistence } from './useChatPersistence.js';
+import type { PlanPersistAfterRun } from './applyPlanPersistAfterRun.js';
 import {
   extractContinueOffer,
   stripContinueCtaFromAnswer,
@@ -30,7 +26,7 @@ export function useRunResume(deps: Pick<
   Pick<
     ReturnType<typeof useChatThreadState>,
     'busy' | 'setBusy' | 'runActiveRef' | 'setSuspension' | 'messages' | 'setMessages'
-    | 'threadId' | 'setPendingPlan' | 'setPendingPlanStrategy' | 'setPendingTaskList'
+    | 'threadId' | 'setPendingPlan' | 'setPendingPlanPath' | 'setPendingPlanStrategy' | 'setPendingTaskList'
     | 'setCompletedPlanStepIds' | 'setPendingNextActionPrompt' | 'setTokenUsage'
   > &
   Pick<
@@ -72,6 +68,7 @@ export function useRunResume(deps: Pick<
     setMessages,
     threadId,
     setPendingPlan,
+    setPendingPlanPath,
     setPendingPlanStrategy,
     setPendingTaskList,
     setCompletedPlanStepIds,
@@ -263,15 +260,7 @@ export function useRunResume(deps: Pick<
           ),
         );
 
-        let planPersist:
-          | {
-              pendingPlan?: PlanArtifact | null;
-              pendingPlanStrategy?: PlanStrategyDecision | null;
-              pendingTaskList?: TaskList | null;
-              completedPlanStepIds?: string[] | null;
-              pendingNextActionPrompt?: string | null;
-            }
-          | undefined;
+        let planPersist: PlanPersistAfterRun | undefined;
         if (resultCompletedIds?.length) {
           setCompletedPlanStepIds(new Set(resultCompletedIds));
         }

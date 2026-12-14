@@ -59,7 +59,7 @@ function mergeArgsWithOutputPaths(args: unknown, output: unknown): unknown {
   };
 }
 
-/** Counts successful workspace mutations; part of every idempotency key. */
+/** Counts successful workspace mutations and process runs; part of every idempotency key. */
 export const WORKSPACE_EPOCH_SLICE = "workspaceEpoch" as const;
 
 export async function settleToolCallWithCache(input: {
@@ -91,10 +91,22 @@ export async function settleToolCallWithCache(input: {
   if (input.effect === "read") {
     const cached = input.toolCache.getByContent(input.toolId, input.args);
     if (cached?.ok) {
+      // A cached read is still an inspection by the active task: the phase
+      // outcome check counts what the task looked at, not what ran fresh.
       return {
         journal: input.journal,
         status: "skipped_cache",
-        reasonCodes: ["tool_call_cache_hit"],
+        reasonCodes: [
+          "tool_call_cache_hit",
+          ...applyTaskSettleToStore({
+            store: input.store,
+            args: mergeArgsWithOutputPaths(input.args, cached.output),
+            effect: input.effect,
+            status: "succeeded",
+            toolId: input.toolId,
+            output: cached.output,
+          }),
+        ],
       };
     }
   }
@@ -167,6 +179,17 @@ export async function settleToolCallWithCache(input: {
       output,
       paths,
     });
+  } else if (status === "succeeded" && input.effect === "process") {
+    // A program ran. What it changed is unobserved, so every cached read
+    // result is suspect: advance the epoch and drop all content entries.
+    input.store.setSlice(WORKSPACE_EPOCH_SLICE, epoch + 1);
+    const wiped = input.toolCache.invalidateContent();
+    reasonCodes.push(
+      "process_run_workspace_epoch_advanced",
+      wiped > 0
+        ? `tool_call_cache_invalidated_${wiped}`
+        : "tool_call_cache_invalidate_empty",
+    );
   } else if (status === "succeeded" && input.effect === "mutate") {
     input.store.setSlice(WORKSPACE_EPOCH_SLICE, epoch + 1);
     recordRunCreatedPaths(input.store, output);

@@ -6,6 +6,10 @@ export interface RuntimeToolExecuteInput {
   args: unknown;
   grant: GrantSurface;
   invocationId: string;
+  /** Cancels the call (kills a running command). */
+  signal?: AbortSignal;
+  /** Live process output while a command runs. Observational only. */
+  onOutput?: (chunk: { stream: "stdout" | "stderr"; text: string }) => void;
 }
 
 export interface RuntimeToolExecuteResult {

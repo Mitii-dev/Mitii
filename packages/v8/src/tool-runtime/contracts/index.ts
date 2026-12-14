@@ -47,6 +47,7 @@ export type {
   WorkspaceReadFileTruncationReason,
   ProcessPort,
   ProcessExecRequest,
+  ProcessOutputChunk,
   ProcessExecResult,
   DiagnosticsPort,
   DiagnosticItem,

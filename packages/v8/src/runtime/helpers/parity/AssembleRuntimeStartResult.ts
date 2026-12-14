@@ -238,6 +238,7 @@ export async function assembleRuntimeStartResult(input: {
       toolId?: string;
       invocationId?: string;
       args?: unknown;
+      policyException?: { toolId?: string; reason?: string; argv?: string[] };
     }>("pendingMutationApproval");
     const pendingApproval = buildPendingApprovalFromStore({
       pending: pendingSlice,

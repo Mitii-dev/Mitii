@@ -6,6 +6,7 @@ import { evaluateGates } from "../gates";
 import type { GateVerdict } from "../gates/kinds";
 import type { GrantDenyReason } from "../../tools/GrantDenyReasons";
 import type { ToolEffectClass } from "../../tools/ClassifyToolEffect";
+import type { CommandRisk } from "../../../modules/decision-policy";
 import { needsMutationApproval } from "../../tools/NeedsMutationApproval";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 
@@ -31,15 +32,25 @@ export function evaluateAfterToolGate(input: {
   needsExternalSideEffectApproval?: boolean;
   /** Destructive class (delete / force-push). */
   needsDestructiveApproval?: boolean;
+  /**
+   * The call was refused by command policy and the user may grant a one-off
+   * exception. Asks in every approval mode, including Full access.
+   */
+  policyExceptionRequested?: boolean;
+  /** Risk class of the program run, when the call is a command. */
+  commandRisk?: CommandRisk;
 }): GateVerdict | undefined {
   const needsExpansion =
     input.denyReason != null && EXPANSION_REASONS.has(input.denyReason);
-  const needsMut = needsMutationApproval({
-    effect: input.effect,
-    grant: input.grant,
-    toolId: input.toolId,
-    runCreatedTarget: input.runCreatedTarget,
-  });
+  const needsMut =
+    input.policyExceptionRequested === true ||
+    needsMutationApproval({
+      effect: input.effect,
+      grant: input.grant,
+      toolId: input.toolId,
+      runCreatedTarget: input.runCreatedTarget,
+      commandRisk: input.commandRisk,
+    });
 
   if (
     !needsExpansion &&

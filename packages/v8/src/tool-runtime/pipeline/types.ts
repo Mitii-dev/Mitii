@@ -1,3 +1,4 @@
+import type { ProcessOutputChunk } from "../contracts";
 import type { SessionBudget } from "../internal/SessionBudget";
 import type { ToolRegistry } from "../internal/ToolRegistry";
 import type { ToolApprovalToken } from "../internal/mutation/assertApprovalSatisfied";
@@ -13,6 +14,8 @@ import type {
 
 export interface ToolExecuteOptions {
   signal?: AbortSignal;
+  /** Live process output while a command runs. Observational only. */
+  onOutput?: (chunk: ProcessOutputChunk) => void;
   /** When provided, tracks grant limits across calls. */
   budget?: SessionBudget;
   /** Satisfies grant.approvalMode for mutation tools. */

@@ -185,12 +185,13 @@ export function PlanFollowStrip({
       ) : null}
       {expanded && steps.length > 0 ? (
         <ol className="plan-follow-strip__steps">
-          {steps.map((step) => (
+          {steps.map((step, index) => (
             <li
               key={step.id}
               className={`plan-follow-strip__steps-item plan-follow-strip__steps-item--${step.status}`}
               aria-current={step.status === 'active' ? 'step' : undefined}
             >
+              <span className="plan-follow-strip__steps-index">{index + 1}</span>
               <span className="plan-follow-strip__steps-title">{step.title}</span>
               {step.status === 'done' ? (
                 <span className="plan-follow-strip__steps-status">Done</span>

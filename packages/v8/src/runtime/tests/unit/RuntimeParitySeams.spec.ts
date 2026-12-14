@@ -46,6 +46,18 @@ describe("runtime parity seams (mcp / handoff / freshness / context)", () => {
     ).toMatchObject({ fresh: false, reasonCodes: ["plan_stale"] });
   });
 
+  it("checkPlanFreshness never calls a plan stale when a fingerprint is missing", () => {
+    const fp = buildPlanFingerprint({ runId: "r1", plateId: "p1" });
+    for (const input of [
+      { storePlanFingerprint: fp },
+      { approvedPlanFingerprint: fp },
+    ]) {
+      const result = checkPlanFreshness(input);
+      expect(result.fresh).toBeUndefined();
+      expect(result.reasonCodes).toEqual(["plan_freshness_unknown"]);
+    }
+  });
+
   it("bridge emits context_ready, prompt_ready, grant_narrowed, mcp/handoff warnings", async () => {
     const handle = createAgentRunHandleFromRuntimeResult({
       schemaVersion: 1,

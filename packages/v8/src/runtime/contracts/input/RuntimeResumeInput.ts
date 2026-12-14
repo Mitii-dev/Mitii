@@ -31,6 +31,14 @@ export const runtimeResumeInputSchema = z
     conflictAction: z.enum(["resync", "force", "cancel"]).optional(),
     /** Auth/dependency resume when target=auth (default connected on approve). */
     authAction: z.enum(["connected", "skip_fallback", "cancel"]).optional(),
+    /**
+     * Host approval override captured at resume time (a permission change made
+     * while suspended applies to the rest of the run). Absent → the mode the
+     * run started with is carried.
+     */
+    approvalMode: z
+      .enum(["never", "when_required", "every_mutation"])
+      .optional(),
     clarifyAnswer: z.string().optional(),
     guidance: z.string().optional(),
     /** Host Build — fingerprint of the plan being approved (freshness check). */

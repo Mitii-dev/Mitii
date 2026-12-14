@@ -5,7 +5,7 @@ export type {
   GrantSurface,
   ToolGrantCheckResult,
 } from "./CheckToolAgainstGrant";
-export { classifyToolEffect } from "./ClassifyToolEffect";
+export { classifyToolEffect, mayChangeWorkspace } from "./ClassifyToolEffect";
 export type { ToolEffectClass } from "./ClassifyToolEffect";
 export { needsMutationApproval } from "./NeedsMutationApproval";
 export { toModelToolSurface } from "./ToModelToolSurface";

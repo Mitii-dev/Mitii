@@ -1,3 +1,4 @@
+import { isSurveyOnlyReadReason } from "./DiscoveryEvidenceReasons";
 import { PLANNING_SCHEMA_VERSION } from "../constants";
 import {
   discoveryBriefSchema,
@@ -167,10 +168,10 @@ function inferChangeSurfaces(params: {
     if (!FILE_LIKE.test(item.path) || TEST_LIKE.test(item.path)) {
       return false;
     }
-    // Root peeks / globs are evidence for drafting — not edit surfaces unless
+    // Root peeks, globs and sampled data files are evidence for drafting — not edit surfaces unless
     // the ask explicitly named them.
     if (
-      /discovery_root_(?:peek|glob)/i.test(item.reason) &&
+      isSurveyOnlyReadReason(item.reason) &&
       !explicitPaths.has(item.path)
     ) {
       return false;

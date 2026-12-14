@@ -60,4 +60,52 @@ describe("runtime bridge events", () => {
     expect(types).toContain("tool_completed");
     expect(types).toContain("model_delta");
   });
+  it("surfaces a failed run's explanation as the result error", async () => {
+    const failure = {
+      code: "approved_command_failed",
+      message: "`pnpm test` exited with status 1 after approval.",
+    };
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "ev-3",
+      status: "failed",
+      route: "execute",
+      usage: { modelCalls: 0, toolCalls: 1, loopIterations: 0 },
+      toolInvocations: [],
+      failure,
+      reasonCodes: ["approved_command_failed"],
+    });
+    for await (const event of handle.events) {
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+    }
+    const result = await handle.result;
+    expect(result.status).toBe("failed");
+    expect(result.error).toEqual(failure);
+    expect(result.answer).toBeUndefined();
+  });
+
+  it("logs the clarification question itself as the suspension rationale", async () => {
+    const question = "Which package should the migration cover?";
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "ev-4",
+      status: "suspended",
+      route: "plan",
+      gateKind: "clarification_required",
+      clarificationPrompt: question,
+      usage: { modelCalls: 0, toolCalls: 0, loopIterations: 0 },
+      toolInvocations: [],
+      reasonCodes: [],
+    });
+    const suspended = [];
+    for await (const event of handle.events) {
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+      if (event.type === "suspended") suspended.push(event);
+    }
+    expect(suspended).toHaveLength(1);
+    expect(suspended[0]).toMatchObject({
+      kind: "clarification_required",
+      rationale: question,
+    });
+  });
 });

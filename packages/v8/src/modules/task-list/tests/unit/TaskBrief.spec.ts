@@ -76,11 +76,13 @@ describe("task brief", () => {
       "Patch src/auth/Login.ts and read src/auth/session.ts.",
       ["docs/CASE_LAYOUT.md", "src/auth/Login.ts"],
     );
-    expect(withPaths?.items[0]?.write).toEqual([
+    expect(withPaths?.items[0]?.affected).toEqual([
       "src/auth/Login.ts",
       "src/auth/session.ts",
     ]);
-    expect(withPaths?.items[0]?.doneWhen).toContain("src/auth/Login.ts");
+    expect(withPaths?.items[0]?.write).toBeUndefined();
+    expect(withPaths?.items[0]?.mustRead).toBeUndefined();
+    expect(withPaths?.items[0]?.likelyModify).toBeUndefined();
     expect(JSON.stringify(withPaths)).not.toContain("CASE_LAYOUT.md");
     expect(list?.source).toBe("agent");
     expect(seedAgentBrief("Add a new test case")?.items[0]?.status).toBe(
@@ -89,5 +91,23 @@ describe("task brief", () => {
     expect(
       new TaskListPipeline().seedAgentBrief("Add a new test case")?.source,
     ).toBe("agent");
+  });
+
+  it("never turns a scoped package name into a path or a required write", () => {
+    const list = seedAgentTasks(
+      "Run pnpm --filter @mitii-bench/checks test and summarize failures.",
+    );
+    const item = list?.items[0];
+    expect(item?.affected).toBeUndefined();
+    expect(item?.write).toBeUndefined();
+    expect(item?.mustRead).toBeUndefined();
+  });
+
+  it("declares no required writes even when the ask names paths and verbs", () => {
+    const item = seedAgentTasks(
+      "Fix the bug in ./src/a.ts then update packages/x/b.ts",
+    )?.items[0];
+    expect(item?.affected).toEqual(["./src/a.ts", "packages/x/b.ts"]);
+    expect(item?.write).toBeUndefined();
   });
 });

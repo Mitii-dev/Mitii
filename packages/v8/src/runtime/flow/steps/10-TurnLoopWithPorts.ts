@@ -32,7 +32,10 @@ import type {
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
-import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
+import {
+  classifyToolEffect,
+  mayChangeWorkspace,
+} from "../../tools/ClassifyToolEffect";
 import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import type { CampaignState } from "../../helpers/campaign";
@@ -355,7 +358,7 @@ export async function turnLoopWithPorts(
 
       if (
         writeCapable &&
-        !toolCalls.some((c) => classifyToolEffect(c.toolId) === "mutate")
+        !toolCalls.some((c) => mayChangeWorkspace(classifyToolEffect(c.toolId)))
       ) {
         readonlyToolTurns += 1;
       }
@@ -390,6 +393,8 @@ export async function turnLoopWithPorts(
         enableExtendedGates: deps.enableExtendedGates === true,
         sink,
         restorePoints: deps.restorePoints,
+        abortSignal: ctx.abortSignal,
+        workspaceRoot: ctx.input.host?.cwd,
       });
       journal = batch.journal;
       messages = batch.messages;

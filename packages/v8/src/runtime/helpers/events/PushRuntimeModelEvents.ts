@@ -8,6 +8,7 @@ import type {
   RuntimeModelStreamEvent,
   RuntimeModelUsage,
 } from "../../ports/RuntimeModelPort";
+import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
 import type { RuntimeEventSink } from "./RuntimeEventChannel";
 
 const PREVIEW_MAX = 200;
@@ -113,6 +114,7 @@ export function pushRuntimeToolStartedEvent(
     runId: params.runId,
     callId: params.callId,
     toolName: params.toolName,
+    effect: classifyToolEffect(params.toolName),
     ...(summary ? { summary } : {}),
     at: params.at ?? new Date().toISOString(),
   });
@@ -140,6 +142,7 @@ export function pushRuntimeToolCompletedEvent(
     runId: params.runId,
     callId: params.callId,
     toolName: params.toolName,
+    effect: classifyToolEffect(params.toolName),
     status: params.status,
     ...(summary ? { summary } : {}),
     ...(reasonCode ? { reasonCode } : {}),

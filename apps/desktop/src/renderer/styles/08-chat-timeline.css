@@ -449,3 +449,122 @@
   border-top: 1px solid
     color-mix(in srgb, var(--mitii-border-soft, var(--mitii-border)) 70%, transparent);
 }
+
+/* ── Command output (terminal-style, under the running command) ── */
+
+.timeline__terminal {
+  display: block;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.timeline__terminal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  color: var(--mitii-muted);
+  font-family: var(--mitii-font-ui);
+  font-size: 11px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.timeline__terminal-toggle:hover {
+  color: var(--mitii-chat-fg);
+}
+
+.timeline__terminal-screen {
+  display: block;
+  box-sizing: border-box;
+  max-height: min(34vh, 260px);
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  color: color-mix(in srgb, var(--mitii-chat-fg) 86%, var(--mitii-muted));
+  font-family: var(--mitii-font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--mitii-panel) 70%, black);
+  border: 1px solid color-mix(in srgb, var(--mitii-chat-fg) 12%, transparent);
+  border-radius: 6px;
+  scrollbar-width: thin;
+}
+
+.timeline__terminal-text--stderr {
+  color: color-mix(in srgb, #f0b429 80%, var(--mitii-chat-fg));
+}
+
+.timeline__terminal-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: color-mix(in srgb, var(--mitii-chat-fg) 70%, transparent);
+  animation: timeline-terminal-blink 1.1s steps(2, start) infinite;
+}
+
+@keyframes timeline-terminal-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline__terminal-caret {
+    animation: none;
+  }
+}
+
+/* Last commands of a finished turn, under the answer */
+.command-runs {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  border-radius: 8px;
+  font-size: 12px;
+}
+.command-runs__title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.command-runs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.command-runs__line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.command-runs__prompt {
+  opacity: 0.5;
+}
+.command-runs__command {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-runs__status {
+  flex: none;
+  opacity: 0.7;
+}
+.command-runs__row--failed .command-runs__status {
+  color: var(--danger, #e5484d);
+  opacity: 1;
+}

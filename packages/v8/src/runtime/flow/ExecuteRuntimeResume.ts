@@ -28,8 +28,15 @@ import {
   planArtifactSchema,
   type PlanArtifact,
 } from "../../modules/planning";
+import {
+  markSealedAssessmentReuse,
+  mergeHostPolicyIntoResumeStart,
+  readHostPolicyCarry,
+} from "../helpers/carry";
 import { applyReplateToSnapshot } from "../helpers/replate";
 import { settleApprovedMutationOnResume } from "../helpers/turn/SettleApprovedMutationOnResume";
+import { settleDeniedMutationOnResume } from "../helpers/turn/SettleDeniedMutationOnResume";
+import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 import { executeRuntimeStart } from "./ExecuteRuntimeStart";
 
@@ -58,6 +65,7 @@ export async function executeRuntimeResume(
     clarifyAnswer: input.clarifyAnswer,
     guidance: input.guidance,
     approvedPlanFingerprint: input.approvedPlanFingerprint,
+    approvalMode: input.approvalMode,
     clearContextOnBuild: input.clearContextOnBuild,
     livingPlanReviseEnabled: input.livingPlanReviseEnabled,
     planSteer: input.planSteer,
@@ -87,29 +95,50 @@ export async function executeRuntimeResume(
     });
   }
 
-  // Mutation deny: stop — do not rediscover from the original prompt.
-  if (
+  // Mutation deny: the declined call is handed back to the model as its tool
+  // result and the run continues. With no saved conversation to continue, the
+  // run stops — it never rediscovers from the original prompt.
+  const mutationDenied =
     decision === "reject" &&
-    (parsed.target === "mutation" || parsed.target === "destructive")
-  ) {
-    await input.deps?.checkpointStore?.delete?.(parsed.runId);
-    return runtimeRunResultSchema.parse({
-      schemaVersion: 1,
-      runId: parsed.runId,
-      status: "cancelled",
-      resumeReenter: plan.reenter,
-      reasonCodes: [
-        ...(plan.reasonCodes ?? []),
-        "runtime_resume_mutation_denied",
-        "runtime_resume_terminal",
-      ],
+    (parsed.target === "mutation" || parsed.target === "destructive");
+  let deniedSnapshot: StoreSnapshot | undefined;
+  const denyCodes: string[] = [];
+  if (mutationDenied) {
+    const priorForDeny = await input.deps?.checkpointStore?.load?.(
+      parsed.runId,
+    );
+    const denied = settleDeniedMutationOnResume({
+      snapshot: readStoreSnapshotFromCheckpoint(priorForDeny),
+      checkpointPayload: priorForDeny?.payload as
+        | Record<string, unknown>
+        | undefined,
     });
+    if (!denied.canContinueLoop) {
+      await input.deps?.checkpointStore?.delete?.(parsed.runId);
+      return runtimeRunResultSchema.parse({
+        schemaVersion: 1,
+        runId: parsed.runId,
+        status: "cancelled",
+        resumeReenter: plan.reenter,
+        reasonCodes: [
+          ...(plan.reasonCodes ?? []),
+          ...denied.reasonCodes,
+          "runtime_resume_mutation_denied",
+          "runtime_resume_terminal",
+        ],
+      });
+    }
+    deniedSnapshot = denied.snapshot;
+    denyCodes.push(...denied.reasonCodes, "runtime_resume_mutation_denied");
   }
 
   const carry = await input.deps?.sessionStore?.load(parsed.runId);
   const priorCheckpoint = await input.deps?.checkpointStore?.load?.(
     parsed.runId,
   );
+  if (mutationDenied) {
+    await input.deps?.checkpointStore?.delete?.(parsed.runId);
+  }
   const priorMessage =
     input.message?.trim() || carry?.message?.trim() || "";
   const clarifyAnswer = parsed.clarifyAnswer?.trim();
@@ -128,7 +157,8 @@ export async function executeRuntimeResume(
 
   // Host mode wins when the UI switches plan/ask/agent on resume.
   const mode = input.mode ?? carry?.mode ?? "agent";
-  let hydrateSnapshot = readStoreSnapshotFromCheckpoint(priorCheckpoint);
+  let hydrateSnapshot =
+    deniedSnapshot ?? readStoreSnapshotFromCheckpoint(priorCheckpoint);
   const replateCodes: string[] = [];
   const steerCodes: string[] = [];
 
@@ -265,17 +295,37 @@ export async function executeRuntimeResume(
         | Record<string, unknown>
         | undefined,
       tools: input.deps?.tools,
+      eventSink: input.eventSink,
+      runId: parsed.runId,
+      abortSignal: input.abortSignal,
     });
     settleCodes.push(...settled.reasonCodes);
     hydrateSnapshot = settled.snapshot;
     await input.deps?.checkpointStore?.delete?.(parsed.runId);
 
-    if (!settled.settled) {
+    // The user stopped the run while the approved command was running: that
+    // is a cancellation, never a completed or failed run.
+    if (input.abortSignal?.aborted) {
+      return runtimeRunResultSchema.parse({
+        schemaVersion: 1,
+        runId: parsed.runId,
+        status: "cancelled",
+        resumeReenter: plan.reenter,
+        reasonCodes: [
+          ...(plan.reasonCodes ?? []),
+          ...settleCodes,
+          "runtime_resume_cancelled_during_approved_call",
+        ],
+      });
+    }
+
+    if (!settled.settled && !settled.canContinueLoop) {
       return runtimeRunResultSchema.parse({
         schemaVersion: 1,
         runId: parsed.runId,
         status: "failed",
         resumeReenter: plan.reenter,
+        ...(settled.failure ? { failure: settled.failure } : {}),
         reasonCodes: [
           ...(plan.reasonCodes ?? []),
           ...settleCodes,
@@ -333,16 +383,29 @@ export async function executeRuntimeResume(
   // decision keeps the live desk — a mutation approval mid-phase must not
   // reassess the original ask as "new" (that wipes the desk and replants
   // phase 1). Steer, reject, and clarification answers start their own turn.
-  const resumeTurnKind = resumeKeepsCampaignDesk(decision)
+  const keepsDesk = resumeKeepsCampaignDesk(decision) || mutationDenied;
+  const resumeTurnKind = keepsDesk
     ? ("continue" as const)
     : undefined;
 
+  // Same ask, no new text → the sealed direction ballot stands.
+  const proceedsWithSealedAsk = keepsDesk && !guidance && !clarifyAnswer;
+  if (proceedsWithSealedAsk) {
+    hydrateSnapshot = markSealedAssessmentReuse(hydrateSnapshot);
+  }
+
   const result = await executeRuntimeStart({
-    start: {
-      runId: parsed.runId,
-      message: executeMessage,
-      ...(resumeTurnKind ? { turnKind: resumeTurnKind } : {}),
-    },
+    start: mergeHostPolicyIntoResumeStart({
+      carry: readHostPolicyCarry(hydrateSnapshot?.slices),
+      overrides: parsed.approvalMode
+        ? { approvalMode: parsed.approvalMode }
+        : undefined,
+      turn: {
+        runId: parsed.runId,
+        message: executeMessage,
+        ...(resumeTurnKind ? { turnKind: resumeTurnKind } : {}),
+      },
+    }),
     mode,
     runId: parsed.runId,
     deps: input.deps,
@@ -369,6 +432,7 @@ export async function executeRuntimeResume(
       ...replateCodes,
       ...steerCodes,
       ...settleCodes,
+      ...denyCodes,
       ...(carry ? ["runtime_resume_from_session_carry"] : []),
       ...(priorCheckpoint ? ["runtime_resume_from_gate_checkpoint"] : []),
       "runtime_resume_completed",

@@ -141,6 +141,56 @@ describe("evaluatePhaseOutcome", () => {
     });
   });
 
+  describe("phase without declared write targets", () => {
+    const operation: TaskItem = {
+      id: "ask-1",
+      title: "Apply the requested change",
+      status: "active",
+    };
+    const evaluate = (
+      commandRuns: Parameters<typeof evaluatePhaseOutcome>[0]["commandRuns"],
+      claim = complete(),
+    ) =>
+      evaluatePhaseOutcome({
+        item: operation,
+        claim,
+        mutations: [],
+        readPaths: [],
+        commandRuns,
+      });
+
+    it("accepts a passing program run as the evidence of the effect", () => {
+      expect(
+        evaluate([
+          { commandLine: "any-program --apply", exitCode: 0, mayChangeWorkspace: true },
+        ]),
+      ).toMatchObject({
+        accepted: true,
+        reasonCode: "outcome_accepted_command_evidence",
+      });
+    });
+
+    it("does not accept observation-only or failing runs", () => {
+      expect(
+        evaluate([{ commandLine: "inspect --status", exitCode: 0 }]),
+      ).toMatchObject({ accepted: false, reasonCode: "outcome_rejected_no_evidence" });
+      expect(
+        evaluate([
+          { commandLine: "any-program", exitCode: 2, mayChangeWorkspace: true },
+        ]),
+      ).toMatchObject({ accepted: false, reasonCode: "outcome_rejected_command_failed" });
+    });
+
+    it("treats an unchanged list as informational when no targets exist", () => {
+      expect(
+        evaluate(
+          [{ commandLine: "any-program", exitCode: 0, mayChangeWorkspace: true }],
+          complete({ unchanged: [{ path: "somewhere/else.txt", reason: "n/a" }] }),
+        ),
+      ).toMatchObject({ accepted: true });
+    });
+  });
+
   it("records a blocked claim without needing evidence", () => {
     expect(
       evaluatePhaseOutcome({
@@ -204,6 +254,91 @@ describe("evaluatePhaseOutcome", () => {
         ...base,
         claim: complete({ verifiedBy: "node scripts/check.mjs" }),
         commandRuns: [],
+      }).reasonCode,
+    ).toBe("outcome_rejected_verify_missing");
+  });
+
+  it("matches a verifiedBy claim to a wrapped run by either spelling", () => {
+    const verifyRow: TaskItem = {
+      id: "verify",
+      title: "Verify",
+      status: "active",
+      settleOn: "verify",
+    };
+    const run = {
+      commandLine: 'bash -c pnpm test',
+      programLine: "pnpm test",
+      exitCode: 0,
+    };
+    for (const verifiedBy of ["bash -c pnpm test", "pnpm test"]) {
+      expect(
+        evaluatePhaseOutcome({
+          item: verifyRow,
+          mutations: [],
+          readPaths: [],
+          claim: complete({ verifiedBy }),
+          commandRuns: [run],
+        }).accepted,
+      ).toBe(true);
+    }
+  });
+
+  it("says a verification run that never exited will not finish on a rerun", () => {
+    const verifyRow: TaskItem = {
+      id: "verify",
+      title: "Verify",
+      status: "active",
+      settleOn: "verify",
+      verify: "pnpm test",
+    };
+    const base = { item: verifyRow, mutations: [], readPaths: [] } as const;
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [{ commandLine: "pnpm test", exitCode: null }],
+      }).reasonCode,
+    ).toBe("outcome_rejected_verify_timed_out");
+    // A different command that never exited says nothing about this row.
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [{ commandLine: "node server.js", exitCode: null }],
+      }).reasonCode,
+    ).toBe("outcome_rejected_verify_missing");
+  });
+
+  it("names an environment refusal instead of asking for the same run again", () => {
+    const verifyRow: TaskItem = {
+      id: "verify",
+      title: "Verify",
+      status: "active",
+      settleOn: "verify",
+      verify: "pnpm test",
+    };
+    const base = { item: verifyRow, mutations: [], readPaths: [] } as const;
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [
+          {
+            commandLine: "pnpm test",
+            exitCode: 1,
+            environmentDenied: "Error: listen EPERM",
+          },
+        ],
+      }).reasonCode,
+    ).toBe("outcome_rejected_environment_limited");
+    // An unrelated command's refusal does not explain a missing verify run.
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [
+          { commandLine: "other", exitCode: 1, environmentDenied: "EPERM" },
+        ],
       }).reasonCode,
     ).toBe("outcome_rejected_verify_missing");
   });

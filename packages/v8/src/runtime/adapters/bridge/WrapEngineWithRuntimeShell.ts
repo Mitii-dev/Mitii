@@ -139,6 +139,9 @@ export function wrapEngineWithRuntimeShell<T extends RuntimeShellEngineSurface>(
           ...(adapted.savedPlanPath
             ? { savedPlanPath: adapted.savedPlanPath }
             : {}),
+          ...(adapted.approvalMode
+            ? { approvalMode: adapted.approvalMode }
+            : {}),
         },
       });
     })();

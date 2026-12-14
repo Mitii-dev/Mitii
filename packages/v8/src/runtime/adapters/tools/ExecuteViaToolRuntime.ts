@@ -42,14 +42,17 @@ export function executeViaToolRuntime(params: {
         ...grantSurfaceToToolGrant(input.grant),
         approvalMode: "never" as const,
       };
-      const result = await pipeline.execute({
-        schemaVersion: TOOL_RUNTIME_SCHEMA_VERSION,
-        callId: input.invocationId,
-        toolName: input.toolId,
-        arguments: input.args ?? {},
-        grant,
-        workspaceRoot,
-      });
+      const result = await pipeline.execute(
+        {
+          schemaVersion: TOOL_RUNTIME_SCHEMA_VERSION,
+          callId: input.invocationId,
+          toolName: input.toolId,
+          arguments: input.args ?? {},
+          grant,
+          workspaceRoot,
+        },
+        { signal: input.signal, onOutput: input.onOutput },
+      );
 
       const ok = result.status === "succeeded";
       const warnings = (result.warnings ?? [])

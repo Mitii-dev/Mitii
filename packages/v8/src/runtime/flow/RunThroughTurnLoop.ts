@@ -16,6 +16,7 @@ import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import { pushRuntimeProgressEvents } from "../helpers/events/PushRuntimeProgressEvents";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
+import type { ToolEffectClass } from "../tools/ClassifyToolEffect";
 
 export interface RunThroughTurnLoopResult extends RunThroughPlanPipelineResult {
   contextBundle?: ContextBundleSketch;
@@ -36,7 +37,7 @@ export async function runThroughTurnLoop(input: {
   simulatedToolCalls?: Array<{
     toolId: string;
     args?: unknown;
-    effect?: "none" | "read" | "mutate" | "external";
+    effect?: ToolEffectClass;
   }>;
 }): Promise<RunThroughTurnLoopResult> {
   const sink = input.eventSink ?? input.deps?.eventSink;

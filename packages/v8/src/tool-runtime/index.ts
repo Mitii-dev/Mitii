@@ -23,6 +23,7 @@ export {
 
 export {
   DEFAULT_TOOL_TIMEOUT_MS,
+  DEFAULT_COMMAND_TIMEOUT_MS,
   DEFAULT_MAX_OUTPUT_BYTES,
   DEFAULT_MAX_FILE_BYTES,
   DEFAULT_MAX_LIST_ENTRIES,
@@ -124,6 +125,7 @@ export type {
   WorkspaceFileSystemPort,
   ProcessPort,
   ProcessExecRequest,
+  ProcessOutputChunk,
   ProcessExecResult,
   DiagnosticsPort,
   DiagnosticItem,
@@ -210,3 +212,5 @@ export {
   validateMutationBatch,
   MutationBatchValidationError,
 } from "./mutationBatch";
+
+export { innermostCommandArgv } from "./shellWrapper";

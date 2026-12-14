@@ -154,7 +154,7 @@ export type {
   DiagnosticsSettleOptions, GitPort, ToolDefinition,
   NetworkPort, NetworkFetchRequest, NetworkFetchResult,
   SearchPort, RepositoryGraphPort, ProcessPort,
-  ProcessExecRequest, ProcessExecResult,
+  ProcessExecRequest, ProcessExecResult, ProcessOutputChunk,
   ToolOutputSpillPort, ToolOutputSpillStoreRequest, ToolOutputSpillStoreResult,
   WorkspaceFileSystemPort,
   WorkspaceTextSearchPort, WorkspaceTextSearchMatch, WorkspaceTextSearchRequest,

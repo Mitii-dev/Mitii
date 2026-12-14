@@ -1,4 +1,5 @@
 import type { GrantDenyReason } from "./GrantDenyReasons";
+import type { ToolEffectClass } from "./ClassifyToolEffect";
 
 /** Minimal grant shape for deny checks (full ToolGrant later). */
 export interface GrantSurface {
@@ -21,6 +22,8 @@ export interface GrantSurface {
     allowShellMetacharacters?: boolean;
     maxOutputBytes?: number;
   }>;
+  /** Exact argv lists the user approved for one call (see ToolGrant). */
+  approvedCommands?: ReadonlyArray<readonly string[]>;
 }
 
 export interface ToolGrantCheckResult {
@@ -36,7 +39,7 @@ const GRANT_EXEMPT_META_TOOLS = new Set(["update_todos", "describe_tool"]);
 
 export function checkToolAgainstGrant(params: {
   toolId: string;
-  effect?: "none" | "read" | "mutate" | "external";
+  effect?: ToolEffectClass;
   grant: GrantSurface;
 }): ToolGrantCheckResult {
   if (GRANT_EXEMPT_META_TOOLS.has(params.toolId)) {

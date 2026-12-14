@@ -1,3 +1,4 @@
+import { existsSync, realpathSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import type { ProcessExecRequest, ProcessPort } from '@mitii/v8';
@@ -171,6 +172,49 @@ describe('createSandboxedProcessPort', () => {
 });
 
 describe('seatbelt profile', () => {
+  it('writes the resolved form of every symlinked writable default', () => {
+    const profile = buildSeatbeltProfile(
+      resolveSandboxPolicy({ enabled: true, workspaceRoot: '/tmp/ws' }),
+    );
+    for (const path of ['/tmp', '/var/folders']) {
+      if (!existsSync(path)) continue;
+      const resolved = realpathSync(path);
+      expect(profile).toContain(`(allow file-write* (subpath "${resolved}"))`);
+    }
+  });
+
+  it('denies external network but admits host-local sockets by default', () => {
+    const profile = buildSeatbeltProfile(
+      resolveSandboxPolicy({ enabled: true, workspaceRoot: '/tmp/ws' }),
+    );
+    expect(profile).toContain('(deny network*)');
+    expect(profile).toContain('(allow network-bind (local ip "localhost:*"))');
+    expect(profile).toContain(
+      '(allow network-outbound (remote ip "localhost:*"))',
+    );
+  });
+
+  it('closes loopback when the policy asks for it', () => {
+    const profile = buildSeatbeltProfile(
+      resolveSandboxPolicy({
+        enabled: true,
+        workspaceRoot: '/tmp/ws',
+        loopback: 'deny',
+      }),
+    );
+    expect(profile).toContain('(deny network*)');
+    expect(profile).not.toContain('localhost:*');
+  });
+
+  it('allows system lookup services so toolchains can resolve the temp dir', () => {
+    const profile = buildSeatbeltProfile(
+      resolveSandboxPolicy({ enabled: true, workspaceRoot: '/tmp/ws' }),
+    );
+    expect(profile).toContain(
+      '(allow mach-lookup (global-name-prefix "com.apple.system"))',
+    );
+  });
+
   it('strict profile scopes file reads', () => {
     const profile = buildSeatbeltProfile(
       resolveSandboxPolicy({

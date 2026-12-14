@@ -58,3 +58,11 @@ Optional `plan.capabilities` / `phase.capabilities` (skillIds, mcpIds, helpers) 
 ## Non-responsibilities
 Does not run tools, own run state, approve plans, or decide when discovery runs — the engine owns that orchestration.
 
+
+## Survey reads are evidence, not edit surfaces
+
+`helpers/DiscoveryEvidenceReasons` names the discovery reads that only survey
+the repository (`discovery_root_peek`, `discovery_root_glob`,
+`discovery_sample_read`). `compileDiscoveryBrief` never promotes them to change
+surfaces unless the ask named the path, and `applyDiscoveredPlanDraft` never
+backfills steps whose provenance is survey-only.

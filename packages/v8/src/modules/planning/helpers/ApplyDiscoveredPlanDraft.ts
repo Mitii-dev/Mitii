@@ -1,3 +1,4 @@
+import { mentionsEvidenceOnlyProvenance } from "./DiscoveryEvidenceReasons";
 import type {
   DiscoveredPlanDraft,
   DiscoveredPlanStep,
@@ -346,23 +347,12 @@ function replacePhaseSteps(params: {
 }
 
 function isDiscoveryEvidenceOnlyStep(step: PlanStep): boolean {
-  const blob = `${step.actionSummary} ${step.intent}`.toLowerCase();
-  return (
-    blob.includes("discovery_tool_read") ||
-    blob.includes("discovery_root_peek") ||
-    blob.includes("discovery_root_glob") ||
-    blob.includes("situation_pack_surroundings")
-  );
+  return mentionsEvidenceOnlyProvenance(`${step.actionSummary} ${step.intent}`);
 }
 
 function isDiscoveryEvidenceOnlyDraft(step: DiscoveredPlanStep): boolean {
-  const blob =
-    `${step.actionSummary} ${step.intent} ${step.expectedOutcome}`.toLowerCase();
-  return (
-    blob.includes("discovery_tool_read") ||
-    blob.includes("discovery_root_peek") ||
-    blob.includes("discovery_root_glob") ||
-    blob.includes("situation_pack_surroundings")
+  return mentionsEvidenceOnlyProvenance(
+    `${step.actionSummary} ${step.intent} ${step.expectedOutcome}`,
   );
 }
 

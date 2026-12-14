@@ -71,7 +71,12 @@ export function parseUnifiedDiff(diff: string): DiffLine[] {
   });
 }
 
-export function DiffView(props: { content: string }) {
+export function DiffView(props: {
+  content: string;
+  /** Show old/new line numbers; off for previews whose numbers are synthetic. */
+  numbered?: boolean;
+}) {
+  const numbered = props.numbered !== false;
   const lines = useMemo(() => parseUnifiedDiff(props.content), [props.content]);
 
   return (
@@ -81,14 +86,12 @@ export function DiffView(props: { content: string }) {
           key={i}
           className={`workspace-diff__line workspace-diff__line--${line.kind}`}
         >
-          <span className="workspace-diff__gutter" aria-hidden>
-            <span className="workspace-diff__no">
-              {line.oldNo ?? ''}
+          {numbered ? (
+            <span className="workspace-diff__gutter" aria-hidden>
+              <span className="workspace-diff__no">{line.oldNo ?? ''}</span>
+              <span className="workspace-diff__no">{line.newNo ?? ''}</span>
             </span>
-            <span className="workspace-diff__no">
-              {line.newNo ?? ''}
-            </span>
-          </span>
+          ) : null}
           <span className="workspace-diff__text">
             {line.text.length === 0 ? ' ' : line.text}
           </span>

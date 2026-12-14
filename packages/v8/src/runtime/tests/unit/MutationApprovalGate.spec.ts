@@ -276,7 +276,7 @@ describe("agent mutate mid-turn gate", () => {
     expect(resumed.status).not.toBe("suspended");
     expect(resumed.status).toBe("completed");
     // The approved write is evidence: the ask row settles instead of reseeding.
-    expect(resumed.reasonCodes).toContain("task_evidence_writes");
+    expect(resumed.reasonCodes).toContain("task_evidence_edits");
     expect(resumed.answer ?? "").not.toMatch(/still open/i);
   });
 

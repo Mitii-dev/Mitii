@@ -120,6 +120,42 @@ tool-runtime/
   approval already cover write risk; adversary would only add latency/noise on
   the hottest path. Hosts may still wrap `apply_patch` via approval modes.
 
+## Command policy: wrappers and approved commands
+
+- `run_command` / `run_readonly_command` judge the program that really runs.
+  An interpreter call (`bash -c "…"`, nested up to 3 deep) is unwrapped and its
+  inner command must satisfy the same prefix rules; loader environment
+  assignments (`LD_*`, `DYLD_*`, `PATH`, `NODE_OPTIONS`, …) and malformed
+  wrappers are rejected. `innermostCommandArgv` exposes the real program for
+  evidence recording.
+- `grant.approvedCommands` carries exact argv lists the user approved for one
+  call; an exact match skips prefix/metacharacter checks. It is single-call
+  authority set only when settling an approval, never inferred.
+
+## Process lifetime
+
+Command tools run under `DEFAULT_COMMAND_TIMEOUT_MS` (120 s); other tools keep
+`DEFAULT_TOOL_TIMEOUT_MS` (30 s). The command limit is what the model is told
+in the tool description.
+
+`run_command` and `run_readonly_command` accept an optional `timeoutSec`; the
+effective limit is `resolveCommandTimeoutMs` — the smaller of the request and
+the tool limit, never below one second. It lets the model observe a program
+that never exits briefly instead of waiting out the full limit.
+
+`NodeProcessAdapter` runs each command as the leader of its own process group
+(`adapters/processTree.ts`). A timeout or abort kills the whole tree, then
+closes the stdio pipes after a short grace period, so a descendant that
+outlives its parent (a test runner under `pnpm`, a dev server) can never hold a
+tool call open past `timeoutMs`.
+
+## Live output
+
+`ProcessExecRequest.onOutput` receives stdout/stderr text as it is produced
+(decoded per stream, so multi-byte characters never split). It is observational:
+it cannot change the result and a throwing observer is ignored. `run_command`
+and `run_readonly_command` forward `ToolExecuteOptions.onOutput` to it.
+
 ## Ownership Boundaries
 
 Owns tool registration, preflight authorization, execution through ports, output safety, mutation batch limits, rollback support, and audit records.

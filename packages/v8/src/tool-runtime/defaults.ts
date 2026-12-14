@@ -1,4 +1,6 @@
 export const DEFAULT_TOOL_TIMEOUT_MS = 30_000;
+/** Builds and test suites legitimately outlast a file read; still bounded. */
+export const DEFAULT_COMMAND_TIMEOUT_MS = 120_000;
 export const DEFAULT_MAX_OUTPUT_BYTES = 256_000;
 export const DEFAULT_MAX_FILE_BYTES = 128_000;
 export const DEFAULT_MAX_LIST_ENTRIES = 200;

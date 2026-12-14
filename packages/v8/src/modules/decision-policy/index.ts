@@ -52,6 +52,7 @@ export {
   looksLikeAgentMutationRequest,
   shouldSealAgentPlanFirst,
   GIT_WRITE_COMMAND_PREFIXES,
+  classifyCommandRisk,
   resolveFastPath,
   extractExplicitFilePaths,
   detectBehavioralAskSignals,
@@ -88,6 +89,7 @@ export {
   isAnswerRoute,
 } from "./helpers";
 export type {
+  CommandRiskAssessment,
   GrantProfile,
   FastPathResolution,
   BehavioralAskSignals,
@@ -98,6 +100,12 @@ export type {
 } from "./helpers";
 
 export { DecisionPolicyPipeline } from "./flow/DecisionPolicyPipeline";
+export {
+  COMMAND_RISKS,
+  COMMAND_RISK_RANK,
+  COMMAND_RISK_REQUIRES_APPROVAL,
+} from "./rules/commandRisk";
+export type { CommandRisk } from "./rules/commandRisk";
 
 export {
   selectDecisionPlate,

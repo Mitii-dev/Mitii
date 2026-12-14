@@ -13,10 +13,6 @@ export function useSuspensionActions(deps: Pick<
     | 'suspension'
     | 'busy'
     | 'setSuspension'
-    | 'setPendingPlan'
-    | 'setPendingPlanStrategy'
-    | 'setPendingTaskList'
-    | 'setCompletedPlanStepIds'
     | 'pendingPlanPath'
   > &
   Pick<
@@ -39,10 +35,6 @@ export function useSuspensionActions(deps: Pick<
     suspension,
     busy,
     setSuspension,
-    setPendingPlan,
-    setPendingPlanStrategy,
-    setPendingTaskList,
-    setCompletedPlanStepIds,
     pendingPlanPath,
     runResume,
     approvalMode,

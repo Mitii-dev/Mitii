@@ -6,28 +6,44 @@
 import type { StoreSnapshot } from "../store/StoreSnapshot";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
+import { withApprovedCommand } from "../../tools/ApprovedCommandGrant";
 import type { RuntimeModelMessage } from "../../ports/RuntimeModelPort";
+import {
+  classifyToolEffect,
+  mayChangeWorkspace,
+} from "../../tools/ClassifyToolEffect";
+import { createToolOutputRelay } from "../events/ToolOutputRelay";
+import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import { applyTaskSettleToStore } from "../task/ApplyTaskSettleToStore";
 import { formatToolMessageContent } from "./TurnLoopToolEventHelpers";
+import { WORKSPACE_EPOCH_SLICE } from "./SettleToolCallWithCache";
 
-type PendingMutation = {
+export type PendingMutation = {
   toolId?: string;
   invocationId?: string;
   args?: unknown;
+  /** Present when the user is approving a command the policy refused. */
+  policyException?: { toolId?: string; reason?: string; argv?: string[] };
 };
 
 export async function settleApprovedMutationOnResume(input: {
   snapshot: StoreSnapshot | undefined;
   checkpointPayload?: Record<string, unknown>;
   tools?: RuntimeToolExecutorPort;
+  /** Live command output goes here while the approved call runs. */
+  eventSink?: RuntimeEventSink;
+  runId?: string;
+  abortSignal?: AbortSignal;
 }): Promise<{
   snapshot: StoreSnapshot | undefined;
   reasonCodes: string[];
   settled: boolean;
-  /** True when messages were restored for turn-loop continue. */
+  /** True when the tool result was restored into the turn loop (any outcome). */
   canContinueLoop: boolean;
   toolId?: string;
   summary?: string;
+  /** Why the approved call did not succeed; the host shows it when the run cannot continue. */
+  failure?: { code: string; message: string };
 }> {
   const reasonCodes: string[] = [];
   const pending = resolvePending(input.snapshot, input.checkpointPayload);
@@ -48,14 +64,31 @@ export async function settleApprovedMutationOnResume(input: {
     };
   }
 
-  const grant = grantForApprovedSettle(input.snapshot?.slices.decision);
+  // Approving a program run approves that exact argv, whether the pause was a
+  // command-policy exception or an every-mutation approval of a process call.
+  const approvedArgv =
+    pending.policyException?.argv ?? approvedProcessArgv(pending);
+  const baseGrant = grantForApprovedSettle(input.snapshot?.slices.decision);
+  // Single-call authority for exactly the command the user approved, even
+  // when the run's own grant (a read-only route) never listed the tool.
+  const grant: GrantSurface = approvedArgv?.length
+    ? withApprovedCommand(baseGrant, pending.toolId, approvedArgv)
+    : baseGrant;
 
+  const outputRelay = createToolOutputRelay({
+    sink: input.eventSink,
+    runId: input.runId ?? "",
+    callId: pending.invocationId,
+  });
   const executed = await input.tools.execute({
     toolId: pending.toolId,
     args: pending.args ?? {},
     grant,
     invocationId: pending.invocationId,
+    signal: input.abortSignal,
+    onOutput: input.runId ? outputRelay.onOutput : undefined,
   });
+  outputRelay.flush();
 
   reasonCodes.push(
     executed.ok
@@ -67,6 +100,9 @@ export async function settleApprovedMutationOnResume(input: {
     ok: executed.ok,
     reason: executed.reasonCode,
     status: executed.ok ? "succeeded" : "failed",
+    ...(!executed.ok && executed.warnings?.length
+      ? { note: executed.warnings.join("; ").slice(0, 500) }
+      : {}),
   });
 
   const priorMessages = Array.isArray(input.snapshot?.slices.turnLoopMessages)
@@ -88,6 +124,13 @@ export async function settleApprovedMutationOnResume(input: {
   // The approved write ran outside the turn loop — record it as evidence so the
   // active task row settles like any other landed mutation.
   if (executed.ok) {
+    // Only mutate/process calls ever wait for approval, so anything the
+    // classifier does not recognise is a mutation of unknown shape.
+    const classified = classifyToolEffect(pending.toolId);
+    const effect = mayChangeWorkspace(classified) ? classified : "mutate";
+    const epoch = nextSlices[WORKSPACE_EPOCH_SLICE];
+    nextSlices[WORKSPACE_EPOCH_SLICE] =
+      (typeof epoch === "number" ? epoch : 0) + 1;
     const sliceStore = {
       getSlice: <T>(key: string) => nextSlices[key] as T | undefined,
       setSlice: (key: string, value: unknown) => {
@@ -98,7 +141,7 @@ export async function settleApprovedMutationOnResume(input: {
       ...applyTaskSettleToStore({
         store: sliceStore,
         args: pending.args ?? {},
-        effect: "mutate",
+        effect,
         status: "succeeded",
         toolId: pending.toolId,
         output: executed.output,
@@ -118,13 +161,21 @@ export async function settleApprovedMutationOnResume(input: {
     snapshot,
     reasonCodes,
     settled: executed.ok,
-    canContinueLoop: messages.length > 0 && executed.ok,
+    // A call that ran badly (timeout, non-zero exit) or was refused is still a
+    // result: the model sees it as the tool message and reports it, exactly
+    // as it would mid-run. Only a run with nothing to continue ends here.
+    canContinueLoop: Boolean(snapshot) && messages.length > 0,
     toolId: pending.toolId,
     summary: summarizePending(pending),
+    ...(executed.ok
+      ? {}
+      : {
+          failure: describeApprovedCallFailure(pending, executed, approvedArgv),
+        }),
   };
 }
 
-function resolvePending(
+export function resolvePending(
   snapshot: StoreSnapshot | undefined,
   payload?: Record<string, unknown>,
 ): PendingMutation | undefined {
@@ -155,7 +206,7 @@ function resolvePending(
   };
 }
 
-function patchPendingToolMessage(
+export function patchPendingToolMessage(
   messages: RuntimeModelMessage[],
   invocationId: string,
   content: string,
@@ -224,5 +275,34 @@ function grantForApprovedSettle(decision: unknown): GrantSurface {
     allowedEffects: ["workspace_write", "process_execute"],
     approvalMode: "never",
     pathScopes: [],
+  };
+}
+
+function approvedProcessArgv(pending: PendingMutation): string[] | undefined {
+  if (pending.toolId !== "run_command") return undefined;
+  const argv = (pending.args as { argv?: unknown } | undefined)?.argv;
+  return Array.isArray(argv) &&
+    argv.length > 0 &&
+    argv.every((part) => typeof part === "string" && part.length > 0)
+    ? (argv as string[])
+    : undefined;
+}
+
+/** Human-readable reason an approved call still did not run. */
+function describeApprovedCallFailure(
+  pending: PendingMutation,
+  executed: { reasonCode?: string; warnings?: string[] },
+  argv?: readonly string[],
+): { code: string; message: string } {
+  const code = executed.reasonCode?.trim() || "approved_call_failed";
+  const detail = executed.warnings?.find((w) => w.trim().length > 0);
+  const subject = argv?.length
+    ? `\`${argv.join(" ").slice(0, 200)}\``
+    : summarizePending(pending);
+  return {
+    code,
+    message: `The approved call did not run (${code}): ${subject}${
+      detail ? ` — ${detail}` : ""
+    }`,
   };
 }

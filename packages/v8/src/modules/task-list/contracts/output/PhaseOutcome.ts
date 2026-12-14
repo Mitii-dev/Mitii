@@ -15,12 +15,16 @@ export const PHASE_OUTCOME_REASON_MAX_CHARS = 300;
 
 export const PHASE_OUTCOME_REASON_CODES = [
   "outcome_accepted",
+  "outcome_accepted_command_evidence",
   "outcome_rejected_no_active_task",
   "outcome_rejected_writes_open",
   "outcome_rejected_unchanged_unread",
   "outcome_rejected_unchanged_out_of_scope",
   "outcome_rejected_no_evidence",
+  "outcome_rejected_command_failed",
   "outcome_rejected_verify_missing",
+  "outcome_rejected_verify_timed_out",
+  "outcome_rejected_environment_limited",
   "blocked_recorded",
 ] as const;
 

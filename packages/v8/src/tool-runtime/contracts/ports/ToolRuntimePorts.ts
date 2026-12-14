@@ -47,6 +47,7 @@ export type {
   ProcessPort,
   ProcessExecRequest,
   ProcessExecResult,
+  ProcessOutputChunk,
 } from "./ProcessPort";
 export type {
   DiagnosticsPort,

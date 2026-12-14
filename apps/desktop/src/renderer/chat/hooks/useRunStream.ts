@@ -269,13 +269,12 @@ export function useRunStream(deps: Pick<
         }
         if (line.op === 'result') {
           assistant = finalizeAssistantText(assistant, line);
+          const rawSavedPath: unknown =
+            line.result && typeof line.result === 'object'
+              ? (line.result as unknown as Record<string, unknown>).savedPlanPath
+              : undefined;
           const savedPath =
-            line.result &&
-            typeof line.result === 'object' &&
-            typeof (line.result as { savedPlanPath?: unknown }).savedPlanPath ===
-              'string'
-              ? (line.result as { savedPlanPath: string }).savedPlanPath.trim()
-              : '';
+            typeof rawSavedPath === 'string' ? rawSavedPath.trim() : '';
           nextSuspension = extractSuspension(line.result);
           if (nextSuspension && savedPath && !nextSuspension.savedPlanPath) {
             nextSuspension = { ...nextSuspension, savedPlanPath: savedPath };

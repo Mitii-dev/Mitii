@@ -21,7 +21,12 @@ export type AgentVerifyEvidence = {
   scope: "selective" | "broad";
 };
 
-/** True when the latest result of any test command still exited non-zero. */
+/**
+ * True when a test command's failure was never superseded. A later passing run
+ * supersedes an earlier failure when it is the same command, a package-wide run
+ * after a change-scoped failure (a red regression test turned green), or a run
+ * whose arguments include every argument of the failed one.
+ */
 export function agentTestChecksFailed(
   journal: readonly {
     toolName?: string;
@@ -33,16 +38,32 @@ export function agentTestChecksFailed(
     exitCode?: number;
   }[],
 ): boolean {
-  const latest = new Map<string, number>();
+  const failing = new Map<string, AgentVerifyEvidence>();
   for (const entry of journal) {
     const evidence = evidenceFromJournalEntry(entry);
     if (!evidence || typeof evidence.exitCode !== "number") continue;
     if (!/\btest\b|--test|vitest|pytest/.test(evidence.command.toLowerCase())) {
       continue;
     }
-    latest.set(evidence.command, evidence.exitCode);
+    if (evidence.exitCode !== 0) {
+      failing.set(evidence.command, evidence);
+      continue;
+    }
+    for (const [command, failed] of failing) {
+      if (passingRunCovers(evidence, failed)) failing.delete(command);
+    }
   }
-  return [...latest.values()].some((code) => code !== 0);
+  return failing.size > 0;
+}
+
+function passingRunCovers(
+  passed: AgentVerifyEvidence,
+  failed: AgentVerifyEvidence,
+): boolean {
+  if (passed.command === failed.command) return true;
+  if (passed.scope === "broad" && failed.scope === "selective") return true;
+  const passedArgs = new Set(passed.command.split(/\s+/));
+  return failed.command.split(/\s+/).every((arg) => passedArgs.has(arg));
 }
 
 export function summarizeAgentVerifyEvidence(

@@ -17,6 +17,8 @@ export {
 export { shouldSealAgentPlanFirst } from "./ShouldSealAgentPlanFirst";
 export type { ShouldSealAgentPlanFirstInput } from "./ShouldSealAgentPlanFirst";
 export { GIT_WRITE_COMMAND_PREFIXES } from "./GitWriteCommandPrefixes";
+export { classifyCommandRisk } from "./ClassifyCommandRisk";
+export type { CommandRiskAssessment } from "./CommandRiskTypes";
 export {
   hasClarificationTail,
   normalizeRouteMessage,

@@ -7,6 +7,7 @@ import {
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
 import { pushRuntimeModelTurnEvent } from "../../helpers/events/PushRuntimeModelEvents";
+import { takeSealedAssessment } from "../../helpers/carry";
 import type { StepContext } from "./StepContext";
 
 /**
@@ -18,6 +19,10 @@ export async function assessDirection(
   ctx: StepContext,
   situation?: SituationPack,
 ): Promise<TaskDirectionAssessment> {
+  // A resume of the same ask keeps its sealed ballot (no second model call).
+  const sealed = takeSealedAssessment<TaskDirectionAssessment>(ctx.store);
+  if (sealed) return sealed;
+
   const pack =
     situation ??
     (ctx.store.getSlice<SituationPack>("situationPack") as SituationPack);

@@ -113,6 +113,15 @@ export const toolGrantSchema = z
      * grant_expansion approval. Never inferred — only user-approved.
      */
     extraAllowedRoots: z.array(z.string().min(1)).max(20).optional(),
+    /**
+     * Exact argv lists the user approved for a command outside the granted
+     * prefixes. Single-call authority: set only when settling that approval.
+     * Never inferred.
+     */
+    approvedCommands: z
+      .array(z.array(z.string().min(1)).min(1).max(64))
+      .max(8)
+      .optional(),
     /** Unified scopes (S2C). Attached at emit when missing. */
     scopes: unifiedGrantScopesSchema.optional(),
   })

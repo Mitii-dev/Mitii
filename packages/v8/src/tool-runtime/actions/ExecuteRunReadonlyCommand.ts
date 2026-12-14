@@ -1,6 +1,7 @@
 import type { ToolGrant } from "../../modules/decision-policy";
 
-import type { ProcessPort } from "../contracts";
+import { resolveCommandTimeoutMs } from "./commandTimeout";
+import type { ProcessExecRequest, ProcessPort } from "../contracts";
 import { validateReadonlyCommand } from "../internal/CommandPolicy";
 import { sanitizeTextOutput } from "../internal/OutputSanitizer";
 import { assertSoftNonMutatingCommand } from "../internal/softMutatingCommandGuard";
@@ -17,6 +18,7 @@ export async function executeRunReadonlyCommand(params: {
   timeoutMs: number;
   maxOutputBytes: number;
   signal?: AbortSignal;
+  onOutput?: ProcessExecRequest["onOutput"];
 }): Promise<{
   output: unknown;
   truncated: boolean;
@@ -36,7 +38,7 @@ export async function executeRunReadonlyCommand(params: {
     argv: validated.argv,
     cwd: params.workspaceRoot,
     env: validated.env,
-    timeoutMs: params.timeoutMs,
+    timeoutMs: resolveCommandTimeoutMs(input.timeoutSec, params.timeoutMs),
     maxOutputBytes: Math.min(
       params.maxOutputBytes,
       params.grant.commandRules?.find((rule) =>
@@ -44,6 +46,7 @@ export async function executeRunReadonlyCommand(params: {
       )?.maxOutputBytes ?? params.maxOutputBytes,
     ),
     signal: params.signal,
+    onOutput: params.onOutput,
   });
 
   const stdout = sanitizeTextOutput(result.stdout, params.maxOutputBytes);

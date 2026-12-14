@@ -184,4 +184,41 @@ describe("summarizeAgentVerifyEvidence", () => {
       ]),
     ).toBe(false);
   });
+
+  it("does not count a red regression test once a later run covers it", () => {
+    const run = (argv: string[], exitCode: number) => ({
+      toolId: "run_command",
+      status: "succeeded",
+      outputPreview: JSON.stringify({ argv, exitCode }),
+    });
+    const redTest = ["node", "--test", "packages/checks/test/config.test.js"];
+    // Red test first (the failing regression), then the whole package green.
+    expect(
+      agentTestChecksFailed([
+        run(redTest, 1),
+        run(["pnpm", "--filter", "@bench/checks", "test"], 0),
+      ]),
+    ).toBe(false);
+    // Red test, then a wider selective run that includes the same file.
+    expect(
+      agentTestChecksFailed([
+        run(redTest, 1),
+        run([...redTest, "packages/checks/test/other.test.js"], 0),
+      ]),
+    ).toBe(false);
+    // A different test file passing says nothing about the red one.
+    expect(
+      agentTestChecksFailed([
+        run(redTest, 1),
+        run(["node", "--test", "packages/runner/test/loader.test.js"], 0),
+      ]),
+    ).toBe(true);
+    // A package-wide failure is not covered by another package-wide run.
+    expect(
+      agentTestChecksFailed([
+        run(["pnpm", "run", "test"], 1),
+        run(["pnpm", "--filter", "@bench/checks", "test"], 0),
+      ]),
+    ).toBe(true);
+  });
 });

@@ -152,6 +152,7 @@ export class ToolRuntimePipeline {
         maxOutputBytes,
         maxContentChars: options.maxContentChars,
         signal: options.signal,
+        onOutput: options.onOutput,
         transactions: this.transactions,
         dirtyPaths: options.dirtyPaths,
         alreadyMutatedPaths: options.alreadyMutatedPaths,

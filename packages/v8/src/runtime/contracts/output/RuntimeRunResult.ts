@@ -86,6 +86,9 @@ export const runtimePromptSketchSchema = z
   })
   .strict();
 
+/** Longest approval summary the contract accepts. */
+export const PENDING_APPROVAL_SUMMARY_MAX_CHARS = 500;
+
 /** Host-facing mutation approval bag (Desktop ApprovalCard / resume). */
 export const runtimePendingApprovalSchema = z
   .object({
@@ -95,7 +98,11 @@ export const runtimePendingApprovalSchema = z
     callId: z.string().min(1),
     paths: z.array(z.string().min(1)).max(32).optional(),
     arguments: z.unknown().optional(),
-    summary: z.string().min(1).max(500).optional(),
+    summary: z
+      .string()
+      .min(1)
+      .max(PENDING_APPROVAL_SUMMARY_MAX_CHARS)
+      .optional(),
   })
   .strict();
 
@@ -152,6 +159,14 @@ export const runtimeRunResultSchema = z
     resumeReenter: z.string().optional(),
     /** Last model text from turn-loop ports when composed. */
     answer: z.string().optional(),
+    /** Why a failed run failed, when the runtime knows (host shows it). */
+    failure: z
+      .object({
+        code: z.string().min(1).max(80),
+        message: z.string().min(1).max(1_000),
+      })
+      .strict()
+      .optional(),
     usage: runtimeUsageSketchSchema.optional(),
     toolInvocations: z.array(runtimeToolInvocationSketchSchema).optional(),
     /** Pending mutate tool awaiting host approve/deny. */

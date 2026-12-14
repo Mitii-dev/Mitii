@@ -63,6 +63,9 @@ export function grantSurfaceToToolGrant(surface: GrantSurface): ToolGrant {
     },
     networkHosts: [],
     ...(commandRules ? { commandRules } : {}),
+    ...(surface.approvedCommands?.length
+      ? { approvedCommands: surface.approvedCommands.map((argv) => [...argv]) }
+      : {}),
     ...(surface.readPaths || surface.writePaths
       ? {
           scopes: {

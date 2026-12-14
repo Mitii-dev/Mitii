@@ -61,6 +61,49 @@ describe("recordPhaseOutcome", () => {
     expect(statusOf(store, "phase-5")).toBe("active");
   });
 
+  it("tells the model an accepted phase is bookkeeping, not something to announce", () => {
+    const store = storeWithDesk();
+    const result = recordPhaseOutcome({
+      store,
+      args: {
+        outcome: "complete",
+        summary: "nothing needed",
+        unchanged: [
+          { path: "cases/node/old", reason: "already retired" },
+          { path: "cases/node/gone", reason: "already retired" },
+          { path: "src/cli.js", reason: "already retired" },
+        ],
+      },
+    });
+    // Unread paths are rejected first; read them, then accept.
+    expect(result.ok).toBe(false);
+    for (const path of ["cases/node/old", "cases/node/gone", "src/cli.js"]) {
+      applyTaskSettleToStore({
+        store,
+        args: { path },
+        toolId: "read_file",
+        effect: "read",
+        status: "succeeded",
+      });
+    }
+    const accepted = recordPhaseOutcome({
+      store,
+      args: {
+        outcome: "complete",
+        summary: "nothing needed",
+        unchanged: [
+          { path: "cases/node/old", reason: "already retired" },
+          { path: "cases/node/gone", reason: "already retired" },
+          { path: "src/cli.js", reason: "already retired" },
+        ],
+      },
+    });
+    expect(accepted.ok).toBe(true);
+    const body = JSON.parse(accepted.content) as { next?: string; nextPhase?: string };
+    expect(body.nextPhase).toBe("Verify");
+    expect(body.next).toMatch(/do not announce/i);
+  });
+
   it("does not advance on a bare complete claim and names the open targets", () => {
     const store = storeWithDesk();
     applyTaskSettleToStore({

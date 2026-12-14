@@ -15,7 +15,23 @@ import { commandLineSatisfies, normalizeCommandLine } from "./VerifyEvidence";
 export interface RecordedCommandRun {
   /** Command line as executed (argv joined or raw command string). */
   commandLine: string;
-  exitCode: number;
+  /**
+   * The program the command line really ran when it was an interpreter
+   * wrapper (`bash -c "…"`); unset when identical to `commandLine`.
+   */
+  programLine?: string;
+  /** Exit status; `null` when the run was stopped before it exited (time limit). */
+  exitCode: number | null;
+  /**
+   * The run came from a program-execution tool, so it may have changed the
+   * workspace. Read-only inspection commands leave this unset.
+   */
+  mayChangeWorkspace?: boolean;
+  /**
+   * The run failed because its environment refused an operation (the OS
+   * refusal line). Distinguishes "cannot be verified here" from "failed".
+   */
+  environmentDenied?: string;
 }
 
 export interface EvaluatePhaseOutcomeInput {
@@ -60,6 +76,15 @@ function pathInspected(path: string, readPaths: readonly string[]): boolean {
   });
 }
 
+/** Every way a run can be named: as typed, and as the program that ran. */
+export function runLines(run: RecordedCommandRun): string[] {
+  return run.programLine ? [run.commandLine, run.programLine] : [run.commandLine];
+}
+
+function hasPassingProcessRun(runs: readonly RecordedCommandRun[]): boolean {
+  return runs.some((run) => run.exitCode === 0 && run.mayChangeWorkspace === true);
+}
+
 function reject(
   reasonCode: PhaseOutcomeVerdict["reasonCode"],
   remainingPaths: string[] = [],
@@ -93,26 +118,43 @@ export function evaluatePhaseOutcome(
     const claimed = claim.verifiedBy
       ? normalizeCommandLine(claim.verifiedBy)
       : undefined;
-    const matches = passing.some(
-      (run) =>
-        (item.verify !== undefined &&
-          commandLineSatisfies(run.commandLine, item.verify)) ||
-        (claimed !== undefined &&
-          normalizeCommandLine(run.commandLine) === claimed),
-    );
-    return matches
-      ? {
-          accepted: true,
-          reasonCode: "outcome_accepted",
-          remainingPaths: [],
-          acceptedUnchanged: [],
-        }
-      : reject("outcome_rejected_verify_missing");
+    const isVerifyRun = (run: RecordedCommandRun): boolean =>
+      runLines(run).some(
+        (line) =>
+          (item.verify !== undefined && commandLineSatisfies(line, item.verify)) ||
+          (claimed !== undefined && normalizeCommandLine(line) === claimed),
+      );
+    if (passing.some(isVerifyRun)) {
+      return {
+        accepted: true,
+        reasonCode: "outcome_accepted",
+        remainingPaths: [],
+        acceptedUnchanged: [],
+      };
+    }
+    // The command ran but its environment refused it: retrying cannot help.
+    if (
+      input.commandRuns.some(
+        (run) => isVerifyRun(run) && run.environmentDenied !== undefined,
+      )
+    ) {
+      return reject("outcome_rejected_environment_limited");
+    }
+    // It never exited within the time limit: the same line will not either.
+    if (
+      input.commandRuns.some((run) => isVerifyRun(run) && run.exitCode === null)
+    ) {
+      return reject("outcome_rejected_verify_timed_out");
+    }
+    return reject("outcome_rejected_verify_missing");
   }
 
   const targets = declaredTargets(item);
   const accepted: PhaseUnchangedDeclaration[] = [];
-  for (const declaration of claim.unchanged ?? []) {
+  // `unchanged` qualifies declared write targets; a phase without targets has
+  // none to qualify, so the list is informational there.
+  const unchangedClaims = targets.length > 0 ? (claim.unchanged ?? []) : [];
+  for (const declaration of unchangedClaims) {
     if (!targets.some((target) => taskPathsMatch(target, declaration.path))) {
       return reject("outcome_rejected_unchanged_out_of_scope", [
         declaration.path,
@@ -125,14 +167,30 @@ export function evaluatePhaseOutcome(
   }
 
   if (targets.length === 0) {
-    return input.mutations.length > 0
-      ? {
-          accepted: true,
-          reasonCode: "outcome_accepted",
-          remainingPaths: [],
-          acceptedUnchanged: accepted,
-        }
-      : reject("outcome_rejected_no_evidence");
+    if (input.mutations.length > 0) {
+      return {
+        accepted: true,
+        reasonCode: "outcome_accepted",
+        remainingPaths: [],
+        acceptedUnchanged: accepted,
+      };
+    }
+    // The deliverable is an effect, not a file: a program that may change
+    // the workspace ran to completion. Observation-only commands never count.
+    if (hasPassingProcessRun(input.commandRuns)) {
+      return {
+        accepted: true,
+        reasonCode: "outcome_accepted_command_evidence",
+        remainingPaths: [],
+        acceptedUnchanged: accepted,
+      };
+    }
+    // A program ran but did not succeed: say so, so the fix is to correct and
+    // rerun it or to report the failure, not to look for an edit to make.
+    if (input.commandRuns.some((run) => run.mayChangeWorkspace === true)) {
+      return reject("outcome_rejected_command_failed");
+    }
+    return reject("outcome_rejected_no_evidence");
   }
 
   const remaining = targets.filter(

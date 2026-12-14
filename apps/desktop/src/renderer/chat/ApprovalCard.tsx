@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 
 import type { DesktopSuspension } from '../../shared/suspension.js';
+import { DiffView } from '../explorer/DiffView.js';
+import { buildPatchPreview } from './patchPreview.js';
 
 interface ApprovalCardProps {
   suspension: DesktopSuspension;
@@ -66,6 +68,10 @@ export function ApprovalCard({
   const planSteps = suspension.plan?.steps ?? [];
   const savedPlanPath = suspension.savedPlanPath?.trim() || undefined;
   const phaseGroups = useMemo(() => groupPlanSteps(planSteps), [planSteps]);
+  const patchPreview = useMemo(
+    () => (approval?.toolName === 'apply_patch' ? buildPatchPreview(approval.arguments) : []),
+    [approval],
+  );
 
   if (isPlan) {
     const phaseCount = Math.max(
@@ -185,7 +191,22 @@ export function ApprovalCard({
         </div>
       ) : null}
 
-      {approval?.arguments ? (
+      {patchPreview.length > 0 ? (
+        <div className="approval-patch" aria-label="Proposed changes">
+          {patchPreview.map((file) => (
+            <section className="approval-patch__file" key={file.path}>
+              <header className="approval-patch__head">
+                <span className="approval-patch__path mono" title={file.path}>
+                  {file.path}
+                </span>
+                <span className="diff-add">+{file.additions}</span>
+                <span className="diff-del">−{file.deletions}</span>
+              </header>
+              <DiffView content={file.diff} numbered={false} />
+            </section>
+          ))}
+        </div>
+      ) : approval?.arguments ? (
         <pre className="approval-plan">
           {typeof approval.arguments === 'string'
             ? approval.arguments

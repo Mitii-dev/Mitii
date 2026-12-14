@@ -13,6 +13,19 @@ Stream paints update immediately as events arrive; typing reveal is local presen
 
 Not an activity-bar side — layout toggles (Chat / Code) live in `shell/AppTopbar.tsx` via `shell/hooks/useShellActions.ts`. Wire contract: `shared/protocol.ts` (`mitii-desktop/v1` prompt stream).
 
+## Command output and feed scrolling
+
+`tool_output` run events attach terminal text (`DesktopActivityItem.output`) to
+the command row with the same `callId`. `ToolOutputPane` shows it under the
+command like a terminal: live while running (follows the end unless the reader
+scrolls up inside it), collapsed to an "Output · N lines" toggle when done, and
+open when the command failed.
+
+The chat feed follows the latest message only while the reader is at the end
+(`feedScroll.ts` / `useFeedScroll`). Scrolling up releases it so streaming
+output cannot pull the view back down; reaching the end or sending a message
+resumes following.
+
 ## Composer surface
 
 - Mode / approval / DB-access / thoroughness pickers come from `@mitii/ui-react` (`ComposerControls`); `ChatComposer` passes state and callbacks, Desktop supplies no icons.
@@ -22,4 +35,18 @@ Not an activity-bar side — layout toggles (Chat / Code) live in `shell/AppTopb
 
 `ChatPanel` → `ChatFeed` + `NeedsPlanningCard` + `ApprovalCard` + `ChatComposer` (+ `SuggestMenu`). State and actions live in `hooks/` (`useRunSubmit`, `useRunResume`, `useRunStream`, `useThreadActions`, `useSuspensionActions`, `usePlanActions`, …) and are wired by `app/useAppModel.ts`.
 
-Agent runs that route to plan show **This task needs planning** while the plan is drafted. A ready plan suspends for review: the plan card lists phases and steps, **Open plan** opens `.mitii/plans/*.md`, and **Build** starts execution.
+Agent runs that route to plan show a one-line **Planning** status (`NeedsPlanningCard`, aligned with the plan strip) while the plan is drafted. A ready plan suspends for review: the plan card lists phases and steps, **Open plan** opens `.mitii/plans/*.md`, and **Build** starts execution.
+
+## Approval card
+
+An `apply_patch` approval renders the proposed edits as a diff per file (`patchPreview.ts` → `DiffView`, line numbers off because the hunks are synthetic); other tools show their arguments.
+
+## Last commands footer
+
+After a finished assistant turn, `CommandRunsFooter` shows the last three
+commands the turn ran (`commandRuns.ts`, `lastCommandRuns`), oldest first, each
+with its argv, outcome (`ok` / `failed`), the engine reason such as `timeout`,
+and its terminal output (collapsed unless the command failed). A command is any
+tool call whose `effect` is `process`; the engine sets that on `tool_started` /
+`tool_completed`, so no tool names are matched in the UI. Turns that ran no
+command show nothing.

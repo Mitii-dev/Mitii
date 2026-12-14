@@ -1,3 +1,9 @@
+/** A piece of live output from a running process. */
+export interface ProcessOutputChunk {
+  stream: "stdout" | "stderr";
+  text: string;
+}
+
 export interface ProcessExecRequest {
   argv: readonly string[];
   cwd: string;
@@ -5,6 +11,11 @@ export interface ProcessExecRequest {
   timeoutMs: number;
   maxOutputBytes: number;
   signal?: AbortSignal;
+  /**
+   * Receives output as it is produced, before the process ends. Purely
+   * observational: it never changes the result and must not throw.
+   */
+  onOutput?: (chunk: ProcessOutputChunk) => void;
 }
 
 export interface ProcessExecResult {

@@ -3,6 +3,7 @@ import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import type { RuntimeStartInput } from "../contracts/input/RuntimeStartInput";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 import { hydrateStartTaskList } from "../helpers/task";
+import { recordHostPolicyCarry } from "../helpers/carry";
 import { commitUserTaughtMemory } from "../helpers/memory/CommitUserTaughtMemory";
 import { applyWindowPolicy } from "./steps/1-ApplyWindowPolicy";
 import { orientSituation } from "./steps/2-OrientSituation";
@@ -43,6 +44,8 @@ export async function runEarlyPipeline(input: {
     deps: input.deps,
   };
 
+  // Persist host policy so a thin resume restarts with the same authority.
+  recordHostPolicyCarry(store, input.start);
   applyWindowPolicy(ctx);
   // Host-carried checklist must land before decide so open items bias Continuity.
   hydrateStartTaskList({ store, start: input.start });

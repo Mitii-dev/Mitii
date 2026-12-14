@@ -363,6 +363,15 @@ export const AGENT_ERROR_CODES = [
   "execution_failed",
 ] as const;
 
+/** Effect classes a tool call can have; carried on tool events for display. */
+export const TOOL_EFFECT_CLASSES = [
+  "none",
+  "read",
+  "mutate",
+  "process",
+  "external",
+] as const;
+
 export const AGENT_EVENT_TYPES = [
   "stage_started",
   "stage_completed",
@@ -382,6 +391,7 @@ export const AGENT_EVENT_TYPES = [
   "model_turn",
   "tool_started",
   "tool_completed",
+  "tool_output",
   "evidence_updated",
   "suspended",
   "warning",

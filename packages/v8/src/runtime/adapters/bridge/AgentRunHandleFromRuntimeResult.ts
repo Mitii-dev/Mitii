@@ -114,6 +114,9 @@ export function createAgentRunHandleFromRuntimeResult(
         : {}),
     },
     durationMs: 0,
+    ...(status === "failed" && runtime.failure
+      ? { error: runtime.failure }
+      : {}),
     ...(runtime.sessionControl
       ? {
           sessionControl: {
@@ -241,6 +244,12 @@ function suspensionRationaleFor(
     return `Approval required to run ${pending.toolName}${detail && detail !== pending.toolName ? ` (${detail})` : ""}.`;
   }
   switch (kind) {
+    case "clarification_required":
+      // The question itself is the reason, so logs show what was asked.
+      return (
+        runtime.clarificationPrompt?.trim() ||
+        "Mitii needs clarification before it can proceed."
+      );
     case "approval_required":
       return "Runtime shell suspended for mutation approval.";
     case "plan_approval_required":

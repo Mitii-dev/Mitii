@@ -10,12 +10,18 @@ import {
   type TaskList,
 } from "../../../modules/task-list";
 import type { TaskHandoffNote } from "../../contracts/handoff/TaskHandoffNote";
+import {
+  mayChangeWorkspace,
+  type ToolEffectClass,
+} from "../../tools/ClassifyToolEffect";
+import { innermostCommandArgv } from "../../../tool-runtime";
 import { settleActiveTask } from "../campaign/SettleActiveTask";
 import {
   MAX_RECORDED_COMMAND_RUNS,
   persistSettleResult,
   type ActiveTaskEvidence,
 } from "./ActiveTaskEvidence";
+import { detectEnvironmentDenial } from "./EnvironmentDenial";
 import { extractChangedPathsFromToolArgs } from "./ExtractChangedPathsFromToolArgs";
 import { extractMutationEvidenceFromToolArgs } from "./ExtractMutationEvidenceFromToolArgs";
 
@@ -27,7 +33,7 @@ export function applyTaskSettleToStore(input: {
     setSlice: (key: string, value: unknown) => void;
   };
   args: unknown;
-  effect: "none" | "read" | "mutate" | "external";
+  effect: ToolEffectClass;
   status: "succeeded" | "failed";
   toolId?: string;
   output?: unknown;
@@ -64,7 +70,10 @@ export function applyTaskSettleToStore(input: {
     }
   }
 
-  const run = recordCommandRun(input);
+  const run = recordCommandRun({
+    ...input,
+    mayChangeWorkspace: mayChangeWorkspace(input.effect),
+  });
   const verifyCodes = settleActiveVerifyFromCommand(input, run);
   if (verifyCodes) return verifyCodes;
 
@@ -100,7 +109,11 @@ export function applyTaskSettleToStore(input: {
   return result.reasonCodes;
 }
 
-type CommandRun = { commandLine: string; exitCode: number };
+type CommandRun = {
+  commandLine: string;
+  programLine?: string;
+  exitCode: number | null;
+};
 
 /** Record every finished command so verification claims can be checked. */
 function recordCommandRun(input: {
@@ -111,20 +124,49 @@ function recordCommandRun(input: {
   args: unknown;
   toolId?: string;
   output?: unknown;
+  /** The tool class can change workspace state (program execution). */
+  mayChangeWorkspace: boolean;
 }): CommandRun | undefined {
   if (!input.toolId || !COMMAND_TOOLS.has(input.toolId)) return undefined;
   const commandLine = commandLineFrom(input.args, input.output);
   const exitCode = commandExitCode(input.output);
   if (!commandLine || exitCode === undefined) return undefined;
+  const programLine = programLineFrom(input.args, input.output, commandLine);
+  const environmentDenied =
+    exitCode !== 0 ? detectEnvironmentDenial(input.output) : undefined;
   const prior =
     input.store.getSlice<ActiveTaskEvidence>("activeTaskEvidence") ?? {};
   input.store.setSlice("activeTaskEvidence", {
     ...prior,
-    commands: [...(prior.commands ?? []), { commandLine, exitCode }].slice(
-      -MAX_RECORDED_COMMAND_RUNS,
-    ),
+    commands: [
+      ...(prior.commands ?? []),
+      {
+        commandLine,
+        ...(programLine ? { programLine } : {}),
+        exitCode,
+        ...(input.mayChangeWorkspace ? { mayChangeWorkspace: true } : {}),
+        ...(environmentDenied ? { environmentDenied } : {}),
+      },
+    ].slice(-MAX_RECORDED_COMMAND_RUNS),
   });
-  return { commandLine, exitCode };
+  return { commandLine, ...(programLine ? { programLine } : {}), exitCode };
+}
+
+/** The program an interpreter wrapper runs, when it differs from the line. */
+function programLineFrom(
+  args: unknown,
+  output: unknown,
+  commandLine: string,
+): string | undefined {
+  for (const source of [args, output]) {
+    const argv = (source as { argv?: unknown } | null | undefined)?.argv;
+    if (!Array.isArray(argv)) continue;
+    const parts = argv.filter((part): part is string => typeof part === "string");
+    if (parts.length === 0) continue;
+    const inner = innermostCommandArgv(parts).join(" ");
+    return inner !== commandLine ? inner : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -144,7 +186,9 @@ function settleActiveVerifyFromCommand(
   const taskList = input.store.getSlice<TaskList>("taskList");
   const active = taskList?.items.find((item) => item.status === "active");
   if (!taskList || !active || !taskNeedsVerifyEvidence(active)) return undefined;
-  if (!active.verify || !commandLineSatisfies(run.commandLine, active.verify)) {
+  const verify = active.verify;
+  const lines = run.programLine ? [run.commandLine, run.programLine] : [run.commandLine];
+  if (!verify || !lines.some((line) => commandLineSatisfies(line, verify))) {
     return undefined;
   }
 
@@ -177,10 +221,12 @@ function commandLineFrom(args: unknown, output: unknown): string | undefined {
   return undefined;
 }
 
-function commandExitCode(output: unknown): number | undefined {
+/** `null` = the run produced no exit status (stopped at its time limit). */
+function commandExitCode(output: unknown): number | null | undefined {
   if (!output || typeof output !== "object") return undefined;
   const record = output as { exitCode?: unknown; result?: unknown };
   if (typeof record.exitCode === "number") return record.exitCode;
+  if (record.exitCode === null) return null;
   if (record.result && typeof record.result === "object") {
     const nested = (record.result as { exitCode?: unknown }).exitCode;
     if (typeof nested === "number") return nested;

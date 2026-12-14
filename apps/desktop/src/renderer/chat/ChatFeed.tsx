@@ -4,6 +4,8 @@ import { composerModeColor } from '@mitii/ui-react';
 import { type DesktopAgentMode } from '../../shared/protocol.js';
 import { type CSSProperties } from 'react';
 import { ActivityTimeline } from './ActivityTimeline.js';
+import { CommandRunsFooter } from './CommandRunsFooter.js';
+import { lastCommandRuns } from './commandRuns.js';
 import { mcpAppsFromActivity, McpAppCard } from '../mcp/McpAppCard.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import type { AppModel } from '../app/useAppModel.js';
@@ -16,10 +18,11 @@ export function ChatFeed({ m }: { m: AppModel }) {
     setWorkspaceSide,
     setOpenPathRequest,
     feedEndRef,
+    onFeedScroll,
   } = m;
 
   return (
-    <div className="feed" ref={feedRef}>
+    <div className="feed" ref={feedRef} onScroll={onFeedScroll}>
       {messages.length === 0 ? (
         <div className="hero">
           <h1>Mitii</h1>
@@ -80,6 +83,9 @@ export function ChatFeed({ m }: { m: AppModel }) {
                       }}
                     />
                   ) : null}
+                  {msg.streaming ? null : (
+                    <CommandRunsFooter runs={lastCommandRuns(msg.activity ?? [])} />
+                  )}
                 </>
               ) : (
                 <div className="turn__user">{msg.text}</div>

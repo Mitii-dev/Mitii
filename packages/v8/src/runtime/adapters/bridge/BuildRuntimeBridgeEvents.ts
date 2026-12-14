@@ -1,5 +1,6 @@
 import type { AgentRunResult, RunEvent } from "../../contracts/host";
 import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
+import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
 
 export type RuntimeBridgeSkipPhase =
   | "decided"
@@ -148,6 +149,7 @@ export function buildRuntimeBridgeEvents(params: {
         runId,
         callId: tool.invocationId,
         toolName: tool.toolId,
+        effect: classifyToolEffect(tool.toolId),
         ...(summary ? { summary } : {}),
         at,
       });
@@ -156,6 +158,7 @@ export function buildRuntimeBridgeEvents(params: {
         runId,
         callId: tool.invocationId,
         toolName: tool.toolId,
+        effect: classifyToolEffect(tool.toolId),
         status: tool.status,
         ...(summary ? { summary } : {}),
         ...(reasonCode ? { reasonCode } : {}),

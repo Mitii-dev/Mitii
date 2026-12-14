@@ -443,6 +443,8 @@ export interface SessionLogWriter {
 function shouldPersistEvent(event: RunEvent): boolean {
   // Skip per-token text/reasoning previews that duplicate the final answer
   // and make logs unreadable; keep tool-call deltas and structured events.
+  // Live command output is a display stream; the result is logged on completion.
+  if (event.type === 'tool_output') return false;
   return !(event.type === 'model_delta' && event.kind !== 'tool_call');
 }
 

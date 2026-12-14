@@ -23,9 +23,9 @@ export const APPROVAL_PRESET_COPY: readonly ApprovalPresetCopy[] = [
   {
     id: "safe",
     label: "Safe",
-    short: "Ask before every write and risky command.",
+    short: "Ask before every write and every command.",
     detail:
-      "Best for unfamiliar repos. Mitii pauses on mutations so you can review each change.",
+      "Best for unfamiliar repos. Mitii pauses on every edit and command so you can review each one.",
     mapsTo: { approvalMode: "every_mutation", planApproval: "policy" },
     sealedNote:
       "Ask mode still cannot edit files. Plan mode still cannot run shell or mutate.",
@@ -33,9 +33,9 @@ export const APPROVAL_PRESET_COPY: readonly ApprovalPresetCopy[] = [
   {
     id: "guided",
     label: "Guided",
-    short: "Auto-approve routine tools; still gate consequential writes.",
+    short: "Runs routine work; asks before deletes, history rewrites, or leaving the repo.",
     detail:
-      "Default balance for daily coding. Policy decides when approval is required.",
+      "Default balance for daily coding. Edits, builds and tests run; deleting or overwriting work, git history rewrites, and anything outside the repository ask first.",
     mapsTo: { approvalMode: "when_required", planApproval: "policy" },
     sealedNote:
       "Ask/Plan seals still apply. User safety rules (if enabled) can only tighten further.",
@@ -43,9 +43,9 @@ export const APPROVAL_PRESET_COPY: readonly ApprovalPresetCopy[] = [
   {
     id: "pilot",
     label: "Pilot",
-    short: "Unattended agent — still blocked by mode seals and path rules.",
+    short: "Runs everything in the repo; asks only before leaving it or dangerous commands.",
     detail:
-      "For trusted local runs and CI-style work. Does not bypass Ask/Plan seals or OS sandbox.",
+      "For trusted local runs. Anything inside the repository runs, including deletes. Paths outside the repo, remote pushes, publishing, and privileged commands still ask. Does not bypass Ask/Plan seals or the OS sandbox.",
     mapsTo: { approvalMode: "never", planApproval: "never" },
     sealedNote:
       "Pilot never unlocks Ask writes or Plan shell. Optional .mitii/safety.json can still deny tools.",

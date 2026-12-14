@@ -1,6 +1,8 @@
 /**
- * Files this run created. A later delete of such a path is scratch cleanup of
- * the agent's own work, not a destructive act on pre-existing user data.
+ * Paths this run created — files from patches and entries (files or
+ * directories) that appeared while a tool or program ran. A later delete of
+ * such a path, or of anything inside a created directory, is scratch cleanup
+ * of the agent's own work, not a destructive act on pre-existing user data.
  */
 
 export const RUN_CREATED_PATHS_SLICE = "runCreatedPaths" as const;
@@ -37,6 +39,22 @@ export function recordRunCreatedPaths(store: StoreLike, output: unknown): void {
   );
 }
 
+/** Record workspace-relative entries observed to appear during this run. */
+export function recordRunCreatedEntries(
+  store: StoreLike,
+  entries: readonly string[],
+): void {
+  const created = entries
+    .map((entry) => normalizePath(entry))
+    .filter((entry) => entry.length > 0);
+  if (created.length === 0) return;
+  const prior = store.getSlice<string[]>(RUN_CREATED_PATHS_SLICE) ?? [];
+  store.setSlice(
+    RUN_CREATED_PATHS_SLICE,
+    [...new Set([...prior, ...created])].slice(-MAX_TRACKED_PATHS),
+  );
+}
+
 const DELETE_TOOLS = new Set(["delete_file", "delete_directory"]);
 
 /** True when the call deletes only a path this run itself created. */
@@ -49,5 +67,11 @@ export function targetsRunCreatedPath(
   const path = (args as { path?: unknown } | null | undefined)?.path;
   if (typeof path !== "string" || path.trim().length === 0) return false;
   const created = store.getSlice<string[]>(RUN_CREATED_PATHS_SLICE) ?? [];
-  return created.includes(normalizePath(path));
+  const target = normalizePath(path).replace(/\/+$/, "");
+  if (target.length === 0 || target === "." || target.startsWith("..")) {
+    return false;
+  }
+  return created.some(
+    (entry) => target === entry || target.startsWith(`${entry}/`),
+  );
 }

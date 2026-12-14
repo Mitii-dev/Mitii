@@ -28,6 +28,7 @@ import type { TaskList } from "../../../modules/task-list";
 import type { ContextBundleSketch } from "./9-EnrichContext";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { StepContext } from "./StepContext";
+import type { ToolEffectClass } from "../../tools/ClassifyToolEffect";
 
 export type TurnLoopGateSketch = TurnLoopHubGate;
 
@@ -81,7 +82,7 @@ export function turnLoopShell(
     simulatedToolCalls?: Array<{
       toolId: string;
       args?: unknown;
-      effect?: "none" | "read" | "mutate" | "external";
+      effect?: ToolEffectClass;
     }>;
   },
 ): TurnLoopSketch {

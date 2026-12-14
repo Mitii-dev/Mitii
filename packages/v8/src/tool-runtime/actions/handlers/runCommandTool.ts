@@ -4,6 +4,8 @@ import {
   runCommandInputSchema,
   runCommandOutputSchema,
 } from "../../internal/ToolCatalog";
+import { DEFAULT_COMMAND_TIMEOUT_MS } from "../../defaults";
+import { COMMAND_LIFETIME_NOTE } from "./commandLifetimeNote";
 import { executeRunCommand } from "../ExecuteRunCommand";
 
 /**
@@ -17,8 +19,9 @@ export const runCommandTool: RegisteredTool = {
     effects: ["process_execute", "workspace_write"],
     backend: "local",
     status: "available",
+    timeoutMs: DEFAULT_COMMAND_TIMEOUT_MS,
     description:
-      "Run an authorized mutating command as argv (no shell). Requires write grant, approval when configured, and matching commandRules prefixes. Default git prefixes are read-only (git status/diff/log/show/blame/ls-files). For DCO / Signed-off-by history rewrite use git_signoff_range — do not attempt git commit/rebase/stash via this tool.",
+      "Run an authorized mutating command as argv (no shell). Requires write grant, approval when configured, and matching commandRules prefixes. Default git prefixes are read-only (git status/diff/log/show/blame/ls-files). For DCO / Signed-off-by history rewrite use git_signoff_range — do not attempt git commit/rebase/stash via this tool. " + COMMAND_LIFETIME_NOTE,
     inputSchema: runCommandInputSchema,
     outputSchema: runCommandOutputSchema,
     modelInputSchema: {
@@ -28,6 +31,12 @@ export const runCommandTool: RegisteredTool = {
           type: "array",
           items: { type: "string" },
           minItems: 1,
+        },
+        timeoutSec: {
+          type: "integer",
+          minimum: 1,
+          description:
+            "Stop the command after this many seconds. Use a short window to observe a long-running program briefly.",
         },
       },
       required: ["argv"],
@@ -43,6 +52,7 @@ export const runCommandTool: RegisteredTool = {
       timeoutMs: ctx.timeoutMs,
       maxOutputBytes: ctx.maxOutputBytes,
       signal: ctx.signal,
+      onOutput: ctx.onOutput,
       softBlockMutatingCommands: ctx.softBlockMutatingCommands,
     });
     return {

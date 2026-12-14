@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { DesktopActivityItem } from '../../shared/activity.js';
+import { ToolOutputPane } from './ToolOutputPane.js';
 import {
   nextTypedLength,
   typedSlice,
@@ -226,7 +227,13 @@ export function ActivityTimeline({
                     ))}
                   </span>
                 ) : null}
-                {item.detail && !(item.paths && item.paths.length > 0) ? (
+                {item.output && item.output.length > 0 ? (
+                  <ToolOutputPane
+                    segments={item.output}
+                    live={running}
+                    failed={state === 'warn'}
+                  />
+                ) : item.detail && !(item.paths && item.paths.length > 0) ? (
                   <span className="timeline__row-detail">{item.detail}</span>
                 ) : null}
               </span>
