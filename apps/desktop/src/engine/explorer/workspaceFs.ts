@@ -16,6 +16,8 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
+import { assertInsideWorkspace } from './workspacePathGuard.js';
+
 const SKIP = new Set([
   '.git',
   'node_modules',
@@ -48,16 +50,6 @@ export interface WorkspaceTreeEntry {
   name: string;
   path: string;
   kind: 'file' | 'dir';
-}
-
-function assertInsideWorkspace(workspaceRoot: string, abs: string): string {
-  const root = resolve(workspaceRoot);
-  const target = resolve(abs);
-  const prefix = root.endsWith(sep) ? root : root + sep;
-  if (target !== root && !target.startsWith(prefix)) {
-    throw new Error('path_outside_workspace');
-  }
-  return target;
 }
 
 async function pathExists(abs: string): Promise<boolean> {
@@ -109,6 +101,14 @@ export function toAbsoluteWorkspacePath(
   return assertInsideWorkspace(workspaceRoot, join(workspaceRoot, relPath));
 }
 
+/** Soft max entries returned per directory list (virtual tree stays fast). */
+export const LIST_DIR_SOFT_MAX = 2_000;
+
+/** True when `listWorkspaceDir` may have dropped trailing entries. */
+export function listWorkspaceDirTruncated(count: number): boolean {
+  return count >= LIST_DIR_SOFT_MAX;
+}
+
 export async function listWorkspaceDir(
   workspaceRoot: string,
   relPath = '',
@@ -126,6 +126,13 @@ export async function listWorkspaceDir(
     }
     if (SKIP.has(entry.name)) continue;
     const childAbs = join(abs, entry.name);
+    if (entry.isSymbolicLink()) {
+      try {
+        assertInsideWorkspace(workspaceRoot, childAbs);
+      } catch {
+        continue;
+      }
+    }
     const rel = relative(workspaceRoot, childAbs).split(sep).join('/');
     out.push({
       name: entry.name,
@@ -137,8 +144,13 @@ export async function listWorkspaceDir(
     if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
     return a.name.localeCompare(b.name);
   });
-  return out.slice(0, 400);
+  // Soft safety valve for pathological dirs; UI shows a "truncated" row when set.
+  if (out.length > LIST_DIR_SOFT_MAX) {
+    return out.slice(0, LIST_DIR_SOFT_MAX);
+  }
+  return out;
 }
+
 
 export async function readWorkspaceFile(
   workspaceRoot: string,

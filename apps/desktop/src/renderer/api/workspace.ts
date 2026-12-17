@@ -11,6 +11,7 @@ export async function fetchWorkspaceTree(options: {
 }): Promise<{
   path: string;
   entries: Array<{ name: string; path: string; kind: 'file' | 'dir' }>;
+  truncated?: boolean;
 }> {
   const qs = options.path
     ? `?path=${encodeURIComponent(options.path)}`

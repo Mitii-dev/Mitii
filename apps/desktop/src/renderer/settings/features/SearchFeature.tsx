@@ -5,7 +5,7 @@ import { SettingsSection, Field } from '../fields.js';
 
 export function SearchFeature({ m }: { m: SettingsModel }) {
   const {
-    featureTab,
+    tab,
     draft,
     patch,
     props,
@@ -15,7 +15,7 @@ export function SearchFeature({ m }: { m: SettingsModel }) {
     setClearSearchApiKey,
   } = m;
 
-  return featureTab === 'search' ? (
+  return tab === 'integrations' ? (
     <SettingsSection
       title="Web search"
       description="SearXNG preferred; optional Brave key for fallback."

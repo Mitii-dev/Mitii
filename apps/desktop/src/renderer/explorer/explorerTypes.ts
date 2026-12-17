@@ -38,7 +38,8 @@ export type PathMove = { from: string; to: string };
 
 export type FlatRow =
   | { type: 'entry'; entry: TreeEntry; depth: number }
-  | { type: 'create'; parent: string; depth: number };
+  | { type: 'create'; parent: string; depth: number }
+  | { type: 'truncated'; parent: string; depth: number };
 
 /** HTTP identity shared by explorer hooks. */
 export interface ExplorerAuth {

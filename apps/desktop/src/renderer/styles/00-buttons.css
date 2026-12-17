@@ -1,0 +1,383 @@
+/**
+ * Shared button primitives (shadcn-like).
+ * Prefer: class="btn btn-primary" | "btn btn-ghost" | "btn btn-danger" | "btn btn-outline"
+ * Sizes: btn--sm | btn--compact | btn--icon
+ */
+
+.btn,
+.btn-ghost,
+.btn-primary,
+.btn-danger,
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--mitii-border);
+  border-radius: var(--mitii-radius-lg);
+  background: var(--mitii-panel);
+  color: var(--mitii-text);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: none;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease,
+    opacity 120ms ease;
+}
+
+.btn:hover:not(:disabled),
+.btn-outline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mitii-text) 5%, var(--mitii-panel));
+  border-color: color-mix(in srgb, var(--mitii-text) 18%, var(--mitii-border));
+}
+
+.btn:focus-visible,
+.btn-ghost:focus-visible,
+.btn-primary:focus-visible,
+.btn-danger:focus-visible,
+.btn-outline:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--mitii-panel),
+    0 0 0 4px color-mix(in srgb, var(--mitii-brand) 45%, transparent);
+}
+
+.btn:disabled,
+.btn-ghost:disabled,
+.btn-primary:disabled,
+.btn-danger:disabled,
+.btn-outline:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Default / secondary surface */
+.btn {
+  background: var(--mitii-panel);
+}
+
+/* Ghost — quiet text action */
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mitii-muted);
+  box-shadow: none;
+  font-weight: 550;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-text) 6%, transparent);
+  border-color: transparent;
+}
+
+/* Primary — solid brand */
+.btn-primary {
+  border-color: transparent;
+  background: var(--mitii-brand);
+  color: var(--mitii-brand-on);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--mitii-brand) 28%, transparent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--mitii-brand-hover);
+  border-color: transparent;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--mitii-brand) 35%, transparent);
+}
+
+/* Outline — bordered quiet */
+.btn-outline {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--mitii-border) 92%, var(--mitii-text));
+  color: var(--mitii-text);
+  box-shadow: none;
+}
+
+/* Danger — destructive */
+.btn-danger {
+  border-color: color-mix(in srgb, var(--mitii-danger) 40%, var(--mitii-border));
+  background: color-mix(in srgb, var(--mitii-danger) 9%, var(--mitii-panel));
+  color: var(--mitii-danger);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mitii-danger) 16%, var(--mitii-panel));
+  border-color: color-mix(in srgb, var(--mitii-danger) 55%, var(--mitii-border));
+}
+
+/* Sizes */
+.btn--sm,
+.btn--compact {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: calc(var(--mitii-radius-lg) - 1px);
+}
+
+.btn--icon {
+  width: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: calc(var(--mitii-radius-lg) - 1px);
+}
+
+.btn--icon.btn-ghost {
+  color: var(--mitii-muted);
+}
+
+/* Action rows */
+.btn-row,
+.settings-footer__actions,
+.approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Domain aliases (same visual language) ── */
+
+.scm-commit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--mitii-radius-lg);
+  background: var(--mitii-brand);
+  color: var(--mitii-brand-on);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--mitii-brand) 28%, transparent);
+  transition:
+    background 120ms ease,
+    box-shadow 120ms ease,
+    opacity 120ms ease;
+}
+
+.scm-commit-btn:hover:not(:disabled) {
+  background: var(--mitii-brand-hover);
+}
+
+.scm-commit-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--mitii-panel),
+    0 0 0 4px color-mix(in srgb, var(--mitii-brand) 45%, transparent);
+}
+
+.scm-commit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.scm-text-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--mitii-radius-lg) - 1px);
+  background: transparent;
+  color: var(--mitii-muted);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.scm-text-btn:hover:not(:disabled) {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-text) 6%, transparent);
+}
+
+.scm-text-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--mitii-panel),
+    0 0 0 4px color-mix(in srgb, var(--mitii-brand) 45%, transparent);
+}
+
+.scm-text-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.scm-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: calc(var(--mitii-radius-lg) - 1px);
+  background: transparent;
+  color: var(--mitii-muted);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.scm-icon-btn:hover:not(:disabled) {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
+}
+
+.scm-icon-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--mitii-panel),
+    0 0 0 4px color-mix(in srgb, var(--mitii-brand) 45%, transparent);
+}
+
+.scm-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.scm-icon-btn--danger:hover:not(:disabled),
+.scm-icon-btn--stop:hover:not(:disabled) {
+  color: var(--mitii-danger);
+  background: color-mix(in srgb, var(--mitii-danger) 12%, transparent);
+}
+
+.cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 90%, transparent);
+  border-radius: var(--mitii-radius-lg);
+  background: transparent;
+  color: var(--mitii-text);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.cmd-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mitii-text) 6%, transparent);
+  border-color: color-mix(in srgb, var(--mitii-text) 18%, var(--mitii-border));
+}
+
+.cmd-btn--quiet {
+  border-color: transparent;
+  color: var(--mitii-muted);
+}
+
+.cmd-btn--quiet:hover:not(:disabled) {
+  color: var(--mitii-text);
+  border-color: transparent;
+}
+
+.cmd-btn--primary {
+  border-color: transparent;
+  background: var(--mitii-brand);
+  color: var(--mitii-brand-on);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--mitii-brand) 28%, transparent);
+}
+
+.cmd-btn--primary:hover:not(:disabled) {
+  background: var(--mitii-brand-hover);
+  border-color: transparent;
+}
+
+.cmd-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--mitii-panel),
+    0 0 0 4px color-mix(in srgb, var(--mitii-brand) 45%, transparent);
+}
+
+.cmd-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.composer-changes__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 85%, transparent);
+  border-radius: var(--mitii-radius-lg);
+  background: color-mix(in srgb, var(--mitii-text) 3%, transparent);
+  color: var(--mitii-muted);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.composer-changes__btn:hover:not(:disabled) {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-text) 7%, transparent);
+  border-color: color-mix(in srgb, var(--mitii-text) 16%, var(--mitii-border));
+}
+
+.composer-changes__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.composer-changes__btn--primary {
+  color: var(--mitii-brand-on);
+  background: var(--mitii-brand);
+  border-color: transparent;
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--mitii-brand) 28%, transparent);
+}
+
+.composer-changes__btn--primary:hover:not(:disabled) {
+  background: var(--mitii-brand-hover);
+  color: var(--mitii-brand-on);
+  border-color: transparent;
+}
+
+.composer-changes__btn--accent {
+  color: var(--mitii-text);
+  background: color-mix(in srgb, var(--mitii-ok) 14%, var(--mitii-panel));
+  border-color: color-mix(in srgb, var(--mitii-ok) 32%, var(--mitii-border));
+  font-weight: 600;
+}
+
+.composer-changes__btn--accent:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mitii-ok) 22%, var(--mitii-panel));
+  border-color: color-mix(in srgb, var(--mitii-ok) 45%, var(--mitii-border));
+  color: var(--mitii-text);
+}

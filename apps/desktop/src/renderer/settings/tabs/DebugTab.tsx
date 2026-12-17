@@ -18,6 +18,7 @@ import {
   numericPolicyRecord,
   policyBaselineNumbers,
 } from '../policyCatalog.js';
+import { AgentFeature } from '../features/AgentFeature.js';
 
 export function DebugTab({ m }: { m: SettingsModel }) {
   const {
@@ -31,6 +32,8 @@ export function DebugTab({ m }: { m: SettingsModel }) {
 
   return tab === 'debug' ? (
     <div className="settings-panel">
+      <AgentFeature m={m} />
+
       <SettingsSection
         title="Access"
         description="Unlocks logging and local token / loop editors."

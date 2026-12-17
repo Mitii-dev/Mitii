@@ -56,14 +56,14 @@ export function CommandApprovalCard({
       ) : null}
 
       <div className="cmd-approval__actions">
-        <button type="button" className="cmd-btn cmd-btn--quiet" disabled={busy} onClick={onStop}>
+        <button type="button" className="btn btn-ghost btn--sm" disabled={busy} onClick={onStop}>
           Stop
         </button>
         <span className="cmd-approval__spacer" />
-        <button type="button" className="cmd-btn" disabled={busy} onClick={onDeny}>
+        <button type="button" className="btn btn--sm" disabled={busy} onClick={onDeny}>
           Deny
         </button>
-        <button type="button" className="cmd-btn cmd-btn--primary" disabled={busy} onClick={onApprove}>
+        <button type="button" className="btn btn-primary btn--sm" disabled={busy} onClick={onApprove}>
           Run
         </button>
       </div>

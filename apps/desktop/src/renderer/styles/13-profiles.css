@@ -331,75 +331,92 @@
   color: var(--mitii-danger);
 }
 
-.btn,
-.btn-ghost,
-.btn-primary {
-  display: inline-flex;
+/* Button primitives live in 00-buttons.css */
+
+/* Providers gallery — clear create CTA, enterprise cards */
+.profile-gallery-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile-gallery-card__add {
+  flex: none;
+  margin-top: 2px;
+}
+
+.profile-gallery-empty {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: auto;
-  border: 1px solid var(--mitii-border);
-  background: var(--mitii-panel);
+  gap: 10px;
+  padding: 36px 24px;
+  text-align: center;
+  border: 1px dashed color-mix(in srgb, var(--mitii-border) 90%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mitii-panel) 70%, transparent);
+}
+
+.profile-gallery-empty__mark {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  border: 1px dashed var(--mitii-border);
+  color: var(--mitii-muted);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.profile-gallery-empty h4 {
+  margin: 0;
   color: var(--mitii-text);
-  border-radius: var(--mitii-radius-lg);
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.2;
-}
-
-.btn:hover:not(:disabled),
-.btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mitii-text) 6%, var(--mitii-panel));
-}
-
-.btn-ghost {
-  background: transparent;
-}
-
-.btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mitii-text) 6%, transparent);
-}
-
-.btn-primary {
-  background: var(--mitii-brand);
-  color: var(--mitii-brand-on);
-  border-color: transparent;
+  font-size: 15px;
   font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--mitii-brand-hover);
+.profile-gallery-empty p {
+  margin: 0 0 8px;
+  max-width: 360px;
+  color: var(--mitii-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
-.btn-danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: auto;
-  border: 1px solid color-mix(in srgb, var(--mitii-danger) 45%, var(--mitii-border));
-  background: color-mix(in srgb, var(--mitii-danger) 10%, var(--mitii-panel));
-  color: var(--mitii-danger);
-  border-radius: var(--mitii-radius-lg);
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.2;
+.profile-tile {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mitii-surface) 80%, var(--mitii-panel));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 5%, transparent) inset,
+    0 1px 2px color-mix(in srgb, #000 8%, transparent),
+    0 8px 20px color-mix(in srgb, #000 6%, transparent);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mitii-danger) 18%, var(--mitii-panel));
+.profile-tile:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset,
+    0 2px 4px color-mix(in srgb, #000 10%, transparent),
+    0 12px 28px color-mix(in srgb, #000 8%, transparent);
 }
 
-.btn-danger:disabled {
-  opacity: 0.5;
+.profile-tile.is-active {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--mitii-brand) 40%, transparent),
+    0 8px 22px color-mix(in srgb, var(--mitii-brand) 12%, transparent);
 }
 
-.btn--compact {
-  padding: 4px 10px;
-  font-size: 11px;
-  border-radius: 5px;
-  min-height: 26px;
+.profile-gallery-toolbar {
+  padding: 0 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--mitii-border) 55%, transparent);
+  margin-bottom: 4px;
 }

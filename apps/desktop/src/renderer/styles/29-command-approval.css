@@ -153,48 +153,4 @@
   flex: 1 1 auto;
 }
 
-.cmd-btn {
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--mitii-border) 90%, transparent);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--mitii-text);
-  font-size: 12px;
-  font-weight: 550;
-  letter-spacing: -0.005em;
-  transition:
-    background 120ms ease,
-    border-color 120ms ease;
-}
-
-.cmd-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mitii-text) 7%, transparent);
-  border-color: color-mix(in srgb, var(--mitii-text) 22%, var(--mitii-border));
-}
-
-.cmd-btn--quiet {
-  border-color: transparent;
-  color: var(--mitii-muted);
-}
-
-.cmd-btn--primary {
-  border-color: transparent;
-  background: var(--mitii-text);
-  color: var(--mitii-panel);
-}
-
-.cmd-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mitii-text) 88%, transparent);
-  border-color: transparent;
-}
-
-.cmd-btn:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--mitii-text) 45%, transparent);
-  outline-offset: 2px;
-}
-
-.cmd-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+/* cmd-btn primitives → 00-buttons.css */

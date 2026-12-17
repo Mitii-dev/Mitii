@@ -13,6 +13,8 @@ Engine: `engine/explorer/` (workspace fs + watch).
 - `hooks/useEditorTabs.ts` — tabs, open/save/autosave, diff tabs, path remap.
 - `hooks/useExplorerFsOps.ts` — selection, create/rename/delete/clipboard/reveal, tree keyboard.
 - `ExplorerTreePane.tsx` / `ExplorerTreeRows.tsx` — side UI and virtualized rows.
+- `fileIcon.ts` — extension → icon tint (no image deps).
+- `gitDecorations.ts` — SCM status → row color / badge + folder roll-up.
 - `ExplorerContextMenu.tsx` — right-click menu.
 - `WorkspaceEditorPane.tsx` — tab strip + `DiffView` / `CodeEditor` / markdown preview / hero.
 

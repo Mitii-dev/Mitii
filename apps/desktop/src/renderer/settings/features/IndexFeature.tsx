@@ -9,7 +9,7 @@ import { MaximumIndexFilesField } from '../MaximumIndexFilesField.js';
 
 export function IndexFeature({ m }: { m: SettingsModel }) {
   const {
-    featureTab,
+    tab,
     indexMessage,
     draft,
     patch,
@@ -25,7 +25,7 @@ export function IndexFeature({ m }: { m: SettingsModel }) {
     ollamaEmbeddingBaseUrl,
   } = m;
 
-  return featureTab === 'index' ? (
+  return tab === 'index' ? (
     <SettingsSection
       title="Workspace index"
       description="FTS + symbols (lexical) always run and keep the project searchable. Semantic vectors are optional — enable below to add MiniLM or an HTTP embedding model; the header chip then shows progress and a rough time estimate."

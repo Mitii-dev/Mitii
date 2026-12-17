@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import {
   type SettingsTabId,
+  normalizeSettingsTabId,
   type DesktopSettings,
   mergeDesktopSettings,
 } from '../../shared/settings.js';
@@ -23,15 +24,16 @@ import {
   isNomicEmbedInstalled,
   NOMIC_EMBED_MODEL,
 } from './nomicEmbed.js';
-import { type FeatureTabId, type SettingsPanelProps } from './types.js';
+import { type SettingsPanelProps } from './types.js';
 import { PAGE_COPY } from './pageCopy.js';
 
 export function useSettingsPanelModel(props: SettingsPanelProps) {
   const [internalTab, setInternalTab] = useState<SettingsTabId>('profiles');
 
-  const tab = props.tab ?? internalTab;
+  const tab = normalizeSettingsTabId(props.tab ?? internalTab);
 
   const setTab = (next: SettingsTabId) => {
+    next = normalizeSettingsTabId(next);
     if (props.onTabChange) props.onTabChange(next);
     else setInternalTab(next);
   };
@@ -75,24 +77,6 @@ export function useSettingsPanelModel(props: SettingsPanelProps) {
   const [storageBusy, setStorageBusy] = useState(false);
 
   const [storageNote, setStorageNote] = useState<string | null>(null);
-
-  const [internalFeatureTab, setInternalFeatureTab] =
-    useState<FeatureTabId>('autocomplete');
-
-  const featureTab = props.featureTab ?? internalFeatureTab;
-
-  const setFeatureTab = (next: FeatureTabId) => {
-    if (props.onFeatureTabChange) props.onFeatureTabChange(next);
-    else setInternalFeatureTab(next);
-  };
-
-  const featureTabs = [
-    { id: 'autocomplete' as const, label: 'Inline completion' },
-    { id: 'review' as const, label: 'Working-tree review' },
-    { id: 'agent' as const, label: 'Commit & agent' },
-    { id: 'search' as const, label: 'Web search' },
-    { id: 'index' as const, label: 'Semantic index' },
-  ];
 
   // Autocomplete is locked until desktop FIM lands — keep settings visible but inert.
 
@@ -183,12 +167,12 @@ export function useSettingsPanelModel(props: SettingsPanelProps) {
 
   useEffect(() => {
     if (!draft.semanticIndex.enabled || !props.engineBaseUrl) return;
-    if (featureTab !== 'index') return;
+    if (tab !== 'index') return;
     void refreshNomicStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when index tab / engine / ollama URL change
   }, [
     draft.semanticIndex.enabled,
-    featureTab,
+    tab,
     props.engineBaseUrl,
     props.authToken,
     ollamaEmbeddingBaseUrl,
@@ -292,7 +276,6 @@ export function useSettingsPanelModel(props: SettingsPanelProps) {
 
   return {
     props,
-    featureTab,
     draft,
     patch,
     searchApiKey,
@@ -312,8 +295,6 @@ export function useSettingsPanelModel(props: SettingsPanelProps) {
     tab,
     setDraft,
     saving,
-    featureTabs,
-    setFeatureTab,
     storageBusy,
     setStorageBusy,
     setStorageNote,

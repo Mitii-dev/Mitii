@@ -86,15 +86,6 @@
   flex-shrink: 0;
 }
 
-.scm-icon-btn--stop {
-  color: var(--mitii-danger);
-}
-
-.scm-icon-btn--stop:hover:not(:disabled) {
-  color: var(--mitii-danger);
-  background: color-mix(in srgb, var(--mitii-danger) 14%, transparent);
-}
-
 .scm-input {
   display: flex;
   flex-direction: column;
@@ -135,14 +126,14 @@
 .scm-input__toolbar-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .scm-input__recipes {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .scm-more {
@@ -184,71 +175,7 @@
   user-select: none;
 }
 
-.scm-commit-btn {
-  border: 0;
-  border-radius: 2px;
-  background: var(--mitii-accent);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 12px;
-  cursor: pointer;
-}
-
-.scm-commit-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.scm-text-btn {
-  border: 0;
-  background: transparent;
-  color: var(--mitii-muted);
-  font-size: 11px;
-  font-weight: 550;
-  padding: 3px 6px;
-  border-radius: 2px;
-  cursor: pointer;
-}
-
-.scm-text-btn:hover:not(:disabled) {
-  color: var(--mitii-text);
-  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
-}
-
-.scm-text-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.scm-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--mitii-muted);
-  cursor: pointer;
-  padding: 0;
-  flex-shrink: 0;
-}
-
-.scm-icon-btn:hover:not(:disabled) {
-  color: var(--mitii-text);
-  background: color-mix(in srgb, var(--mitii-text) 10%, transparent);
-}
-
-.scm-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.scm-icon-btn--danger:hover:not(:disabled) {
-  color: var(--mitii-danger);
-}
+/* scm-commit-btn / scm-text-btn / scm-icon-btn → 00-buttons.css */
 
 .scm-symbol {
   font-size: 16px;

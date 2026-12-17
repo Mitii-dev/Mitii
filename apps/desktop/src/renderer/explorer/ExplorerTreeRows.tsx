@@ -14,6 +14,11 @@ import type {
   FlatRow,
   TreeEntry,
 } from './explorerTypes.js';
+import { fileIconKind } from './fileIcon.js';
+import {
+  decorationLetter,
+  type ExplorerGitKind,
+} from './gitDecorations.js';
 import {
   EXPLORER_OVERSCAN,
   EXPLORER_ROW_HEIGHT,
@@ -88,6 +93,7 @@ export interface ExplorerFlatEntryProps {
   clipboard: ClipboardState | null;
   renaming: boolean;
   renameValue: string;
+  gitKind?: ExplorerGitKind;
   onRenameChange: (value: string) => void;
   onRenameCommit: () => void;
   onRenameCancel: () => void;
@@ -134,18 +140,19 @@ function RenameInputRow(props: ExplorerFlatEntryProps) {
 }
 
 export function ExplorerFlatEntry(props: ExplorerFlatEntryProps) {
-  const { entry, depth, isOpen, isSelected, isActive, clipboard } = props;
+  const { entry, depth, isOpen, isSelected, isActive, clipboard, gitKind } = props;
   if (props.renaming) return <RenameInputRow {...props} />;
 
   const isCut =
     clipboard?.mode === 'cut' && clipboard.paths.includes(entry.path);
+  const fileKind = entry.kind === 'file' ? fileIconKind(entry.name) : null;
 
   return (
     <button
       type="button"
       className={`explorer-row${isSelected || isActive ? ' is-active' : ''}${
         isSelected ? ' is-selected' : ''
-      }${isCut ? ' is-cut' : ''}`}
+      }${isCut ? ' is-cut' : ''}${gitKind ? ` explorer-row--git-${gitKind}` : ''}`}
       style={{ paddingLeft: 4 + depth * 8, height: EXPLORER_ROW_HEIGHT }}
       onMouseDown={(e) => props.onMouseDown(entry, e)}
       onClick={(e) => {
@@ -173,7 +180,7 @@ export function ExplorerFlatEntry(props: ExplorerFlatEntryProps) {
       <span
         className={`explorer-icon explorer-icon--${entry.kind}${
           entry.kind === 'dir' && isOpen ? ' is-open' : ''
-        }`}
+        }${fileKind ? ` explorer-icon--file-${fileKind}` : ''}`}
         aria-hidden
       >
         {entry.kind === 'dir' ? (
@@ -187,7 +194,26 @@ export function ExplorerFlatEntry(props: ExplorerFlatEntryProps) {
         )}
       </span>
       <span className="explorer-label">{entry.name}</span>
+      {gitKind ? (
+        <span className={`explorer-git-badge explorer-git-badge--${gitKind}`} aria-hidden>
+          {decorationLetter(gitKind)}
+        </span>
+      ) : null}
     </button>
+  );
+}
+
+/** Quiet notice when a folder listing hit the soft max. */
+export function ExplorerTruncatedRow({ depth }: { depth: number }) {
+  return (
+    <div
+      className="explorer-row explorer-row--truncated"
+      style={{ paddingLeft: 4 + depth * 8, height: EXPLORER_ROW_HEIGHT }}
+      role="note"
+    >
+      <span className="explorer-twist" aria-hidden />
+      <span className="explorer-label">Showing first entries…</span>
+    </div>
   );
 }
 

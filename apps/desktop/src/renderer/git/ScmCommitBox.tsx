@@ -49,19 +49,19 @@ export function ScmCommitBox(props: ScmCommitBoxProps) {
         }}
       />
       <div className="scm-input__toolbar">
-        <div className="scm-input__toolbar-right">
+        <div className="scm-input__toolbar-right btn-row">
           <button
             type="button"
-            className="scm-text-btn"
+            className="btn btn-ghost btn--sm"
             disabled={busy || jobRunning || !props.hasFiles}
             title="Generate commit message"
             onClick={props.onGenerate}
           >
-            {activeJob === 'commit-message' ? '…' : 'Generate'}
+            {activeJob === 'commit-message' ? 'Generating…' : 'Generate'}
           </button>
           <button
             type="button"
-            className="scm-commit-btn"
+            className="btn btn-primary btn--sm"
             disabled={!canCommit}
             onClick={props.onCommit}
           >
@@ -69,10 +69,10 @@ export function ScmCommitBox(props: ScmCommitBoxProps) {
           </button>
         </div>
       </div>
-      <div className="scm-input__recipes">
+      <div className="scm-input__recipes btn-row">
         <button
           type="button"
-          className="scm-text-btn"
+          className="btn btn-ghost btn--sm"
           disabled={busy || jobRunning}
           title="Generate and update CHANGELOG.md"
           onClick={props.onChangelog}
@@ -82,7 +82,7 @@ export function ScmCommitBox(props: ScmCommitBoxProps) {
         <div className="scm-more" ref={moreRef}>
           <button
             type="button"
-            className="scm-text-btn"
+            className="btn btn-ghost btn--sm"
             disabled={busy || jobRunning}
             aria-expanded={moreOpen}
             aria-haspopup="menu"

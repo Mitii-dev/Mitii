@@ -2,19 +2,18 @@
 
 import type { SettingsModel } from './useSettingsPanelModel.js';
 import { ProfilesTab } from './tabs/ProfilesTab.js';
-import { FeaturesTab } from './tabs/FeaturesTab.js';
-import { WorkspacesTab } from './tabs/WorkspacesTab.js';
-import { StorageTab } from './tabs/StorageTab.js';
 import { ContextTab } from './tabs/ContextTab.js';
+import { AutocompleteTab } from './tabs/AutocompleteTab.js';
+import { ScmTab } from './tabs/ScmTab.js';
+import { IndexTab } from './tabs/IndexTab.js';
+import { IntegrationsTab } from './tabs/IntegrationsTab.js';
+import { LocationsTab } from './tabs/LocationsTab.js';
 import { DebugTab } from './tabs/DebugTab.js';
 import { SettingsFooter } from './tabs/SettingsFooter.js';
 import { SettingsNav } from './SettingsNav.js';
 
 export function SettingsView({ m }: { m: SettingsModel }) {
-  const {
-    props,
-    page,
-  } = m;
+  const { props, page } = m;
 
   return (
     <div
@@ -29,19 +28,14 @@ export function SettingsView({ m }: { m: SettingsModel }) {
         </header>
 
         <div className="settings-main__body">
-
-        <ProfilesTab m={m} />
-
-        <FeaturesTab m={m} />
-
-        <WorkspacesTab m={m} />
-
-        <StorageTab m={m} />
-
-        <ContextTab m={m} />
-
-        <DebugTab m={m} />
-
+          <ProfilesTab m={m} />
+          <ContextTab m={m} />
+          <AutocompleteTab m={m} />
+          <ScmTab m={m} />
+          <IndexTab m={m} />
+          <IntegrationsTab m={m} />
+          <LocationsTab m={m} />
+          <DebugTab m={m} />
         </div>
 
         <SettingsFooter m={m} />

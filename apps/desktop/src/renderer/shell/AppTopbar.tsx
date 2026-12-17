@@ -31,7 +31,6 @@ export function AppTopbar({ m }: { m: AppModel }) {
     runReindex,
     pauseIndex,
     setSettingsTab,
-    setFeatureTab,
     historyMenuRef,
     historyMenuOpen,
     setHistoryMenuOpen,
@@ -98,8 +97,7 @@ export function AppTopbar({ m }: { m: AppModel }) {
           onReindex={(opts) => void runReindex(opts)}
           onPause={() => void pauseIndex()}
           onOpenSettings={() => {
-            setSettingsTab('features');
-            setFeatureTab('index');
+            setSettingsTab('index');
             setView('settings');
           }}
         />

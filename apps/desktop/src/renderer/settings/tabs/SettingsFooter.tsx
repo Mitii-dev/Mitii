@@ -23,14 +23,6 @@ export function SettingsFooter({ m }: { m: SettingsModel }) {
       <div className="settings-footer__actions">
         <button
           type="button"
-          className="btn btn-primary"
-          disabled={saving || props.busy}
-          onClick={() => void save()}
-        >
-          {saving ? 'Saving…' : 'Save & apply'}
-        </button>
-        <button
-          type="button"
           className="btn btn-ghost"
           disabled={saving}
           onClick={() => {
@@ -44,6 +36,14 @@ export function SettingsFooter({ m }: { m: SettingsModel }) {
           }}
         >
           Reset draft
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={saving || props.busy}
+          onClick={() => void save()}
+        >
+          {saving ? 'Saving…' : 'Save & apply'}
         </button>
       </div>
       {note ? (

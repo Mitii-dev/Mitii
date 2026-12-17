@@ -297,3 +297,88 @@
   min-height: 0;
   background: var(--mitii-bg, var(--mitii-surface));
 }
+
+
+/* File-type tint (Seti-ish; color only — same SVG glyph). */
+.explorer-icon--file-ts { color: #3178c6; }
+.explorer-icon--file-js { color: #cbcb41; }
+.explorer-icon--file-json { color: #cbcb41; }
+.explorer-icon--file-md { color: #519aba; }
+.explorer-icon--file-css { color: #563d7c; }
+.explorer-icon--file-html { color: #e34c26; }
+.explorer-icon--file-svg { color: #ffb13b; }
+.explorer-icon--file-image { color: #a074c4; }
+.explorer-icon--file-python { color: #3572a5; }
+.explorer-icon--file-rust { color: #dea584; }
+.explorer-icon--file-go { color: #00add8; }
+.explorer-icon--file-java { color: #b07219; }
+.explorer-icon--file-shell { color: #89e051; }
+.explorer-icon--file-yaml { color: #cb171e; }
+.explorer-icon--file-toml { color: #9c4221; }
+.explorer-icon--file-sql { color: #e38c00; }
+.explorer-icon--file-docker { color: #2496ed; }
+.explorer-icon--file-git { color: #f05032; }
+.explorer-icon--file-lock { color: #bfa017; }
+.explorer-icon--file-config { color: #6d8086; }
+.explorer-icon--file-test { color: #3dc9b0; }
+.explorer-icon--file-default { color: var(--mitii-muted); }
+
+:root[data-theme='dark'] .explorer-icon--file-ts { color: #4fc1ff; }
+:root[data-theme='dark'] .explorer-icon--file-js { color: #dcdcaa; }
+:root[data-theme='dark'] .explorer-icon--file-json { color: #dcdcaa; }
+:root[data-theme='dark'] .explorer-icon--file-md { color: #519aba; }
+:root[data-theme='dark'] .explorer-icon--file-css { color: #c586c0; }
+:root[data-theme='dark'] .explorer-icon--file-html { color: #e37933; }
+:root[data-theme='dark'] .explorer-icon--file-python { color: #4b8bbe; }
+:root[data-theme='dark'] .explorer-icon--file-rust { color: #dea584; }
+:root[data-theme='dark'] .explorer-icon--file-go { color: #29beb0; }
+:root[data-theme='dark'] .explorer-icon--file-shell { color: #89e051; }
+:root[data-theme='dark'] .explorer-icon--file-test { color: #4ec9b0; }
+
+.explorer-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-git-badge {
+  flex: none;
+  margin-left: 6px;
+  font-family: var(--mitii-font-ui);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.explorer-git-badge--added { color: #3f9c5a; }
+.explorer-git-badge--modified,
+.explorer-git-badge--renamed,
+.explorer-git-badge--copied { color: #c69026; }
+.explorer-git-badge--deleted { color: #d14d41; }
+.explorer-git-badge--conflict { color: #d97706; }
+.explorer-git-badge--unknown { color: var(--mitii-muted); }
+
+:root[data-theme='dark'] .explorer-git-badge--added { color: #3fb950; }
+:root[data-theme='dark'] .explorer-git-badge--modified,
+:root[data-theme='dark'] .explorer-git-badge--renamed,
+:root[data-theme='dark'] .explorer-git-badge--copied { color: #d29922; }
+:root[data-theme='dark'] .explorer-git-badge--deleted { color: #f85149; }
+
+.explorer-row--truncated {
+  pointer-events: none;
+  color: var(--mitii-muted);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.explorer-row--git-renamed .explorer-label,
+.explorer-row--git-copied .explorer-label {
+  color: color-mix(in srgb, #3b82c4 55%, var(--mitii-text));
+}
+
+.explorer-row--git-conflict .explorer-label {
+  color: color-mix(in srgb, #d97706 60%, var(--mitii-text));
+}

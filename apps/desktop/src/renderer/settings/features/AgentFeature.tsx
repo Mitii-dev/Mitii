@@ -1,37 +1,16 @@
-/** Commit message and agent settings. */
+/** Agent / engine knobs for Developer settings. */
 
-import { type DesktopSettings } from '../../../shared/settings.js';
 import type { SettingsModel } from '../useSettingsPanelModel.js';
 import { SettingsSection, Field } from '../fields.js';
 
 export function AgentFeature({ m }: { m: SettingsModel }) {
-  const {
-    featureTab,
-    draft,
-    patch,
-  } = m;
+  const { tab, draft, patch } = m;
 
-  return featureTab === 'agent' ? (
-    <SettingsSection title="Commit messages & agent">
-      <div className="field-grid">
-        <Field id="commitStyle" label="Commit message style">
-          <select
-            id="commitStyle"
-            value={draft.scm.commitMessageStyle}
-            onChange={(e) =>
-              patch({
-                scm: {
-                  commitMessageStyle: e.target
-                    .value as DesktopSettings['scm']['commitMessageStyle'],
-                },
-              })
-            }
-          >
-            <option value="conventional">Conventional</option>
-            <option value="plain">Plain</option>
-          </select>
-        </Field>
-      </div>
+  return tab === 'debug' ? (
+    <SettingsSection
+      title="Agent & engine"
+      description="Runtime behavior for task lists, orchestration, and apply_patch."
+    >
       <label className="checkbox-row">
         <input
           type="checkbox"

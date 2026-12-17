@@ -63,7 +63,7 @@ export function McpAppCard({ app, onOpenPath }: McpAppCardProps) {
             <button
               key={entry.path}
               type="button"
-              className="btn ghost"
+              className="btn btn-ghost"
               onClick={() => onOpenPath?.(entry.path)}
             >
               {entry.label}

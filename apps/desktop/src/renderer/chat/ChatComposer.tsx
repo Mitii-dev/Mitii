@@ -507,7 +507,7 @@ export function ChatComposer({ m }: { m: AppModel }) {
                 active: profile.id === activeProfileId,
               }))}
               onSelectProfile={(id) => void onSelectProfile(id)}
-              editProfileLabel="Manage profiles…"
+              editProfileLabel="Manage providers…"
               onChange={(next) => void onSelectModel(next)}
               onOpen={() => {
                 void refreshModelsForActiveProfile();

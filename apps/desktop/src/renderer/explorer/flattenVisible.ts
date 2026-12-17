@@ -8,6 +8,7 @@ export function flattenVisible(
   childrenByPath: Record<string, TreeEntry[]>,
   expanded: Set<string>,
   createDraft: CreateDraft | null,
+  truncatedDirs: ReadonlySet<string> = new Set(),
 ): FlatRow[] {
   const out: FlatRow[] = [];
   const walk = (list: TreeEntry[], depth: number, parentPath: string) => {
@@ -24,6 +25,9 @@ export function flattenVisible(
           out.push({ type: 'create', parent: entry.path, depth: depth + 1 });
         }
       }
+    }
+    if (truncatedDirs.has(parentPath)) {
+      out.push({ type: 'truncated', parent: parentPath, depth });
     }
   };
   walk(entries, 1, '');

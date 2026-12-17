@@ -39,7 +39,7 @@ export function ScmPaneHeader(props: ScmPaneHeaderProps) {
         {activeJob ? (
           <button
             type="button"
-            className="scm-icon-btn scm-icon-btn--stop"
+            className="btn btn-ghost btn--icon scm-icon-btn--stop"
             title={`Stop ${JOB_LABEL[activeJob]}`}
             aria-label={`Stop ${JOB_LABEL[activeJob]}`}
             onClick={props.onStop}
@@ -50,7 +50,7 @@ export function ScmPaneHeader(props: ScmPaneHeaderProps) {
         {showCodeReview ? (
           <button
             type="button"
-            className="scm-text-btn"
+            className="btn btn-ghost btn--sm"
             disabled={Boolean(activeJob) || !git?.files.length}
             title="LLM code review of working-tree changes"
             onClick={props.onCodeReview}
@@ -60,7 +60,7 @@ export function ScmPaneHeader(props: ScmPaneHeaderProps) {
         ) : null}
         <button
           type="button"
-          className="scm-icon-btn"
+          className="btn btn-ghost btn--icon"
           title="Refresh"
           aria-label="Refresh"
           disabled={busy}

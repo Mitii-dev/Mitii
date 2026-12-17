@@ -1,21 +1,18 @@
-/** Inline completion (locked) settings. */
+/** Autocomplete (locked) settings. */
 
 import type { SettingsModel } from '../useSettingsPanelModel.js';
 import { SettingsSection, Field } from '../fields.js';
 
 export function AutocompleteFeature({ m }: { m: SettingsModel }) {
-  const {
-    featureTab,
-    draft,
-  } = m;
+  const { tab, draft } = m;
 
-  return featureTab === 'autocomplete' ? (
+  return tab === 'autocomplete' ? (
     <SettingsSection
-      title="Inline completion"
-      description="Desktop FIM / next-edit is not available yet. Settings are locked so nothing is silently half-enabled."
+      title="Autocomplete"
+      description="Inline completion and next-edit suggestions while you type."
     >
       <p className="settings-lock-banner" role="status">
-        Coming soon — inline autocomplete is disabled in Desktop.
+        Coming soon — autocomplete is disabled in Desktop.
         Use the VS Code extension for FIM today.
       </p>
       <div className="developer-options is-locked">
@@ -35,7 +32,7 @@ export function AutocompleteFeature({ m }: { m: SettingsModel }) {
           <Field
             id="acProvider"
             label="Provider"
-            hint="Locked until Desktop FIM ships"
+            hint="Locked until Desktop autocomplete ships"
           >
             <input
               id="acProvider"

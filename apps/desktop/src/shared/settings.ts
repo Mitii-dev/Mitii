@@ -122,21 +122,46 @@ export const PROVIDER_PRESET_OPTIONS: Array<{
 ];
 
 export type SettingsTabId =
-  | 'storage'
-  | 'workspaces'
   | 'profiles'
   | 'context'
-  | 'features'
+  | 'autocomplete'
+  | 'scm'
+  | 'index'
+  | 'integrations'
+  | 'locations'
   | 'debug';
 
+/**
+ * Enterprise nav: who you talk to → what you attach → inline complete →
+ * source control prefs → workspace index → external services → places → power tools.
+ */
 export const SETTINGS_TABS: Array<{ id: SettingsTabId; label: string }> = [
-  { id: 'storage', label: 'Storage' },
-  { id: 'workspaces', label: 'Workspaces' },
-  { id: 'profiles', label: 'Profiles' },
+  { id: 'profiles', label: 'Providers' },
   { id: 'context', label: 'Context' },
-  { id: 'features', label: 'Features' },
+  { id: 'autocomplete', label: 'Autocomplete' },
+  { id: 'scm', label: 'Source Control' },
+  { id: 'index', label: 'Index' },
+  { id: 'integrations', label: 'Integrations' },
+  { id: 'locations', label: 'Locations' },
   { id: 'debug', label: 'Developer' },
 ];
+
+const LEGACY_SETTINGS_TABS: Record<string, SettingsTabId> = {
+  storage: 'locations',
+  workspaces: 'locations',
+  features: 'index',
+};
+
+/** Map legacy Storage/Workspaces ids (and unknown values) onto the current tabs. */
+export function normalizeSettingsTabId(value: unknown): SettingsTabId {
+  if (typeof value === 'string') {
+    if (LEGACY_SETTINGS_TABS[value]) return LEGACY_SETTINGS_TABS[value]!;
+    if (SETTINGS_TABS.some((tab) => tab.id === value)) {
+      return value as SettingsTabId;
+    }
+  }
+  return 'profiles';
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);

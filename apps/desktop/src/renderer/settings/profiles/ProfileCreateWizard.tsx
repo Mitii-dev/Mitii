@@ -53,7 +53,7 @@ export function ProfileCreateWizard({ m }: { m: ProfileSettingsModel }) {
         {createStep === 1 ? (
           <SettingsSection
             title="Choose a provider"
-            description="Pick where this profile sends requests."
+            description="Pick where requests are sent."
           >
             <ProviderFields m={m} />
           </SettingsSection>
@@ -61,8 +61,8 @@ export function ProfileCreateWizard({ m }: { m: ProfileSettingsModel }) {
 
         {createStep === 2 ? (
           <SettingsSection
-            title="Name this profile"
-            description="You’ll switch profiles from the top bar."
+            title="Name this provider"
+            description="You’ll switch providers from the composer."
           >
             <Field id="newProfileName" label="Profile name" full>
               <input
@@ -166,7 +166,7 @@ export function ProfileCreateWizard({ m }: { m: ProfileSettingsModel }) {
                 disabled={saving || props.busy || !profileName.trim()}
                 onClick={() => void saveProfile()}
               >
-                {saving ? 'Saving…' : 'Create profile'}
+                {saving ? 'Saving…' : 'Create provider'}
               </button>
             )}
           </div>

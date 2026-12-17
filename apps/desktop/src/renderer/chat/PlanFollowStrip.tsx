@@ -156,7 +156,7 @@ export function PlanFollowStrip({
         <div className="plan-follow-strip__actions">
           <button
             type="button"
-            className="btn-ghost plan-follow-strip__chevron"
+            className="btn btn-ghost plan-follow-strip__chevron"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
             aria-label={expanded ? 'Collapse phases' : 'Expand phases'}
@@ -166,7 +166,7 @@ export function PlanFollowStrip({
           {plan.savedPlanPath && onOpenPlanFile ? (
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => onOpenPlanFile(plan.savedPlanPath!)}
               title={`Open ${plan.savedPlanPath}`}
               aria-label="Open plan"
@@ -178,7 +178,7 @@ export function PlanFollowStrip({
       </div>
       {showContinue ? (
         <div className="plan-follow-strip__cta">
-          <button type="button" className="btn-primary" onClick={onContinueNext}>
+          <button type="button" className="btn btn-primary" onClick={onContinueNext}>
             Continue
           </button>
         </div>

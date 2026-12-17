@@ -77,4 +77,22 @@ describe('flattenVisible', () => {
     });
     expect(rows[1]).toEqual({ type: 'create', parent: 'src', depth: 2 });
   });
+
+  it('appends a truncated marker after a truncated folder listing', () => {
+    const rows = flattenVisible(
+      root,
+      children,
+      new Set(['src']),
+      null,
+      new Set(['src']),
+    );
+    expect(rows.map((r) => r.type)).toEqual([
+      'entry',
+      'entry',
+      'entry',
+      'truncated',
+      'entry',
+    ]);
+    expect(rows[3]).toEqual({ type: 'truncated', parent: 'src', depth: 2 });
+  });
 });

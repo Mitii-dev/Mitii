@@ -253,7 +253,7 @@ export function SkillsManager(props: Props) {
           ) : (
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => props.onOpenProfiles?.()}
             >
               Choose profile
@@ -261,7 +261,7 @@ export function SkillsManager(props: Props) {
           )}
           <button
             type="button"
-            className="btn-primary skills-manager__add"
+            className="btn btn-primary skills-manager__add"
             disabled={busy || profileBlocked}
             title={
               profileBlocked
@@ -293,7 +293,7 @@ export function SkillsManager(props: Props) {
           </span>
           <button
             type="button"
-            className="btn-ghost"
+            className="btn btn-ghost"
             onClick={() => props.onOpenProfiles?.()}
           >
             Open profiles
@@ -420,7 +420,7 @@ export function SkillsManager(props: Props) {
             <div className="skills-manager__actions">
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn btn-ghost"
                 disabled={busy || profileBlocked}
                 onClick={() => void formatOnly()}
               >
@@ -428,7 +428,7 @@ export function SkillsManager(props: Props) {
               </button>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn btn-ghost"
                 disabled={busy}
                 onClick={closeEditor}
               >
@@ -436,7 +436,7 @@ export function SkillsManager(props: Props) {
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className="btn btn-primary"
                 disabled={busy || profileBlocked || !markdown.trim()}
                 onClick={() => void save()}
               >

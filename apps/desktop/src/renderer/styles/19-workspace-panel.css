@@ -109,26 +109,112 @@
   }
 
 
+/* Empty editor: same dotted canvas as chat hero, no mode cards. */
 .workspace-hero {
-  margin: auto;
-  max-width: 420px;
-  padding: 32px;
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  margin: 0;
+  padding: 32px 24px 48px;
   text-align: center;
   color: var(--mitii-muted);
+  max-width: none;
+}
+
+.workspace-hero__grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--mitii-text) 30%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 22px 22px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(
+    ellipse 62% 58% at 50% 42%,
+    #000 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 82%
+  );
+  mask-image: radial-gradient(
+    ellipse 62% 58% at 50% 42%,
+    #000 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    transparent 82%
+  );
+}
+
+.workspace-hero__grid::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 360px;
+  height: 360px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--mitii-brand) 16%, transparent),
+    transparent
+  );
+  filter: blur(8px);
+}
+
+.workspace-hero__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 420px;
+  animation: workspace-hero-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.workspace-hero__mark {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 20px;
+  border-radius: 24px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mitii-panel-raised, var(--mitii-surface)) 100%, transparent),
+    color-mix(in srgb, var(--mitii-panel) 92%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 80%, transparent);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 8%, transparent) inset,
+    0 12px 36px color-mix(in srgb, var(--mitii-brand) 14%, transparent),
+    0 2px 8px color-mix(in srgb, #000 18%, transparent);
+}
+
+.workspace-hero__mark img {
+  display: block;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .workspace-hero h2 {
   margin: 0;
-  color: var(--mitii-muted);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  color: var(--mitii-text);
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
 }
 
 .workspace-hero p {
   margin: 10px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--mitii-muted);
 }
 
 .workspace-hero kbd {
@@ -140,41 +226,38 @@
   background: var(--mitii-surface);
 }
 
-.workspace-hero__brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  margin-top: 36px;
-}
-
-.workspace-hero__logo {
-  width: 120px;
-  height: 120px;
-  display: block;
-  object-fit: contain;
-  object-position: center;
-  user-select: none;
-  -webkit-user-drag: none;
-  filter: drop-shadow(
-    0 10px 28px color-mix(in srgb, var(--mitii-brand) 28%, transparent)
-  );
-}
-
-.workspace-hero__wordmark {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  color: var(--mitii-text);
-}
-
 .workspace-hero .workspace-stat {
-  margin-top: 16px;
+  width: 100%;
+  margin-top: 20px;
   text-align: left;
   border: 1px solid var(--mitii-border);
   border-radius: 8px;
   max-height: 200px;
+}
+
+.workspace-hero--opening {
+  flex: 1 1 auto;
+}
+
+.workspace-hero--opening .workspace-hero__grid {
+  opacity: 0.55;
+}
+
+@keyframes workspace-hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-hero__content {
+    animation: none;
+  }
 }
 
 .timeline__paths {

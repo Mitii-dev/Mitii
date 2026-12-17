@@ -36,7 +36,6 @@ export function ChatHero({
           <img src={logoUrl} alt="" width={56} height={56} draggable={false} />
         </div>
         <h1>Mitii</h1>
-        <p>Local-first coding agent. Ask, plan, or let it build.</p>
         <div className="hero__modes" role="group" aria-label="Start in a mode">
           {QUICK_MODES.map((item) => (
             <button

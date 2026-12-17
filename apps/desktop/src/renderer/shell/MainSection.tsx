@@ -39,8 +39,6 @@ export function MainSection({ m }: { m: AppModel }) {
     settings,
     settingsBusy,
     settingsTab,
-    featureTab,
-    setFeatureTab,
     onSaveSettings,
     onPickWorkspace,
     setIndexIndexing,
@@ -107,9 +105,12 @@ export function MainSection({ m }: { m: AppModel }) {
                   }}
                 />
               ) : (
-                <div className="workspace-hero">
-                  <h2>Repository</h2>
-                  <p>Engine is starting…</p>
+                <div className="workspace-hero workspace-hero--opening">
+                  <div className="workspace-hero__grid" aria-hidden />
+                  <div className="workspace-hero__content">
+                    <h2>Mitii</h2>
+                    <p>Engine is starting…</p>
+                  </div>
                 </div>
               )}
             </div>
@@ -146,8 +147,6 @@ export function MainSection({ m }: { m: AppModel }) {
             authToken={snapshot?.authToken}
             tab={settingsTab}
             onTabChange={setSettingsTab}
-            featureTab={featureTab}
-            onFeatureTabChange={setFeatureTab}
             hideSideNav
             onSave={onSaveSettings}
             onPickWorkspace={() => void onPickWorkspace()}

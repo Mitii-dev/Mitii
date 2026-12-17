@@ -1,6 +1,6 @@
 /** Shared settings layout primitives. */
 
-import { type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 export function SettingsSection({
   title,
@@ -19,6 +19,49 @@ export function SettingsSection({
       </header>
       <div className="settings-section-body">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Collapsed-by-default Advanced block. Keeps path-heavy / rarely changed
+ * controls out of the primary settings surface.
+ */
+export function AdvancedDisclosure({
+  title = 'Advanced',
+  summary,
+  children,
+  defaultOpen = false,
+}: {
+  title?: string;
+  summary?: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const panelId = useId();
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={`settings-advanced${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="settings-advanced__toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="settings-advanced__chevron" aria-hidden>
+          {open ? '▾' : '▸'}
+        </span>
+        <span className="settings-advanced__title">{title}</span>
+        {summary ? (
+          <span className="settings-advanced__summary">{summary}</span>
+        ) : null}
+      </button>
+      {open ? (
+        <div id={panelId} className="settings-advanced__body">
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

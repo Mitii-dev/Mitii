@@ -190,6 +190,7 @@ export function WorkspacePanel(props: WorkspacePanelProps) {
                   fsOps={fsOps}
                   activeFilePath={activeFilePath}
                   agentBusy={props.agentBusy}
+                  git={scm.git}
                   onRefresh={() => {
                     void tree.reloadAll().then(() => scm.refresh());
                   }}

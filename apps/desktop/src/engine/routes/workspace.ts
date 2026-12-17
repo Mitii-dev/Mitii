@@ -8,6 +8,7 @@ import {
   createWorkspaceFile,
   createWorkspaceFolder,
   listWorkspaceDir,
+  listWorkspaceDirTruncated,
   moveWorkspaceEntries,
   readWorkspaceFile,
   renameWorkspaceEntry,
@@ -32,7 +33,11 @@ async function handleGetWorkspaceTree(ctx: RouteContext): Promise<void> {
   try {
     const rel = url.searchParams.get('path') ?? '';
     const entries = await listWorkspaceDir(cwd, rel);
-    sendJson(res, 200, { path: rel, entries });
+    sendJson(res, 200, {
+      path: rel,
+      entries,
+      truncated: listWorkspaceDirTruncated(entries.length),
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : String(error);

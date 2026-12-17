@@ -3,8 +3,10 @@
 import { useState, useRef } from 'react';
 import { type DesktopTheme, resolveTheme } from '../theme.js';
 import { usePersistedWidth } from '../ResizeHandle.js';
-import { type SettingsTabId } from '../../../shared/settings.js';
-import { type FeatureTabId } from '../../settings/SettingsPanel.js';
+import {
+  normalizeSettingsTabId,
+  type SettingsTabId,
+} from '../../../shared/settings.js';
 import { type View, type ChatLayout, type WorkspaceSide } from '../shellTypes.js';
 
 export function useShellUiState() {
@@ -51,9 +53,11 @@ export function useShellUiState() {
 
   const [workspaceSide, setWorkspaceSide] = useState<WorkspaceSide>('explorer');
 
-  const [settingsTab, setSettingsTab] = useState<SettingsTabId>('profiles');
-
-  const [featureTab, setFeatureTab] = useState<FeatureTabId>('autocomplete');
+  const [settingsTab, setSettingsTabState] =
+    useState<SettingsTabId>('profiles');
+  const setSettingsTab = (next: SettingsTabId) => {
+    setSettingsTabState(normalizeSettingsTabId(next));
+  };
 
   const [picker, setPicker] = useState<'workspace' | null>(null);
 
@@ -76,7 +80,6 @@ export function useShellUiState() {
     setWorkspaceSide,
     setOpenPathRequest,
     setSettingsTab,
-    setFeatureTab,
     picker,
     sideWidth,
     setSideWidth,
@@ -87,6 +90,5 @@ export function useShellUiState() {
     workspaceInvalidate,
     codeChatWidth,
     setCodeChatWidth,
-    featureTab,
   };
 }

@@ -46,6 +46,7 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  justify-content: flex-end;
   max-width: 920px;
   width: 100%;
   margin: 0 auto;
@@ -61,4 +62,204 @@
   max-width: 920px;
   width: 100%;
   margin-inline: auto;
+}
+
+/* Crisp enterprise cards — soft shadow, clear edges. */
+.settings-section {
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 88%, transparent);
+  border-radius: 14px;
+  padding: 18px 20px;
+  background: color-mix(in srgb, var(--mitii-surface) 72%, var(--mitii-panel));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset,
+    0 1px 2px color-mix(in srgb, #000 10%, transparent),
+    0 8px 24px color-mix(in srgb, #000 8%, transparent);
+}
+
+:root[data-theme='light'] .settings-section {
+  background: color-mix(in srgb, var(--mitii-panel) 96%, #fff);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 80%, transparent) inset,
+    0 1px 2px color-mix(in srgb, #000 6%, transparent),
+    0 10px 28px color-mix(in srgb, #000 5%, transparent);
+}
+
+.settings-section-header {
+  border-bottom-color: color-mix(in srgb, var(--mitii-border) 55%, transparent);
+}
+
+.settings-page-header h1 {
+  letter-spacing: -0.03em;
+  font-weight: 650;
+}
+
+.settings-nav-item {
+  border-radius: 10px;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.settings-nav-item.is-active {
+  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, #fff 5%, transparent) inset;
+  color: var(--mitii-text);
+  font-weight: 600;
+}
+
+/* Advanced disclosure — collapsed by default. */
+.settings-advanced {
+  display: grid;
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 80%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mitii-panel) 88%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 6%, transparent);
+  overflow: hidden;
+}
+
+.settings-advanced__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--mitii-text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.settings-advanced__toggle:hover {
+  background: color-mix(in srgb, var(--mitii-text) 4%, transparent);
+}
+
+.settings-advanced__chevron {
+  flex: none;
+  width: 1em;
+  color: var(--mitii-muted);
+  font-size: 12px;
+}
+
+.settings-advanced__title {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.settings-advanced__summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mitii-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-advanced__body {
+  display: grid;
+  gap: 12px;
+  padding: 0 12px 14px;
+}
+
+.settings-advanced__body .settings-section {
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 4%, transparent) inset,
+    0 1px 2px color-mix(in srgb, #000 6%, transparent);
+}
+
+.storage-path-row {
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 75%, transparent);
+  background: color-mix(in srgb, var(--mitii-panel) 70%, transparent);
+  padding: 12px 14px;
+}
+
+.settings-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.storage-note {
+  margin: 10px 0 0;
+}
+
+
+/* Context → Memory analytics */
+.memory-enable-row {
+  margin-bottom: 4px;
+  font-weight: 550;
+}
+
+.memory-analytics {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 80%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mitii-panel) 75%, transparent);
+}
+
+.memory-analytics__row {
+  display: grid;
+  gap: 6px;
+}
+
+.memory-analytics__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memory-analytics__label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--mitii-text);
+}
+
+.memory-analytics__value {
+  font-family: var(--mitii-font-mono, var(--mono));
+  font-size: 11px;
+  color: var(--mitii-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.memory-analytics__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
+}
+
+.memory-analytics__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--mitii-text) 45%, var(--mitii-muted));
+  transition: width 180ms ease;
+}
+
+.memory-analytics__fill--entries {
+  background: color-mix(in srgb, var(--mitii-brand, #ff751f) 75%, #fff);
+}
+
+.memory-analytics__fill--storage {
+  background: color-mix(in srgb, #5b8def 80%, #fff);
+}
+
+.memory-analytics__fill--fresh {
+  background: color-mix(in srgb, #3fb950 75%, #fff);
+}
+
+.context-side-panel--full {
+  width: 100%;
 }

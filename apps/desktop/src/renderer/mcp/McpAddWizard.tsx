@@ -113,7 +113,7 @@ export function McpAddWizard(props: Props) {
             </button>
           </div>
           <div className="mcp-wizard__footer">
-            <button type="button" className="btn-ghost" onClick={closeWizard}>
+            <button type="button" className="btn btn-ghost" onClick={closeWizard}>
               Cancel
             </button>
           </div>
@@ -158,14 +158,14 @@ export function McpAddWizard(props: Props) {
           <div className="mcp-wizard__footer">
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => setWizardStep('source')}
             >
               Back
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy || !selectedBuiltin}
               onClick={() => void props.installSelectedBuiltin()}
             >
@@ -226,7 +226,7 @@ export function McpAddWizard(props: Props) {
           <div className="mcp-wizard__footer">
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => {
                 setError(null);
                 if (availableCatalog.some((c) => c.id === selectedBuiltin)) {
@@ -240,7 +240,7 @@ export function McpAddWizard(props: Props) {
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy}
               onClick={() => void props.confirmCatalogSecrets()}
             >
@@ -271,14 +271,14 @@ export function McpAddWizard(props: Props) {
           <div className="mcp-wizard__footer">
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => setWizardStep('source')}
             >
               Back
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               onClick={() => setWizardStep('custom-details')}
             >
               Continue
@@ -367,14 +367,14 @@ export function McpAddWizard(props: Props) {
           <div className="mcp-wizard__footer">
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => setWizardStep('custom-transport')}
             >
               Back
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={
                 busy ||
                 !custom.id.trim() ||

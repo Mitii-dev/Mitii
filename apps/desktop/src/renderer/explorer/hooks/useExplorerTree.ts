@@ -30,6 +30,7 @@ export function useExplorerTree(options: UseExplorerTreeOptions) {
   >({});
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [workspaceRootOpen, setWorkspaceRootOpen] = useState(true);
+  const [truncatedDirs, setTruncatedDirs] = useState<Set<string>>(() => new Set());
   const [loadingDirs, setLoadingDirs] = useState<Set<string>>(() => new Set());
 
   const onErrorRef = useRef(onError);
@@ -46,6 +47,12 @@ export function useExplorerTree(options: UseExplorerTreeOptions) {
         const result = await withEngineFetchRetry(() =>
           fetchWorkspaceTree({ baseUrl, token, path }),
         );
+        setTruncatedDirs((prev) => {
+          const next = new Set(prev);
+          if (result.truncated) next.add(path);
+          else next.delete(path);
+          return next;
+        });
         if (!path) setRootEntries(result.entries);
         else {
           setChildrenByPath((prev) => ({
@@ -71,6 +78,7 @@ export function useExplorerTree(options: UseExplorerTreeOptions) {
   useEffect(() => {
     setExpanded(new Set());
     setChildrenByPath({});
+    setTruncatedDirs(new Set());
     setWorkspaceRootOpen(true);
     void loadDir('');
   }, [workspaceRoot, loadDir]);
@@ -175,6 +183,11 @@ export function useExplorerTree(options: UseExplorerTreeOptions) {
       }
       return next;
     });
+    setTruncatedDirs((prev) => {
+      const next = new Set<string>();
+      for (const p of prev) next.add(remap(p));
+      return next;
+    });
   }, []);
 
   const treeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -256,6 +269,7 @@ export function useExplorerTree(options: UseExplorerTreeOptions) {
     workspaceRootOpen,
     setWorkspaceRootOpen,
     loadingDirs,
+    truncatedDirs,
     loadDir,
     toggleDir,
     expandPath,

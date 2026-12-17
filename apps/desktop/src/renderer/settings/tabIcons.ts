@@ -3,21 +3,25 @@
 import { type SettingsTabId } from '../../shared/settings.js';
 import {
   IconWorkspace,
-  IconFiles,
   IconProvider,
   IconContext,
-  IconFeatures,
   IconDeveloper,
+  IconGlobe,
+  IconSearch,
+  IconAutocomplete,
+  IconGit,
 } from '../shell/ActivityIcons.js';
 
 export const SETTINGS_TAB_ICONS: Record<
   SettingsTabId,
   (props: { size?: number }) => JSX.Element
 > = {
-  storage: IconWorkspace,
-  workspaces: IconFiles,
   profiles: IconProvider,
   context: IconContext,
-  features: IconFeatures,
+  autocomplete: IconAutocomplete,
+  scm: IconGit,
+  index: IconSearch,
+  integrations: IconGlobe,
+  locations: IconWorkspace,
   debug: IconDeveloper,
 };

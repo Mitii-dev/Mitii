@@ -85,10 +85,13 @@ export function WorkspaceEditorPane({
             <DiffView content={active.content} />
           ) : active.loading ? (
             <div className="workspace-hero workspace-hero--opening">
-              <p>Opening {fileName(active.path)}…</p>
-              <p className="field-help">
-                If indexing is running, this may take a moment.
-              </p>
+              <div className="workspace-hero__grid" aria-hidden />
+              <div className="workspace-hero__content">
+                <p>Opening {fileName(active.path)}…</p>
+                <p className="field-help">
+                  If indexing is running, this may take a moment.
+                </p>
+              </div>
             </div>
           ) : editor.showMdPreview ? (
             <div className="md-file-preview">
@@ -106,25 +109,27 @@ export function WorkspaceEditorPane({
         </>
       ) : (
         <div className="workspace-hero">
-          <h2>EXPLORER</h2>
-          <p>
-            Single-click to preview a file. Double-click to keep it open. Edits
-            autosave — <kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> to undo.
-          </p>
-          <div className="workspace-hero__brand">
-            <img
-              className="workspace-hero__logo"
-              src={logoUrl}
-              alt="Mitii"
-              width={120}
-              height={120}
-              decoding="async"
-            />
-            <span className="workspace-hero__wordmark">Mitii</span>
+          <div className="workspace-hero__grid" aria-hidden />
+          <div className="workspace-hero__content">
+            <div className="workspace-hero__mark">
+              <img
+                src={logoUrl}
+                alt=""
+                width={56}
+                height={56}
+                decoding="async"
+                draggable={false}
+              />
+            </div>
+            <h2>Mitii</h2>
+            <p>
+              Single-click to preview. Double-click to keep open. Edits autosave
+              — <kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> to undo.
+            </p>
+            {statPreview ? (
+              <pre className="workspace-stat">{statPreview}</pre>
+            ) : null}
           </div>
-          {statPreview ? (
-            <pre className="workspace-stat">{statPreview}</pre>
-          ) : null}
         </div>
       )}
     </>

@@ -125,7 +125,7 @@ export function ApprovalCard({
             {savedPlanPath && onOpenPlanFile ? (
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn btn-ghost"
                 disabled={busy}
                 onClick={() => onOpenPlanFile(savedPlanPath)}
                 title={savedPlanPath}
@@ -136,7 +136,7 @@ export function ApprovalCard({
             ) : null}
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy}
               onClick={onApprove}
             >
@@ -271,13 +271,13 @@ export function ApprovalCard({
           <>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy || !clarifyText.trim()}
               onClick={() => onClarify(clarifyText.trim())}
             >
               Submit
             </button>
-            <button type="button" className="btn-ghost" disabled={busy} onClick={onStop}>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStop}>
               Stop
             </button>
           </>
@@ -285,13 +285,13 @@ export function ApprovalCard({
           <>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy}
               onClick={() => onContinue(clarifyText.trim() || undefined)}
             >
               Continue
             </button>
-            <button type="button" className="btn-ghost" disabled={busy} onClick={onStop}>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStop}>
               Stop
             </button>
           </>
@@ -299,7 +299,7 @@ export function ApprovalCard({
           <>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy}
               onClick={onApprove}
             >
@@ -308,7 +308,7 @@ export function ApprovalCard({
             <button type="button" className="btn" disabled={busy} onClick={onDeny}>
               Deny
             </button>
-            <button type="button" className="btn-ghost" disabled={busy} onClick={onStop}>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStop}>
               Stop
             </button>
           </>

@@ -164,7 +164,7 @@ export function WorkingTreeReviewBar({
           {hasChanges ? (
             <button
               type="button"
-              className="composer-changes__btn composer-changes__btn--primary"
+              className="composer-changes__btn"
               disabled={running}
               title="View in Git"
               onClick={onShowChanges}
@@ -188,7 +188,7 @@ export function WorkingTreeReviewBar({
           {findingsCount > 0 && onFixAll ? (
             <button
               type="button"
-              className="composer-changes__btn composer-changes__btn--accent"
+              className="composer-changes__btn composer-changes__btn--primary"
               disabled={running}
               title="Fix all findings"
               onClick={onFixAll}

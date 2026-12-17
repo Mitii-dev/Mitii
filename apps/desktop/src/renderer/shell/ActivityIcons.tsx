@@ -135,12 +135,14 @@ export function IconLock(props: IconProps) {
   );
 }
 
+/** Plug / API connector — LLM provider connections. */
 export function IconProvider(props: IconProps) {
   return (
     <Svg {...props}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" />
-      <path d="m5.6 5.6 1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
+      <path d="M9 2v4" />
+      <path d="M15 2v4" />
+      <path d="M7 6h10v4.5a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V6z" />
+      <path d="M12 15.5V22" />
     </Svg>
   );
 }

@@ -3,6 +3,7 @@
 
 /* Desktop feature partials — import order is cascade order; do not reorder. */
 @import './styles/01-base.css';
+@import './styles/00-buttons.css';
 @import './styles/02-shell-sidebar.css';
 @import './styles/03-chat-layout.css';
 @import './styles/04-chat-composer.css';

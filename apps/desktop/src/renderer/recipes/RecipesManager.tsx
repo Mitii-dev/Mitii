@@ -149,7 +149,7 @@ export function RecipesManager(props: Props) {
             >
               <button
                 type="button"
-                className={`btn-primary recipes-manager__add${
+                className={`btn btn-primary recipes-manager__add${
                   CREATE_RECIPE_LOCKED ? ' is-locked' : ''
                 }`}
                 disabled={busy && !CREATE_RECIPE_LOCKED}
@@ -200,14 +200,14 @@ export function RecipesManager(props: Props) {
           <div className="recipes-manager__editor-actions">
             <button
               type="button"
-              className="btn-ghost"
+              className="btn btn-ghost"
               onClick={() => setCreating(false)}
             >
               Cancel
             </button>
             <button
               type="button"
-              className="btn-primary"
+              className="btn btn-primary"
               disabled={busy}
               onClick={() => void save()}
             >

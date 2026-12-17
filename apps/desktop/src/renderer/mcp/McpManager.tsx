@@ -39,7 +39,7 @@ export function McpManager(props: Props) {
           </label>
           <button
             type="button"
-            className="btn-primary mcp-manager__add"
+            className="btn btn-primary mcp-manager__add"
             disabled={m.busy}
             onClick={m.openWizard}
           >

@@ -14,10 +14,17 @@ import {
 import {
   ExplorerCreateRow,
   ExplorerFlatEntry,
+  ExplorerTruncatedRow,
   ExplorerVirtualTree,
 } from './ExplorerTreeRows.js';
 import { flattenVisible } from './flattenVisible.js';
 import type { FlatRow } from './explorerTypes.js';
+import {
+  buildExplorerGitDecorations,
+  decorationFor,
+  type ExplorerGitDecorations,
+} from './gitDecorations.js';
+import type { GitWorkingTreeSnapshot } from '../../shared/git/workingTree.js';
 import type { ExplorerFsOpsModel } from './hooks/useExplorerFsOps.js';
 import type { ExplorerTreeModel } from './hooks/useExplorerTree.js';
 import { workspaceFolderName } from './pathUtils.js';
@@ -31,6 +38,8 @@ export interface ExplorerTreePaneProps {
   /** Active file tab path (null for diff tabs / no tab). */
   activeFilePath: string | null;
   agentBusy?: boolean;
+  /** Live SCM snapshot for row decorations (already loaded by the host). */
+  git?: GitWorkingTreeSnapshot | null;
   onRefresh: () => void;
   onBranchChanged: () => void;
 }
@@ -52,6 +61,11 @@ export function ExplorerTreePane(props: ExplorerTreePaneProps) {
     return () => ro?.disconnect();
   }, [tree.workspaceRootOpen, props.workspaceRoot]);
 
+  const gitDecorations: ExplorerGitDecorations = useMemo(
+    () => buildExplorerGitDecorations(props.git?.files),
+    [props.git?.files],
+  );
+
   const rows = useMemo(
     () =>
       flattenVisible(
@@ -59,11 +73,26 @@ export function ExplorerTreePane(props: ExplorerTreePaneProps) {
         tree.childrenByPath,
         tree.expanded,
         fsOps.createDraft,
+        tree.truncatedDirs,
       ),
-    [tree.rootEntries, tree.childrenByPath, tree.expanded, fsOps.createDraft],
+    [
+      tree.rootEntries,
+      tree.childrenByPath,
+      tree.expanded,
+      fsOps.createDraft,
+      tree.truncatedDirs,
+    ],
   );
 
   const renderRow = (row: FlatRow) => {
+    if (row.type === 'truncated') {
+      return (
+        <ExplorerTruncatedRow
+          key={`__truncated__:${row.parent}`}
+          depth={row.depth}
+        />
+      );
+    }
     if (row.type === 'create') {
       if (!fsOps.createDraft || fsOps.createDraft.parent !== row.parent) {
         return null;
@@ -82,6 +111,7 @@ export function ExplorerTreePane(props: ExplorerTreePaneProps) {
       );
     }
     const { entry, depth } = row;
+    const gitKind = decorationFor(entry.path, entry.kind, gitDecorations);
     return (
       <ExplorerFlatEntry
         key={entry.path}
@@ -94,6 +124,7 @@ export function ExplorerTreePane(props: ExplorerTreePaneProps) {
         clipboard={fsOps.clipboard}
         renaming={fsOps.renamingPath === entry.path}
         renameValue={fsOps.renameValue}
+        gitKind={gitKind}
         onRenameChange={fsOps.setRenameValue}
         onRenameCommit={() => void fsOps.commitRename()}
         onRenameCancel={() => fsOps.setRenamingPath(null)}

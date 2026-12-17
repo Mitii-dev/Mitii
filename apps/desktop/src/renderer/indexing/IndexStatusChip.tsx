@@ -1,6 +1,5 @@
 /**
- * Mobile-style status icon for workspace index (top bar).
- * Icon-only; click opens popover with live stream + Refresh / Rebuild.
+ * Workspace index status — top-bar chip + sleek popover.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -69,8 +68,8 @@ export function resolveIndexTone(
 function toneLabel(tone: IndexChipTone): string {
   if (tone === 'indexing') return 'Indexing';
   if (tone === 'embedding') return 'Embeddings';
-  if (tone === 'warn') return 'Index warning';
-  if (tone === 'ready') return 'Indexed';
+  if (tone === 'warn') return 'Needs attention';
+  if (tone === 'ready') return 'Ready';
   return 'Not indexed';
 }
 
@@ -80,10 +79,39 @@ export function estimateEmbeddingMinutes(
   source?: string,
 ): number {
   const n = Math.max(0, fileCount);
-  // Conservative files/sec on a laptop while sharing the engine thread.
   const filesPerSec =
     source === 'ollama' || source === 'openai-compatible' ? 12 : 45;
   return Math.max(1, Math.ceil(n / filesPerSec / 60));
+}
+
+function formatIndexedAt(iso: string | undefined): string | null {
+  if (!iso) return null;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return null;
+  }
+}
+
+function parseStreamLine(line: string): { time?: string; text: string } {
+  const m = line.match(/^(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)\s+(.+)$/i);
+  if (m) return { time: m[1], text: m[2]! };
+  return { text: line };
+}
+
+function statusTone(status: string): 'ok' | 'warn' | 'idle' | 'run' {
+  const s = status.toLowerCase();
+  if (s === 'ready' || s === 'ok' || s === 'native' || s === 'pass') return 'ok';
+  if (s === 'running' || s === 'pending' || s === 'syncing') return 'run';
+  if (s === 'error' || s === 'failed' || s === 'warn' || s === 'warning') {
+    return 'warn';
+  }
+  return 'idle';
 }
 
 function IndexGlyph({ tone }: { tone: IndexChipTone }) {
@@ -161,6 +189,30 @@ function IndexGlyph({ tone }: { tone: IndexChipTone }) {
   );
 }
 
+function PipelineRow({
+  label,
+  status,
+  detail,
+}: {
+  label: string;
+  status: string;
+  detail?: string;
+}) {
+  const tone = statusTone(status);
+  return (
+    <div className="index-status__pipe">
+      <span className={`index-status__dot index-status__dot--${tone}`} />
+      <span className="index-status__pipe-label">{label}</span>
+      <span className="index-status__pipe-status">{status}</span>
+      {detail ? (
+        <span className="index-status__pipe-detail" title={detail}>
+          {detail}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 interface IndexStatusChipProps {
   index: DesktopIndexSnapshot | null;
   indexing?: boolean;
@@ -185,6 +237,12 @@ export function IndexStatusChip(props: IndexStatusChipProps) {
   const tone = resolveIndexTone(props.index, indexing, embeddingBg);
   const label = toneLabel(tone);
   const stream = props.streamLines ?? [];
+  const indexedAt = formatIndexedAt(props.index?.lastIndexedAt);
+  const fileCount = props.index?.fileCount ?? 0;
+  const eta =
+    tone === 'embedding' && props.index
+      ? estimateEmbeddingMinutes(props.index.fileCount, props.embeddingSource)
+      : null;
 
   useEffect(() => {
     if (!open) return;
@@ -209,44 +267,12 @@ export function IndexStatusChip(props: IndexStatusChipProps) {
 
   const wasIndexingRef = useRef(false);
   useEffect(() => {
-    // Auto-open once when indexing begins; allow dismiss while it continues.
     if (indexing && !wasIndexingRef.current) setOpen(true);
     wasIndexingRef.current = indexing;
   }, [indexing]);
 
-  const meta: string[] = [];
-  if (props.index) {
-    meta.push(
-      props.index.fileCount > 0
-        ? `${props.index.fileCount.toLocaleString()} files`
-        : 'No files yet',
-    );
-    if (props.index.lexicalReady || tone === 'embedding') {
-      meta.push('FTS/symbols ready');
-    }
-    if (tone === 'embedding') {
-      meta.push('Embeddings…');
-      const eta = estimateEmbeddingMinutes(
-        props.index.fileCount,
-        props.embeddingSource,
-      );
-      meta.push(`~${eta} min left`);
-    }
-    if (props.index.truncated) meta.push('Truncated');
-    if (
-      props.index.embeddingError &&
-      !isBenignEmbeddingNotice(props.index.embeddingError)
-    ) {
-      meta.push('Embedding issue');
-    }
-    if (props.index.lastIndexedAt) {
-      meta.push(new Date(props.index.lastIndexedAt).toLocaleString());
-    }
-  } else {
-    meta.push('Status unavailable');
-  }
-
   const busy = indexing || props.reindexing;
+  const health = props.index?.health;
 
   return (
     <div
@@ -281,44 +307,61 @@ export function IndexStatusChip(props: IndexStatusChipProps) {
 
       {open ? (
         <div className="index-status__panel" role="dialog" aria-label="Index">
-          <div className="index-status__head">
+          <header className="index-status__head">
             <div className="index-status__head-main">
-              <span className={`index-status__pill index-status__pill--${tone}`}>
-                {label}
-              </span>
-              {props.workspaceLabel ? (
-                <span className="index-status__repo">{props.workspaceLabel}</span>
-              ) : null}
-            </div>
-            <div className="index-status__head-actions">
-              {indexing && props.onPause ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => props.onPause?.()}
+              <div className="index-status__title-row">
+                <span
+                  className={`index-status__badge index-status__badge--${tone}`}
                 >
-                  Pause
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={busy}
-                title="Refresh only what changed"
-                onClick={() => props.onReindex({ force: false })}
-              >
-                {busy ? 'Working…' : 'Refresh'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary index-status__reindex"
-                disabled={busy}
-                title="Full rebuild of the workspace index"
-                onClick={() => props.onReindex({ force: true })}
-              >
-                Rebuild
-              </button>
+                  <span className="index-status__badge-dot" />
+                  {label}
+                </span>
+              </div>
+              {props.workspaceLabel ? (
+                <h2 className="index-status__repo">{props.workspaceLabel}</h2>
+              ) : (
+                <h2 className="index-status__repo">Workspace index</h2>
+              )}
+              <p className="index-status__subtitle">
+                {fileCount > 0
+                  ? `${fileCount.toLocaleString()} files indexed`
+                  : 'No files indexed yet'}
+                {props.index?.lexicalReady || tone === 'embedding'
+                  ? ' · Search ready'
+                  : ''}
+                {indexedAt ? ` · ${indexedAt}` : ''}
+              </p>
             </div>
+          </header>
+
+          <div className="index-status__actions">
+            {indexing && props.onPause ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn--sm"
+                onClick={() => props.onPause?.()}
+              >
+                Pause
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-ghost btn--sm"
+              disabled={busy}
+              title="Refresh only what changed"
+              onClick={() => props.onReindex({ force: false })}
+            >
+              {busy ? 'Working…' : 'Refresh'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn--sm"
+              disabled={busy}
+              title="Full rebuild of the workspace index"
+              onClick={() => props.onReindex({ force: true })}
+            >
+              Rebuild
+            </button>
           </div>
 
           {busy &&
@@ -327,6 +370,7 @@ export function IndexStatusChip(props: IndexStatusChipProps) {
             <div className="index-status__progress" aria-hidden>
               <div className="index-status__progress-track">
                 <span
+                  className={`index-status__progress-fill index-status__progress-fill--${tone}`}
                   style={{
                     width: `${Math.min(100, props.progressPercent)}%`,
                   }}
@@ -334,78 +378,121 @@ export function IndexStatusChip(props: IndexStatusChipProps) {
               </div>
               <span className="index-status__progress-pct">
                 {Math.round(props.progressPercent)}%
+                {eta != null ? ` · ~${eta}m` : ''}
               </span>
             </div>
           ) : busy ? (
             <div className="index-status__progress index-status__progress--indeterminate">
               <div className="index-status__progress-track">
-                <span />
+                <span
+                  className={`index-status__progress-fill index-status__progress-fill--${tone}`}
+                />
               </div>
-              <span className="index-status__progress-pct">…</span>
+              <span className="index-status__progress-pct">Working</span>
             </div>
           ) : null}
 
-          <div className="index-status__meta">{meta.join(' · ')}</div>
-
-          {props.index?.health ? (
-            <div className="index-status__pipelines" aria-label="Index pipelines">
-              <div>
-                Overall: {props.index.health.overall}
-              </div>
-              <div>
-                Code {props.index.health.pipelines.codeIndex.status}
-                {' · '}
-                FTS {props.index.health.pipelines.textFts.status}
-                {' · '}
-                Embeddings {props.index.health.pipelines.embeddings.status}
-                {props.index.health.pipelines.embeddings.reason
-                  ? ` (${props.index.health.pipelines.embeddings.reason})`
-                  : ''}
-              </div>
-              <div>
-                Graph {props.index.health.pipelines.graph.status}
-                {' · '}
-                Map {props.index.health.pipelines.map.status}
-                {' · '}
-                Tree-sitter {props.index.health.pipelines.treeSitter.status}
-              </div>
-              <div>
-                Native sqlite={props.index.health.native.sqlite}
-                {' · '}
-                lancedb={props.index.health.native.lancedb}
-                {' · '}
-                onnx={props.index.health.native.onnx}
-              </div>
+          {props.index?.truncated ||
+          (props.index?.embeddingError &&
+            !isBenignEmbeddingNotice(props.index.embeddingError)) ? (
+            <div className="index-status__alert" role="status">
+              {props.index.truncated ? <span>Index truncated</span> : null}
+              {props.index.embeddingError &&
+              !isBenignEmbeddingNotice(props.index.embeddingError) ? (
+                <span>{props.index.embeddingError}</span>
+              ) : null}
             </div>
           ) : null}
 
-          <div className="index-status__stream" ref={streamRef}>
-            {stream.length === 0 ? (
-              <div className="index-status__stream-empty">
-                {busy
-                  ? 'Waiting for index updates…'
-                  : 'Refresh updates what changed. Rebuild forces a full reindex.'}
+          {health ? (
+            <section className="index-status__section" aria-label="Pipelines">
+              <div className="index-status__section-head">
+                <span className="index-status__section-title">Pipelines</span>
+                <span
+                  className={`index-status__overall index-status__overall--${statusTone(health.overall)}`}
+                >
+                  {health.overall}
+                </span>
               </div>
-            ) : (
-              stream.map((line, i) => (
-                <div key={`${i}-${line.slice(0, 24)}`} className="index-status__line">
-                  {line}
+              <div className="index-status__pipes">
+                <PipelineRow
+                  label="Code"
+                  status={health.pipelines.codeIndex.status}
+                />
+                <PipelineRow
+                  label="FTS"
+                  status={health.pipelines.textFts.status}
+                />
+                <PipelineRow
+                  label="Embeddings"
+                  status={health.pipelines.embeddings.status}
+                  detail={health.pipelines.embeddings.reason}
+                />
+                <PipelineRow
+                  label="Graph"
+                  status={health.pipelines.graph.status}
+                />
+                <PipelineRow label="Map" status={health.pipelines.map.status} />
+                <PipelineRow
+                  label="Tree-sitter"
+                  status={health.pipelines.treeSitter.status}
+                />
+              </div>
+              <div className="index-status__native">
+                <span>sqlite {health.native.sqlite}</span>
+                <span>lancedb {health.native.lancedb}</span>
+                <span>onnx {health.native.onnx}</span>
+              </div>
+            </section>
+          ) : null}
+
+          <section className="index-status__section" aria-label="Activity">
+            <div className="index-status__section-head">
+              <span className="index-status__section-title">Activity</span>
+            </div>
+            <div className="index-status__stream" ref={streamRef}>
+              {stream.length === 0 ? (
+                <div className="index-status__stream-empty">
+                  {busy
+                    ? 'Waiting for updates…'
+                    : 'Refresh updates what changed. Rebuild forces a full reindex.'}
                 </div>
-              ))
-            )}
-          </div>
+              ) : (
+                stream.map((line, i) => {
+                  const parsed = parseStreamLine(line);
+                  return (
+                    <div
+                      key={`${i}-${line.slice(0, 24)}`}
+                      className="index-status__line"
+                    >
+                      {parsed.time ? (
+                        <time className="index-status__line-time">
+                          {parsed.time}
+                        </time>
+                      ) : null}
+                      <span className="index-status__line-text">
+                        {parsed.text}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
 
           {props.onOpenSettings ? (
-            <button
-              type="button"
-              className="btn btn-ghost index-status__settings"
-              onClick={() => {
-                setOpen(false);
-                props.onOpenSettings?.();
-              }}
-            >
-              Index settings…
-            </button>
+            <footer className="index-status__foot">
+              <button
+                type="button"
+                className="btn btn-ghost btn--sm index-status__settings"
+                onClick={() => {
+                  setOpen(false);
+                  props.onOpenSettings?.();
+                }}
+              >
+                Index settings
+              </button>
+            </footer>
           ) : null}
         </div>
       ) : null}
