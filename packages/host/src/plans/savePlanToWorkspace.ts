@@ -4,7 +4,7 @@
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { PlanArtifact } from "@mitii/sdk";
 import { serializePlanText, shortPlanTitle } from "@mitii/sdk";
@@ -119,8 +119,8 @@ export function savePlanToWorkspace(options: SavePlanOptions): SavePlanResult {
     mdName = `${baseName}.md`;
     absolutePath = join(plansDir, jsonName);
     markdownPath = join(plansDir, mdName);
-    relativePath = join(".mitii", PLAN_STORE_DIR, jsonName);
-    markdownRelativePath = join(".mitii", PLAN_STORE_DIR, mdName);
+    relativePath = posix.join(".mitii", PLAN_STORE_DIR, jsonName);
+    markdownRelativePath = posix.join(".mitii", PLAN_STORE_DIR, mdName);
   }
 
   const record: SavedPlanRecord = {

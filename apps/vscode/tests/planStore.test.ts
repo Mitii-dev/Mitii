@@ -91,7 +91,7 @@ describe('planStore', () => {
     });
 
     const expectedName = `${formatTimestamp(now)}-dead01-ship-plan-persistence.json`;
-    expect(saved.relativePath).toBe(join('.mitii', 'plans', expectedName));
+    expect(saved.relativePath).toBe(`.mitii/plans/${expectedName}`);
     const json = JSON.parse(readFileSync(saved.absolutePath, 'utf8')) as {
       schemaVersion: number;
       source: string;
