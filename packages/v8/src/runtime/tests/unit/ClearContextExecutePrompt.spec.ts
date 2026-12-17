@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PLANNING_SCHEMA_VERSION, type PlanArtifact } from "../../../modules/planning";
-import { applyClearContextOnBuild } from "../../helpers/build/ApplyClearContextOnBuild";
+import { applyClearContextOnBuild } from "../../helpers/plan-build/ApplyClearContextOnBuild";
 import {
   getPhase,
   serializePlanExecutionPack,

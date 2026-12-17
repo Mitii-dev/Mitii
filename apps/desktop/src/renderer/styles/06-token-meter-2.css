@@ -1,3 +1,145 @@
+.token-context-slices {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.token-context-slices--tree {
+  gap: 5px;
+}
+
+.token-context-slice__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.token-context-slice__label span:first-child {
+  color: var(--mitii-text);
+  min-width: 0;
+}
+
+.token-context-slice__label span:last-child {
+  color: var(--mitii-muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.token-context-slice__name--child {
+  padding-left: 4px;
+}
+
+.token-context-slice__branch {
+  color: var(--mitii-muted);
+  opacity: 0.7;
+}
+
+.token-context-slice__track {
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mitii-text) 8%, transparent);
+  overflow: hidden;
+}
+
+.token-context-slice__bar {
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(
+    in srgb,
+    var(--token-slice-color, var(--mitii-accent)) 78%,
+    transparent
+  );
+}
+
+.token-context-slice--idle {
+  opacity: 0.55;
+}
+
+.token-context-slice__note {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--mitii-warn);
+  font-family: var(--mono);
+}
+
+.token-popover__stats div {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--mitii-surface);
+}
+
+.token-popover__stats dt,
+.token-popover__stats span {
+  font-size: 10px;
+  color: var(--mitii-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.token-popover__stats dd,
+.token-popover__stats strong {
+  margin: 0;
+  font-size: 15px;
+  font-family: var(--mono);
+  color: var(--mitii-text);
+}
+
+.token-call-card {
+  border: 1px solid var(--mitii-border);
+  border-radius: 10px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--mitii-surface) 70%, transparent);
+  margin-bottom: 4px;
+}
+
+.token-call-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--mitii-muted);
+}
+
+.token-call-card__top strong {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--mitii-text);
+}
+
+.token-call-card__io {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.token-call-card__io div {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--mitii-panel);
+}
+
+.token-call-card__io span {
+  font-size: 10px;
+  color: var(--mitii-muted);
+  text-transform: uppercase;
+}
+
+.token-call-card__io strong {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
 .token-call-card__meta {
   display: flex;
   justify-content: space-between;

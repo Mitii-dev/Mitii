@@ -4,7 +4,7 @@ import { EchoLlmPort } from "../../../modules/model-gateway";
 import { completeViaLlmPort } from "../../adapters/model/CompleteViaLlmPort";
 import { composeRuntime } from "../../adapters/compose/ComposeRuntime";
 import { createAgentRunHandleFromRuntimeResult } from "../../adapters/bridge/AgentRunHandleFromRuntimeResult";
-import { checkPlanFreshness, buildPlanFingerprint } from "../../helpers/build/CheckPlanFreshness";
+import { checkPlanFreshness, buildPlanFingerprint } from "../../helpers/plan-build/CheckPlanFreshness";
 import { runEventSchema } from "../../contracts/host";
 
 describe("runtime parity seams (mcp / handoff / freshness / context)", () => {

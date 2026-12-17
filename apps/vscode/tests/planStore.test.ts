@@ -103,6 +103,6 @@ describe('planStore', () => {
 
     const md = readFileSync(saved.markdownPath, 'utf8');
     expect(md).toContain('# Ship plan persistence');
-    expect(md).toContain('Objective: Ship plan persistence');
+    expect(md).toContain('**Objective:** Ship plan persistence');
   });
 });

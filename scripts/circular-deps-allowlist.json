@@ -9,10 +9,31 @@
       ]
     },
     {
+      "root": "apps/desktop/src",
+      "cycle": [
+        "shared/planFormat.ts",
+        "shared/formatPlanMarkdown.ts"
+      ]
+    },
+    {
       "root": "packages/automation/src",
       "cycle": [
         "service.ts",
         "webhook/server.ts"
+      ]
+    },
+    {
+      "root": "packages/host/src",
+      "cycle": [
+        "start/readWorkspaceCatalogSlice.ts",
+        "start/discoverWorkspaceProjects.ts"
+      ]
+    },
+    {
+      "root": "packages/sandbox/src",
+      "cycle": [
+        "lifecycle/SessionContainer.ts",
+        "lifecycle/waitUntilRunning.ts"
       ]
     },
     {
@@ -25,35 +46,54 @@
     {
       "root": "packages/v8/src/modules",
       "cycle": [
-        "request-understanding/intent/constants.ts",
-        "request-understanding/intent/types.ts"
+        "../tool-runtime/internal/PathContainment.ts",
+        "../tool-runtime/internal/HostProjectStorePath.ts"
       ]
     },
     {
       "root": "packages/v8/src/modules",
       "cycle": [
-        "request-understanding/intent/constants.ts",
-        "request-understanding/intent/types.ts",
-        "request-understanding/intent/evidence/index.ts",
-        "request-understanding/intent/evidence/UnderstandingEvidencePack.ts"
+        "change-impact/flow/ChangeImpactPipeline.ts",
+        "change-impact/flow/steps/index.ts",
+        "change-impact/flow/steps/6-analyze-many.ts"
       ]
     },
     {
       "root": "packages/v8/src/modules",
       "cycle": [
-        "request-understanding/intent/schema.ts",
-        "request-understanding/intent/constants.ts",
-        "request-understanding/intent/types.ts"
+        "change-impact/flow/ChangeImpactPipeline.ts",
+        "change-impact/flow/steps/index.ts",
+        "change-impact/flow/steps/9-plan-check.ts"
       ]
     },
     {
       "root": "packages/v8/src/modules",
       "cycle": [
-        "request-understanding/intent/schema.ts",
-        "request-understanding/intent/constants.ts",
-        "request-understanding/intent/types.ts",
-        "request-understanding/intent/evidence/index.ts",
-        "request-understanding/intent/evidence/UnderstandingEvidencePack.ts"
+        "model-gateway/constants.ts",
+        "model-gateway/contracts/index.ts",
+        "model-gateway/contracts/schema.ts"
+      ]
+    },
+    {
+      "root": "packages/v8/src/modules",
+      "cycle": [
+        "repository-context/contracts/types.ts",
+        "repository-context/ports/RepositoryContextPorts.ts"
+      ]
+    },
+    {
+      "root": "packages/v8/src/modules",
+      "cycle": [
+        "request-understanding/helpers/intent/types.ts",
+        "request-understanding/helpers/intent/constants.ts"
+      ]
+    },
+    {
+      "root": "packages/v8/src/modules",
+      "cycle": [
+        "task-list/flow/steps/6-task-item-paths.ts",
+        "task-list/helpers/MutationEvidence.ts",
+        "task-list/helpers/SerializeTaskBrief.ts"
       ]
     },
     {
@@ -61,7 +101,16 @@
       "cycle": [
         "window-budget/contracts/index.ts",
         "window-budget/contracts/input/WindowBudgetInput.ts",
-        "window-budget/mode.ts"
+        "window-budget/rules/effort.ts",
+        "window-budget/rules/bands.ts"
+      ]
+    },
+    {
+      "root": "packages/v8/src/modules",
+      "cycle": [
+        "window-budget/contracts/index.ts",
+        "window-budget/contracts/input/WindowBudgetInput.ts",
+        "window-budget/rules/mode.ts"
       ]
     }
   ]

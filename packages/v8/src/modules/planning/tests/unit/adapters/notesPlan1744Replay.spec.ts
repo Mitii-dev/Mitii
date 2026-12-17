@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   PlanningPipeline,
   PLANNING_SCHEMA_VERSION,
 } from "../../../index";
 import { fakeLlm, baseInput } from "../../planningHarness";
 
-describe("17-44 suspended session replay", () => {
+const LOG_PATH =
+  process.env.MITII_REPLAY_LOG_1744 ??
+  "/Users/codewithshinde/Applications/My-mitii-desktop/projects/mitii-bench--2b5cbfb0087591d7/logs/11-29-2026-17-44-thread_mx2hk2r5_qbfov-model-io.jsonl";
+
+describe.skipIf(!existsSync(LOG_PATH))("17-44 suspended session replay", () => {
   it("pipeline keeps plan from snap3→snap4 draft sequence", async () => {
-    const lines = readFileSync(
-      "/Users/codewithshinde/Applications/My-mitii-desktop/projects/mitii-bench--2b5cbfb0087591d7/logs/11-29-2026-17-44-thread_mx2hk2r5_qbfov-model-io.jsonl",
-      "utf8",
-    )
+    const lines = readFileSync(LOG_PATH, "utf8")
       .trim()
       .split("\n");
     const snap3 = JSON.parse(lines[2]!).content as string;

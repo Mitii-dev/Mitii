@@ -5,10 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     name: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -19,20 +27,53 @@ jobs:
           cache: pnpm
       - name: Install native build tools
         run: sudo apt-get update && sudo apt-get install -y build-essential python3
-      - run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Fast static, contract, and layout guards (fail fast before full build/test).
       - name: Check product package versions are synced
         run: pnpm run sync:versions -- --check
-      - run: pnpm run release:check-assets
-      - run: pnpm run typecheck
-      - run: pnpm run rebuild:node
-      - run: pnpm test
-      - run: pnpm run check:architecture
-      - run: pnpm run check:file-size
-      - run: pnpm run check:circular-deps
-      - run: pnpm run check:settings-catalog
-      - run: pnpm run build:cli
-      - run: pnpm run test:scripts
-      - run: pnpm run build:vscode-deps
-      - run: pnpm run build:vscode:prod
-      - run: pnpm --filter mitii-ai-agent audit:package
-      - run: pnpm run benchmark:validate
+      - name: Check release assets
+        run: pnpm run release:check-assets
+      - name: Check file size limit (<= 600 lines)
+        run: pnpm run check:file-size
+      - name: Check VS Code settings catalog
+        run: pnpm run check:settings-catalog
+      - name: Check v8 architecture and boundaries
+        run: pnpm run check:architecture
+      - name: Check circular dependencies
+        run: pnpm run check:circular-deps
+      - name: Test build scripts
+        run: pnpm run test:scripts
+      - name: Validate benchmark suites
+        run: pnpm run benchmark:validate
+
+      # Full topological build + typecheck across all workspace packages/apps and webview.
+      - name: Build and typecheck workspace
+        run: pnpm run typecheck
+      - name: Typecheck VS Code webview
+        run: pnpm --filter @mitii/vscode-webview typecheck
+
+      # Native ABI alignment + full test suites across core, apps, and service packages.
+      - name: Rebuild native modules for Node
+        run: pnpm run rebuild:node
+      - name: Run core, UI, webview, CLI, and desktop tests
+        run: pnpm test
+      - name: Run automation, sandbox, and MCP package tests
+        run: >-
+          pnpm -r
+          --filter @mitii/automation
+          --filter @mitii/sandbox
+          --filter @mitii/mcp
+          --filter @mitii/mcp-web
+          --filter @mitii/mcp-sqlite
+          --filter @mitii/mcp-postgres
+          --filter @mitii/mcp-mongo
+          --filter @mitii/mcp-sql
+          run test
+
+      # Production VS Code bundle and staged-artifact audit (extension + webview + native deps).
+      - name: Build VS Code extension (production)
+        run: pnpm run build:vscode:prod
+      - name: Audit VS Code package artifacts
+        run: pnpm --filter ./apps/vscode audit:package

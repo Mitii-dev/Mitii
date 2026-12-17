@@ -149,6 +149,6 @@ if (newCycles.length > 0) {
 }
 
 console.log(
-  `circular-deps: ok (${found.length} allowlisted cycles; ${stale.length} stale; v8-engine excluded)`,
+  `circular-deps: ok (${found.length} allowlisted cycles; ${stale.length} stale; runtime/tool-runtime covered by architecture tests)`,
 );
 process.exit(0);

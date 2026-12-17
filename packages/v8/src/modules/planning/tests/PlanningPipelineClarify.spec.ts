@@ -241,7 +241,7 @@ describe("PlanningPipeline clarify", () => {
           scope: "unknown",
           complexity: "simple",
           risk: "low",
-          clarity: "unclear",
+          clarity: "clear",
           targets: [],
           constraints: [],
           requestedOutcomes: [

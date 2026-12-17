@@ -7,11 +7,12 @@ import {
 } from './tools.js';
 
 describe('@mitii/mcp-postgres tools', () => {
-  it('exposes list_tables, describe_table, query', () => {
+  it('exposes list_tables, describe_table, query, execute_write', () => {
     expect(TOOL_DEFINITIONS.map((t) => t.name)).toEqual([
       'list_tables',
       'describe_table',
       'query',
+      'execute_write',
     ]);
   });
 

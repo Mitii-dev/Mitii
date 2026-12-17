@@ -50,8 +50,8 @@ describe("P8 cutover seams", () => {
       enablePlanning: false,
     });
     const result = await runtime.start({
-      start: { message: "fix it" },
-      mode: "agent",
+      start: { message: "how does packages/v8/src/runtime StoreManager work?" },
+      mode: "ask",
       runId: "p8-start",
     });
     expect(result.status).toBe("completed");

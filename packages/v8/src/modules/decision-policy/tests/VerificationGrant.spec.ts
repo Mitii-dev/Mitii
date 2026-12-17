@@ -6,6 +6,7 @@ import {
   DEFAULT_VERIFICATION_COMMAND_PREFIXES,
   buildVerificationGrant,
 } from "../index";
+import { GIT_WRITE_COMMAND_PREFIXES } from "../helpers/GitWriteCommandPrefixes";
 import { createInput, createUnderstanding } from "./fixtures/decisionCases";
 
 describe("verification grant + network authority", () => {
@@ -29,9 +30,11 @@ describe("verification grant + network authority", () => {
       decision.toolGrant.commandRules?.[0]?.prefixes ?? [];
     expect(agentPrefixes).toEqual([
       ...DEFAULT_AGENT_READONLY_COMMAND_PREFIXES,
+      ...GIT_WRITE_COMMAND_PREFIXES,
     ]);
     expect(agentPrefixes).toEqual([
       ...DEFAULT_VERIFICATION_COMMAND_PREFIXES,
+      ...GIT_WRITE_COMMAND_PREFIXES,
     ]);
     expect(agentPrefixes).toContain("npm");
     expect(agentPrefixes).toContain("pnpm");

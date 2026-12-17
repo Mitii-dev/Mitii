@@ -6,7 +6,7 @@ import {
   stampMcpAttach,
 } from "../../helpers/mcp/StampMcpAttach";
 import { buildTaskHandoff } from "../../helpers/handoff/BuildTaskHandoff";
-import { isApprovedPlanFresh } from "../../helpers/build/IsApprovedPlanFresh";
+import { isApprovedPlanFresh } from "../../helpers/plan-build/IsApprovedPlanFresh";
 
 describe("P7 seams", () => {
   it("heartbeat respects interval", () => {

@@ -62,6 +62,15 @@ export default defineConfig({
       'scripts/github-actions/**/*.test.js',
     ],
     setupFiles: ['./vitest.setup.ts'],
-    exclude: ['**/node_modules/**', 'legacy/**', 'tests/benchmark/**'],
+    exclude: [
+      '**/node_modules/**',
+      'legacy/**',
+      'tests/benchmark/**',
+      // node:test suites (not vitest); relocated under tests/unit/ during module layout refactor.
+      'packages/v8/src/modules/repository-context/tests/unit/context-assembly/**/*.spec.ts',
+      'packages/v8/src/modules/repository-context/tests/unit/context-selection/**/*.spec.ts',
+      'packages/v8/src/modules/request-understanding/tests/unit/intent/**/*.spec.ts',
+      'packages/v8/src/modules/request-understanding/tests/unit/task-analyzer/**/*.spec.ts',
+    ],
   },
 });

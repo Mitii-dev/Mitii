@@ -117,6 +117,7 @@ describe("v8 runtime layout (rewrite P0)", () => {
         "tool-journal",
         "routes",
         "plan",
+        "plan-build",
         "plan-discovery",
         "turn",
         "rails",

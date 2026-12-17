@@ -61,11 +61,11 @@ export {
 export type { RuntimeMemoryCommitSketch } from "../helpers/memory/CommitRuntimeMemory";
 export { buildFinishMemoryContent } from "../helpers/memory/BuildFinishMemoryContent";
 export { createMemoryPipelineCommit } from "../adapters/memory/CreateMemoryPipelineCommit";
-export { isApprovedPlanFresh } from "../helpers/build/IsApprovedPlanFresh";
+export { isApprovedPlanFresh } from "../helpers/plan-build/IsApprovedPlanFresh";
 export {
   checkPlanFreshness,
   buildPlanFingerprint,
-} from "../helpers/build/CheckPlanFreshness";
+} from "../helpers/plan-build/CheckPlanFreshness";
 export { assembleRuntimeParityFields } from "../helpers/parity/AssembleRuntimeParityFields";
 export { composeRuntime } from "../adapters/compose/ComposeRuntime";
 export type { ComposeRuntimeOptions } from "../adapters/compose/ComposeRuntime";

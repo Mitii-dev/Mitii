@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   PlanningPipeline,
   PLANNING_SCHEMA_VERSION,
 } from "../../../index";
 import { fakeLlm, baseInput } from "../../planningHarness";
 
-describe("log replay notes plan", () => {
+const LOG_PATH =
+  process.env.MITII_REPLAY_LOG_1633 ??
+  "/Users/codewithshinde/Applications/My-mitii-desktop/projects/mitii-bench--2b5cbfb0087591d7/logs/11-29-2026-16-33-thread_mx2f1p6v_695ti-model-io.jsonl";
+
+describe.skipIf(!existsSync(LOG_PATH))("log replay notes plan", () => {
   it("accepts the real model draft from the suspended session log", async () => {
-    const lines = readFileSync(
-      "/Users/codewithshinde/Applications/My-mitii-desktop/projects/mitii-bench--2b5cbfb0087591d7/logs/11-29-2026-16-33-thread_mx2f1p6v_695ti-model-io.jsonl",
-      "utf8",
-    )
+    const lines = readFileSync(LOG_PATH, "utf8")
       .trim()
       .split("\n");
     const draftContent = JSON.parse(lines[5]!).content as string;
@@ -92,10 +93,7 @@ describe("log replay notes plan", () => {
   });
 
   it("accepts the log draft with the full discovery brief from the session", async () => {
-    const lines = readFileSync(
-      "/Users/codewithshinde/Applications/My-mitii-desktop/projects/mitii-bench--2b5cbfb0087591d7/logs/11-29-2026-16-33-thread_mx2f1p6v_695ti-model-io.jsonl",
-      "utf8",
-    )
+    const lines = readFileSync(LOG_PATH, "utf8")
       .trim()
       .split("\n");
     const draftContent = JSON.parse(lines[5]!).content as string;

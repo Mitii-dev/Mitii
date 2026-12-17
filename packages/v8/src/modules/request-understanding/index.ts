@@ -63,11 +63,6 @@ export type {
   RuleIntentClassifierPort,
   LlmIntentClassifierPort,
 } from "./ports/IntentClassifierPorts";
-export {
-  RuleIntentClassifier,
-  LlmIntentClassifier,
-} from "./adapters";
-
 
 export {
   extractPrimaryUserMessage,
