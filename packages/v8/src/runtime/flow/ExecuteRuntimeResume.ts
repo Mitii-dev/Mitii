@@ -17,9 +17,9 @@ import {
   resumePlanDecision,
   type ResumePlan,
 } from "../helpers/gates";
-import { applyClearContextOnBuild } from "../helpers/build/ApplyClearContextOnBuild";
-import { checkPlanFreshness } from "../helpers/build/CheckPlanFreshness";
-import { buildPlanFingerprint } from "../helpers/build/CheckPlanFreshness";
+import { applyClearContextOnBuild } from "../helpers/plan-build/ApplyClearContextOnBuild";
+import { checkPlanFreshness } from "../helpers/plan-build/CheckPlanFreshness";
+import { buildPlanFingerprint } from "../helpers/plan-build/CheckPlanFreshness";
 import { readStoreSnapshotFromCheckpoint } from "../helpers/checkpoint/ReadStoreSnapshotFromCheckpoint";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import { steerPlanArtifact } from "../helpers/plan";

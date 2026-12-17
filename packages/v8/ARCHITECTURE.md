@@ -76,9 +76,10 @@ Dependency direction: `apps → @mitii/host → @mitii/sdk → @mitii/v8`.
 
 Dependency direction MUST remain `apps -> host -> sdk -> v8` (apps may also import sdk/v8 types carefully). V8 MUST NOT import host or SDK packages.
 
-Runtime orchestration belongs to `packages/v8/src/engine/v8-engine/`. Tool execution
-belongs to the tool-runtime engine package path. Business facades remain under
-`modules/`.
+Runtime orchestration belongs to `packages/v8/src/runtime/`. Tool execution
+belongs to `packages/v8/src/tool-runtime/`. Business facades remain under
+`modules/`. Hosts start, resume, restore, and list restore points through
+`composeAgentEngine`.
 
 ## 4. Stable public modules
 
@@ -91,9 +92,9 @@ belongs to the tool-runtime engine package path. Business facades remain under
 | `decision-policy` | Envelope + understanding + mode + state capability -> execution decision | Route, planning depth, plan gate, context need, tool grant, approval and verification policy | Executing decisions |
 | `prompt-construction` | Decision + context + conversation + selected instructions -> model request | Total budget allocation, serialization, compaction, provenance, omission report | Retrieval or model invocation |
 | `model-gateway` | Model invocation -> model-event stream | Provider selection, capability negotiation, normalized streaming, usage, retry classification | Tool execution or run policy |
-| `tool-runtime` | Authorized tool call -> tool result | Tool catalog, schema validation, permissions, path/command/network enforcement, timeout, audit, mutation transaction | Choosing the task route |
+| `tool-runtime` | Authorized tool call -> tool result | Tool catalog, schema validation, permissions, path/command/network enforcement, timeout, audit, mutation transaction. Lives at `src/tool-runtime/` | Choosing the task route |
 | `verification` | Change/result + state + policy -> verification result | Affected-project selection, applicable checks, diagnostics/diff evidence, completion recommendation | Direct shell bypass |
-| `v8-engine` | Start/resume request -> run handle | State machine, sequencing, model/tool loop, cancellation, suspension/resume, checkpoints, events, terminal result | Internals owned by other modules |
+| `runtime` | Start/resume/restore request -> run handle | State machine, sequencing, model/tool loop, cancellation, suspension/resume, checkpoints, restore points, events, terminal result | Internals owned by other modules |
 | `skills` | Task evidence + budget -> selected instructions | Selection, conflicts, provenance, instruction budgeting | General prompt construction |
 | `memory` | Scoped query/commit -> memory result | Retrieval, relevance, retention, provenance, privacy | Run orchestration |
 | `planning` | Task evidence + decision depth (+ optional skills/process hints) -> `PlanArtifact` | Dimension-driven plan drafting, validation, compaction, serialization | Route authority, tool execution, hard-coded plan types |

@@ -3,7 +3,7 @@
  */
 
 import type { PlanArtifact } from "../../../modules/planning";
-import { buildPlanFingerprint } from "../build/CheckPlanFreshness";
+import { buildPlanFingerprint } from "../plan-build/CheckPlanFreshness";
 import {
   buildPlanContentFingerprint,
   buildPlanFingerprintWithContent,
