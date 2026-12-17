@@ -67,7 +67,8 @@ describe("savePlanToWorkspace", () => {
       id: "abc123",
       now: new Date("2026-01-15T12:00:00"),
     });
-    expect(saved.markdownRelativePath).toMatch(/\.mitii\/plans\/.+\.md$/);
+    expect(saved.relativePath).toMatch(/^\.mitii\/plans\/.+\.json$/);
+    expect(saved.markdownRelativePath).toMatch(/^\.mitii\/plans\/.+\.md$/);
     const md = readFileSync(saved.markdownPath, "utf8");
     expect(md).toContain("# Add notes");
     expect(md).toContain("Write the feature");
@@ -94,6 +95,26 @@ describe("savePlanToWorkspace", () => {
     expect(second.relativePath).toBe(first.relativePath);
     const md = readFileSync(second.markdownPath, "utf8");
     expect(md).toContain("# Add notes and edit");
+  });
+
+  it("normalizes Windows-style existingMarkdownRelativePath when refining", () => {
+    const root = mkdtempSync(join(tmpdir(), "mitii-plan-"));
+    roots.push(root);
+    const first = savePlanToWorkspace({
+      workspaceRoot: root,
+      plan: samplePlan("Add notes"),
+      source: "plan_mode",
+      id: "abc123",
+      now: new Date("2026-01-15T12:00:00"),
+    });
+    const second = savePlanToWorkspace({
+      workspaceRoot: root,
+      plan: samplePlan("Add notes and edit"),
+      source: "plan_mode",
+      existingMarkdownRelativePath: first.markdownRelativePath.replace(/\//g, "\\"),
+    });
+    expect(second.markdownRelativePath).toBe(first.markdownRelativePath);
+    expect(second.relativePath).toBe(first.relativePath);
   });
 
   it("mints a new file when the next objective is a different plan", () => {

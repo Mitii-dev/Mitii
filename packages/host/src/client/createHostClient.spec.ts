@@ -44,7 +44,8 @@ const llm = () => ({
   runLlm: new EchoLlmPort(),
 });
 
-describe('createHostClient', () => {
+// Cold-starts native sqlite, tree-sitter WASM, and sandbox/PATH probes on Windows CI.
+describe('createHostClient', { timeout: 30_000 }, () => {
   let root: string;
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'mitii-host-client-'));

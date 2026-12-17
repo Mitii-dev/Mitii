@@ -46,7 +46,7 @@ describe("v8 runtime layout (rewrite P0)", () => {
   it("keeps runtime skeleton TypeScript files small and VerbNoun-shaped", () => {
     const offenders: string[] = [];
     for (const file of listTypeScriptFiles(runtimeRoot)) {
-      if (file.includes("/tests/")) continue;
+      if (toRepoPath(file).includes("/tests/")) continue;
       const lines = readFileSync(file, "utf8").split(/\r?\n/).length;
       if (lines > MAX_RUNTIME_SKELETON_LINES) {
         offenders.push(`${toRepoPath(file)}:${lines}`);
@@ -156,7 +156,7 @@ describe("v8 runtime layout (rewrite P0)", () => {
     walk(v8SrcRoot);
     expect(legacyDirs).toEqual([]);
     for (const file of listTypeScriptFiles(runtimeRoot)) {
-      if (file.includes("/tests/")) continue;
+      if (toRepoPath(file).includes("/tests/")) continue;
       const text = readFileSync(file, "utf8");
       if (/engine\/v8-engine|\/legacy\//.test(text)) {
         violations.push(toRepoPath(file));
