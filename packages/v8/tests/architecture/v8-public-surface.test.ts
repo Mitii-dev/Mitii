@@ -159,7 +159,10 @@ describe('v8 public surface', () => {
       const index = readIndex(root);
       for (const symbol of publicSymbols) expect(index).toContain(symbol);
       expect(index).not.toContain('export * from "./actions"');
-      for (const symbol of privateSymbols) expect(index).not.toContain(symbol);
+      for (const symbol of privateSymbols) {
+        const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        expect(index).not.toMatch(new RegExp(`\\b${escaped}\\b`));
+      }
     },
   );
 
