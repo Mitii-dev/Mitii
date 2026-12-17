@@ -138,13 +138,13 @@ describe("soft rails + cancel", () => {
 
   it("turn loop respects cancel flag", async () => {
     const result = await runThroughTurnLoop({
-      start: { message: "refactor packages/v8/src/runtime please" },
+      start: { message: "fix the typo in src/a.ts" },
       mode: "agent",
       runId: "cancel-1",
     });
     result.store.requestCancel();
     const again = await runThroughTurnLoop({
-      start: { message: "refactor packages/v8/src/runtime please" },
+      start: { message: "fix the typo in src/a.ts" },
       mode: "agent",
       runId: "cancel-2",
       simulatedToolCalls: [{ toolId: "apply_patch", effect: "mutate" }],

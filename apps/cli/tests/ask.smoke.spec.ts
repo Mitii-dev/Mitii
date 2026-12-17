@@ -42,7 +42,7 @@ describe('CLI ask smoke', () => {
         result: { status: string; route?: string; answer?: string };
       };
       expect(payload.result.status).toBe('completed');
-      expect(payload.result.route).toBe('direct_answer');
+      expect(payload.result.route).toBe('repository_answer');
       expect(payload.result.answer).toContain('Echo:');
       // Full session JSONL is enabled by default; path is suppressed for --json.
       expect(errChunks.join('')).not.toMatch(/\[mitii\] log=/);

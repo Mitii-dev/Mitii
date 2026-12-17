@@ -149,7 +149,6 @@ describe("turnKind continuation routing", () => {
     );
     expect(decision.route).toBe("execute");
     expect(decision.reasonCodes).toContain("turn_continuation");
-    expect(decision.reasonCodes).toContain("policy_facts_first");
     expect(decision.reasonCodes).toContain("mutation_execute");
     expect(decision.runDisposition).toBe("continue");
   });

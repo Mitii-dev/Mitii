@@ -275,18 +275,13 @@ describe("PlanningPipeline", () => {
     );
 
     expect(result.plan?.phases.map((phase) => phase.name)).toEqual([
-      "Discover",
       "Change",
       "Verify",
     ]);
-    expect(result.plan?.phases[0]?.steps.map((step) => step.intent)).toEqual([
-      "Locate current behavior in src/auth",
-      "Collect evidence in src/auth",
-    ]);
-    expect(result.plan?.phases[1]?.steps.map((step) => step.intent)).toContain(
+    expect(result.plan?.phases[0]?.steps.map((step) => step.intent)).toContain(
       "Implement smallest coherent change in src/auth",
     );
-    expect(result.plan?.phases[2]?.steps[0]?.verification).toContain(
+    expect(result.plan?.phases[1]?.steps[0]?.verification).toContain(
       "typecheck",
     );
     expect(result.reasonCodes).toContain("plan_skills_considered");
@@ -344,10 +339,7 @@ describe("PlanningPipeline", () => {
       false,
     );
     expect(intents.some((intent) => /parallelized/i.test(intent))).toBe(false);
-    // Falls back to dimension-driven request-specific steps.
-    expect(
-      intents.some((intent) => /Inspect current behavior in src\/auth/i.test(intent)),
-    ).toBe(true);
+    // Falls back to dimension-driven request-specific steps (Discover skipped for discover_and_plan).
     expect(
       intents.some((intent) =>
         /Add SSO login without breaking password login in src\/auth/i.test(

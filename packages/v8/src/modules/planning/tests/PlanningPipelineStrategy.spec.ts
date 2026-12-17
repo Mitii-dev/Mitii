@@ -361,9 +361,10 @@ describe("PlanningPipeline strategy and impact", () => {
 
     expect(result.strategy?.strategy).not.toBe("follow_evidence");
     expect(result.reasonCodes).toContain("plan_strategy_rules");
-    expect(result.plan?.phases.map((phase) => phase.name)).toContain(
-      "Discover",
-    );
+    expect(result.plan?.phases.map((phase) => phase.name)).toEqual([
+      "Change",
+      "Verify",
+    ]);
   });
 
   it("serializes plan for prompt and answer", async () => {
@@ -431,7 +432,20 @@ describe("PlanningPipeline strategy and impact", () => {
 
   it("infers discover_and_plan when a Discover phase is present", async () => {
     const result = await pipeline.plan(baseInput());
-    const inferred = inferPlanStrategyFromArtifact(result.plan!);
+    const withDiscover = {
+      ...result.plan!,
+      phases: [
+        {
+          id: "phase-discover",
+          name: "Discover",
+          purpose: "Inspect repository context",
+          dependencies: [],
+          steps: [],
+        },
+        ...result.plan!.phases,
+      ],
+    };
+    const inferred = inferPlanStrategyFromArtifact(withDiscover);
     expect(inferred.strategy).toBe("discover_and_plan");
     expect(inferred.skipDiscover).toBe(false);
     expect(serializePlanForPrompt(result.plan!, inferred)).toContain(

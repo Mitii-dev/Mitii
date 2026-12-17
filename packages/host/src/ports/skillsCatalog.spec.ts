@@ -431,15 +431,15 @@ Full body.
     });
 
     expect(result.status).toBe('selected');
-    // conflictGroup "planning": medium-planning (200) outranks
-    // planning-and-task-breakdown (190) and planning-default (180).
+    // conflictGroup "planning": planning-default has alwaysApply: true, so it
+    // wins over non-alwaysApply medium-planning and planning-and-task-breakdown.
     expect(result.instructions.map((skill) => skill.id)).toEqual(
-      expect.arrayContaining(['medium-planning']),
+      expect.arrayContaining(['planning-default']),
     );
     expect(
-      result.instructions.find((skill) => skill.id === 'medium-planning')
+      result.instructions.find((skill) => skill.id === 'planning-default')
         ?.content,
-    ).toContain('# Planning');
+    ).toContain('# Agent Discovery');
     expect(result.instructions.map((skill) => skill.id)).not.toContain(
       'planning-and-task-breakdown',
     );

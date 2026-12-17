@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { coerceDiscoveredPlanDraft } from "../../../adapters/llm/coerceDiscoveredPlanDraft";
 import { discoveredPlanDraftSchema } from "../../../contracts";
 import { parseLastJsonObject } from "../../../adapters/llm/modelJson";
 
-describe("18-03 single-object draft", () => {
+describe.skipIf(!existsSync("/tmp/snap1803.json"))("18-03 single-object draft", () => {
   it("splits prose actionSummary Change/Verify rows into multiple steps", () => {
     const raw = JSON.parse(readFileSync("/tmp/snap1803.json", "utf8"));
     const draft = coerceDiscoveredPlanDraft(raw);

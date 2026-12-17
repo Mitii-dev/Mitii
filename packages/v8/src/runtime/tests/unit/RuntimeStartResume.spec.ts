@@ -4,16 +4,15 @@ import { composeRuntime } from "../../adapters/compose/ComposeRuntime";
 import { adaptAgentStartMessage } from "../../helpers/adapt/AdaptAgentStartMessage";
 
 describe("RuntimePipeline.start / resume", () => {
-  it("agent thin asks do not hollow-clarify via start facade", async () => {
+  it("agent context-free thin asks suspend for clarification after hollow plan", async () => {
     const runtime = composeRuntime();
     const result = await runtime.start({
       start: { message: "fix it" },
       mode: "agent",
       runId: "rs-1",
     });
-    expect(result.gateKind).not.toBe("clarification_required");
-    expect(result.status).not.toBe("suspended");
-    expect(result.reasonCodes).toContain("runtime_start_completed");
+    expect(result.gateKind).toBe("clarification_required");
+    expect(result.status).toBe("suspended");
   });
 
   it("completes ask research shell without verify", async () => {

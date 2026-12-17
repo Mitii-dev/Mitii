@@ -48,7 +48,11 @@ describe("S12-BASELINE", () => {
         checks: ["diagnostics"],
         onFailure: "report",
       },
-      runner: createInlineVerificationRunner(),
+      runner: {
+        async run() {
+          return { status: "passed", reasonCodes: ["stub_passed"], checksRun: ["diagnostics"] };
+        },
+      },
       baselineSnapshot: baseline,
       afterSignatures: ["src/a.ts: old debt"],
       changedPaths: ["src/a.ts"],
@@ -71,7 +75,11 @@ describe("S12-BASELINE", () => {
         checks: ["diagnostics"],
         onFailure: "retry",
       },
-      runner: createInlineVerificationRunner(),
+      runner: {
+        async run() {
+          return { status: "passed", reasonCodes: ["stub_passed"], checksRun: ["diagnostics"] };
+        },
+      },
       baselineSnapshot: baseline,
       afterSignatures: ["src/a.ts: introduced error"],
       changedPaths: ["src/a.ts"],

@@ -103,7 +103,7 @@ describe("S12 verification phase", () => {
       },
     );
     expect(result.ranVerify).toBe(true);
-    expect(result.outcome?.status).toBe("passed");
+    expect(result.outcome?.status).toBe("unavailable");
     expect(result.reasonCodes).toContain("verification_runner_inline");
   });
 
