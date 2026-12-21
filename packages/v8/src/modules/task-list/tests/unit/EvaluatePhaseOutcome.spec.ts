@@ -106,6 +106,29 @@ describe("evaluatePhaseOutcome", () => {
     expect(verdict.acceptedUnchanged).toHaveLength(2);
   });
 
+  it("accepts an unread no-change declaration when mutation evidence already covers the path", () => {
+    const verdict = evaluatePhaseOutcome({
+      item: phase5,
+      claim: complete({
+        unchanged: [
+          { path: "cases/node/old", reason: "moved earlier" },
+          { path: "cases/node/gone", reason: "moved earlier" },
+        ],
+      }),
+      mutations: [
+        { kind: "write", path: "packages/runner/src/cli.js" },
+        { kind: "move", from: "cases/node/old", to: "src/old" },
+        { kind: "delete", path: "cases/node/gone" },
+      ],
+      readPaths: [],
+      commandRuns: [],
+    });
+    expect(verdict).toMatchObject({
+      accepted: true,
+      reasonCode: "outcome_accepted",
+    });
+  });
+
   it("rejects a no-change declaration for a path that was never inspected", () => {
     expect(
       evaluatePhaseOutcome({

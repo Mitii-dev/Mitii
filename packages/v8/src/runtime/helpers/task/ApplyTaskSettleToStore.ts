@@ -38,6 +38,19 @@ export function applyTaskSettleToStore(input: {
   toolId?: string;
   output?: unknown;
 }): string[] {
+  if (
+    input.status === "failed" &&
+    input.effect === "read" &&
+    missingPathInspection(input.output)
+  ) {
+    // Reading a path that no longer exists confirms its absence. That is the
+    // inspection a later "unchanged" declaration needs for a removed file.
+    recordInspectionPaths(
+      input.store,
+      extractChangedPathsFromToolArgs(input.args, input.toolId),
+    );
+  }
+
   if (input.status === "succeeded" && (input.effect === "read" || input.effect === "mutate")) {
     const paths = extractChangedPathsFromToolArgs(input.args, input.toolId);
     const mutations =
@@ -107,6 +120,33 @@ export function applyTaskSettleToStore(input: {
   });
   persistSettleResult(input.store, result);
   return result.reasonCodes;
+}
+
+function missingPathInspection(output: unknown): boolean {
+  if (output === undefined || output === null) return false;
+  const text = typeof output === "string" ? output : JSON.stringify(output);
+  return /does not exist|ENOENT|no such file or directory/i.test(text);
+}
+
+function recordInspectionPaths(
+  store: {
+    getSlice: <T>(key: string) => T | undefined;
+    setSlice: (key: string, value: unknown) => void;
+  },
+  paths: string[],
+): void {
+  if (paths.length === 0) return;
+  const prior =
+    store.getSlice<ActiveTaskEvidence>("activeTaskEvidence") ?? {
+      read: [],
+      written: [],
+      mutations: [],
+      commands: [],
+    };
+  store.setSlice("activeTaskEvidence", {
+    ...prior,
+    read: [...new Set([...(prior.read ?? []), ...paths])].slice(-32),
+  });
 }
 
 type CommandRun = {

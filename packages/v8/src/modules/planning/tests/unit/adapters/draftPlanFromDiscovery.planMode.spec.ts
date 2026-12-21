@@ -85,9 +85,48 @@ describe("draftPlanFromDiscovery plan mode", () => {
     if (!result.ok) return;
     expect(result.draft.steps.length).toBeGreaterThanOrEqual(2);
     expect(result.draft.steps[0]?.intent).toContain("notes create");
-    expect(requests[0]?.maximumOutputTokens).toBeGreaterThanOrEqual(32_000);
+    expect(requests[0]?.maximumOutputTokens).toBe(12_000);
     expect(requests[1]?.system).toMatch(/CONTINUE|updating plan\.md/i);
     expect(requests[1]?.system).not.toMatch(/Max 8 steps/i);
+  });
+
+  it("keeps the completed first draft when the quality retry is truncated", async () => {
+    const unreadyFirst = {
+      objective: "Completed first draft",
+      steps: [
+        {
+          phaseHint: "change" as const,
+          intent: "First draft change without verify",
+          actionSummary: "Update notes/create.ts",
+          targetRefs: ["notes/create.ts"],
+          expectedOutcome: "Create endpoint exists",
+        },
+      ],
+    };
+    const truncatedPartial = {
+      objective: "Partial quality retry",
+      steps: [
+        {
+          phaseHint: "verify" as const,
+          intent: "Lone verify fragment from truncated output",
+          actionSummary: "Check notes",
+          targetRefs: ["notes/"],
+          expectedOutcome: "Fragment",
+        },
+      ],
+    };
+    const llm = fakeLlm([
+      { content: JSON.stringify(unreadyFirst), finishReason: "stop" },
+      { content: JSON.stringify(truncatedPartial), finishReason: "length" },
+    ]);
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({ mode: "plan", discoveryBrief }),
+      discoveryBrief,
+      llm,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.draft.steps[0]?.intent).toContain("First draft change");
   });
 
   it("falls back to a schema-valid partial when retry also fails", async () => {
@@ -131,7 +170,7 @@ describe("draftPlanFromDiscovery plan mode", () => {
       llm: llm as never,
     });
     expect(result.ok).toBe(true);
-    expect(requests[0]?.maximumOutputTokens).toBeGreaterThanOrEqual(32_000);
+    expect(requests[0]?.maximumOutputTokens).toBe(12_000);
   });
 
   it("rejects truncated drafts in agent mode without accepting the partial", async () => {

@@ -67,6 +67,25 @@ describe('createHostLlmPorts', () => {
       expect(ports.runLlm.capabilities.contextWindowTokens).toBe(64_000);
     });
 
+    it('advertises a known model-family output limit as an explicit capability', () => {
+      const ports = createHostLlmPorts({
+        type: 'openai-compatible',
+        preset: 'deepseek',
+        model: 'deepseek-chat',
+        apiKey: 'sk-test',
+      });
+      expect(ports.runLlm.capabilities.maximumOutputTokens).toBe(8_192);
+    });
+
+    it('leaves the soft output default for models without a known output limit', () => {
+      const ports = createHostLlmPorts({
+        type: 'openai-compatible',
+        model: 'qwen4-35b-a3b',
+      });
+      expect(ports.runLlm.capabilities.contextWindowTokens).toBe(32_768);
+      expect(ports.runLlm.capabilities.maximumOutputTokens).toBe(8_192);
+    });
+
     it('keeps the 32k last resort for unknown openai-compatible models', () => {
       const ports = createHostLlmPorts({
         type: 'openai-compatible',

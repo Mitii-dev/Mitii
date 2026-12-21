@@ -30,9 +30,10 @@ export type DraftPlanFromDiscoveryResult =
 const AGENT_DRAFT_MAX_OUTPUT_TOKENS = 2_000;
 /**
  * Plan mode treats `.mitii/plans/*.md` as a growing artifact — room for a full
- * Change+Verify draft. Soft window budgets must not force a short plan.
+ * Change+Verify draft. 12,000 leaves room above completed drafts of about
+ * 5,000 to 8,400 tokens without allowing a response as large as the context.
  */
-const PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS = 32_000;
+const PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS = 12_000;
 const READY_PROGRESS_BAR = 75;
 
 const EXTEND_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
@@ -230,7 +231,16 @@ export async function draftPlanFromDiscovery(params: {
           ),
         });
         const qualityDraft = tryParseDraft(qualityRetry.text);
-        if (
+        if (qualityRetry.truncated) {
+          // A length-cut quality retry is partial. Keep the completed first
+          // draft unless the partial retry itself is ready to ship.
+          if (
+            qualityDraft &&
+            isDiscoveredPlanDraftReady(qualityDraft, params.input).ok
+          ) {
+            workingDraft = qualityDraft;
+          }
+        } else if (
           qualityDraft &&
           isDiscoveredPlanDraftReady(qualityDraft, params.input).ok
         ) {

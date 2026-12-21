@@ -108,6 +108,11 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
   private readonly initialBackoffMs: number;
   private readonly maxBackoffMs: number;
   private readonly requestTimeoutMs: number | undefined;
+  /**
+   * True when the host or a model-family limit set maximumOutputTokens.
+   * An unset value is the soft default of 25% of the context window.
+   */
+  private readonly outputLimitExplicit: boolean;
   private readonly sleepImpl: (
     ms: number,
     signal?: AbortSignal,
@@ -146,6 +151,10 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
         ? config.requestTimeoutMs
         : undefined;
     this.sleepImpl = config.sleepImpl ?? defaultSleep;
+
+    this.outputLimitExplicit =
+      typeof config.capabilities?.maximumOutputTokens === "number" &&
+      config.capabilities.maximumOutputTokens > 0;
 
     this.capabilities = new ModelCapabilityResolver().resolve({
       modelId: config.model,
@@ -299,6 +308,51 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
     if (level) body.reasoning_effort = level;
   }
 
+  /**
+   * Output limit sent as max_tokens.
+   *
+   * An explicit provider limit is a hard ceiling. When the capability is only
+   * the soft default (25% of the window), a plan-draft request of at most
+   * 12,000 tokens may exceed that default, within the context left after the
+   * prompt. Larger requests keep the soft default.
+   */
+  private resolveMaxTokens(request: ModelRequest): number {
+    const requested = request.maximumOutputTokens ?? 0;
+    const capability = this.capabilities.maximumOutputTokens;
+    const clamped = Math.min(requested, capability);
+    const planDraftAllowance = 12_000;
+    if (
+      this.outputLimitExplicit ||
+      requested <= capability ||
+      requested > planDraftAllowance
+    ) {
+      // Never send more than the advertised provider max — leftover-context
+      // clamping can otherwise overshoot and get a 400 from Ollama/DeepSeek.
+      return clamped;
+    }
+
+    const promptText = JSON.stringify({
+      messages: request.messages,
+      tools: request.tools ?? [],
+      responseFormat: request.responseFormat ?? null,
+    });
+    const inputTokens = approximateTokenCount(promptText);
+    const reserve = 256;
+    const remaining = Math.max(
+      1,
+      this.capabilities.contextWindowTokens - inputTokens - reserve,
+    );
+    return Math.max(
+      1,
+      Math.min(
+        requested,
+        planDraftAllowance,
+        remaining,
+        this.capabilities.contextWindowTokens,
+      ),
+    );
+  }
+
   private buildBody(
     request: ModelRequest,
     stream: boolean,
@@ -319,12 +373,7 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
     }
 
     if (request.maximumOutputTokens !== undefined) {
-      // Never send more than the advertised provider max — leftover-context
-      // clamping can otherwise overshoot and get a 400 from Ollama/DeepSeek.
-      body.max_tokens = Math.min(
-        request.maximumOutputTokens,
-        this.capabilities.maximumOutputTokens,
-      );
+      body.max_tokens = this.resolveMaxTokens(request);
     }
 
     if (

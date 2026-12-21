@@ -291,6 +291,14 @@ async function resolveSuspension(
       suspension.clarificationPrompt ??
       suspension.rationale ??
       'Clarification required';
+    const unattended =
+      options.start.origin === 'automation' || options.start.origin === 'api';
+    if (!options.autoClarify && unattended) {
+      options.io.writeStderr(
+        `[mitii] unattended run stopped: clarification required (${promptText})\n`,
+      );
+      return 'stop';
+    }
     const answer =
       options.autoClarify ??
       (await options.io.prompt(`${promptText}\n> `));

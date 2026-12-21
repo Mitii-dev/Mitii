@@ -117,6 +117,45 @@ describe("gatesAfterPlan", () => {
     expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
   });
 
+  it("unattended agent route=plan keeps hollow-plan clarification for a clean stop", async () => {
+    const store = StoreManager.create("gap-auto-hollow");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_quality_failed" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Thin objective only",
+      phases: [],
+    });
+
+    const ctx: StepContext = {
+      input: {
+        message: "restructure",
+        runId: "gap-auto-hollow",
+        origin: "automation",
+      },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.status).toBe("suspended");
+    expect(result?.kind).toBe("clarification_required");
+    expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
+    expect(result?.reasonCodes).not.toContain(
+      "gate_hollow_unattended_plan_approval",
+    );
+  });
+
   it("plan mode does not offer Build when hollowCheck fails", async () => {
     const store = StoreManager.create("gap-2");
     store.setSlice("decision", {

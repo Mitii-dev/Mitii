@@ -166,6 +166,66 @@ describe("recordPhaseOutcome", () => {
     expect(JSON.stringify(notes)).toContain("removed in an earlier phase");
   });
 
+  it("counts a failed read of a removed path as inspection of that path", () => {
+    const store = storeWithDesk();
+    applyTaskSettleToStore({
+      store,
+      args: { path: "src/cli.js", patches: [{ path: "src/cli.js" }] },
+      effect: "mutate",
+      status: "succeeded",
+      toolId: "apply_patch",
+    });
+    for (const path of ["cases/node/old", "cases/node/gone"]) {
+      applyTaskSettleToStore({
+        store,
+        args: { path },
+        effect: "read",
+        status: "failed",
+        toolId: "read_file",
+        output: {
+          issues: [`Path does not exist or cannot be resolved: "${path}".`],
+        },
+      });
+    }
+    const result = recordPhaseOutcome({
+      store,
+      args: {
+        outcome: "complete",
+        summary: "legacy paths already removed",
+        unchanged: [
+          { path: "cases/node/old", reason: "already removed" },
+          { path: "cases/node/gone", reason: "already removed" },
+        ],
+      },
+    });
+    expect(result).toMatchObject({ ok: true, settled: true });
+    expect(statusOf(store, "phase-5")).toBe("done");
+  });
+
+  it("does not treat an unrelated failed read as inspection of a missing path", () => {
+    const store = storeWithDesk();
+    applyTaskSettleToStore({
+      store,
+      args: { path: "cases/node/old" },
+      effect: "read",
+      status: "failed",
+      toolId: "read_file",
+      output: { issues: ["Permission denied"] },
+    });
+    const result = recordPhaseOutcome({
+      store,
+      args: {
+        outcome: "complete",
+        summary: "unchanged",
+        unchanged: [{ path: "cases/node/old", reason: "already removed" }],
+      },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      reasonCode: "outcome_rejected_unchanged_unread",
+    });
+  });
+
   it("blocked claim marks the row blocked and records the blocker", () => {
     const store = storeWithDesk();
     const result = recordPhaseOutcome({

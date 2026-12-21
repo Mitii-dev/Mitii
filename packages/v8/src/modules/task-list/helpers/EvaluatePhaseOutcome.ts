@@ -160,7 +160,12 @@ export function evaluatePhaseOutcome(
         declaration.path,
       ]);
     }
-    if (!pathInspected(declaration.path, input.readPaths)) {
+    // A path the campaign already changed has mutation evidence, so an
+    // unchanged declaration for it does not also need a separate read.
+    if (
+      !pathInspected(declaration.path, input.readPaths) &&
+      !writeTargetSatisfiedByMutations(declaration.path, input.mutations)
+    ) {
       return reject("outcome_rejected_unchanged_unread", [declaration.path]);
     }
     accepted.push(declaration);

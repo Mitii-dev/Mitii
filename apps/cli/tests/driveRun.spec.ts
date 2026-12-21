@@ -325,6 +325,57 @@ describe('CLI driveRun', () => {
     });
   });
 
+  it('does not prompt an unattended run for clarification and exits nonzero', async () => {
+    const suspended: AgentRunResult = {
+      schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+      runId: 'run_auto_clarify',
+      requestId: 'req_auto_clarify',
+      status: 'suspended',
+      reasonCodes: ['gate_clarify_hollow_plan'],
+      warnings: [],
+      usage: { modelCalls: 0, toolCalls: 0, loopIterations: 0 },
+      durationMs: 1,
+      suspension: {
+        kind: 'clarification_required',
+        rationale: 'Plan needed before building.',
+        clarificationPrompt: 'Plan needed before building.',
+        clarifyOrigin: 'hollow_plan',
+      },
+    };
+    let promptCalls = 0;
+    const fakeRun: MitiiRun = {
+      runId: 'run_auto_clarify',
+      events: (async function* (): AsyncGenerator<RunEvent> {})(),
+      result: Promise.resolve(suspended),
+      cancel: () => undefined,
+    };
+    const client = {
+      start: () => fakeRun,
+      resume: () => fakeRun,
+    } as unknown as MitiiClient;
+    const io = memoryIo();
+    io.prompt = async () => {
+      promptCalls += 1;
+      return '';
+    };
+
+    const outcome = await driveRun({
+      client,
+      start: {
+        prompt: 'Restructure',
+        mode: 'agent',
+        origin: 'automation',
+      },
+      autoApproval: 'approved',
+      io,
+    });
+
+    expect(promptCalls).toBe(0);
+    expect(outcome.result.status).toBe('suspended');
+    expect(outcome.exitCode).toBe(4);
+    expect(io.stderr.join('')).not.toContain('Plan needed before building.\n>');
+  });
+
   it('withAutoApprovalPolicy keeps explicit host values and ignores non-approve runs', () => {
     const explicit = { approvalMode: 'when_required', planApproval: 'policy' };
     expect(withAutoApprovalPolicy(explicit, 'approved')).toEqual(explicit);

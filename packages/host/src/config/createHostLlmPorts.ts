@@ -7,7 +7,11 @@ import {
   type ModelCapabilities,
 } from '@mitii/v8';
 
-import { resolveEffectiveContextWindow } from './resolveEffectiveContextWindow.js';
+import {
+  clampMaximumOutputTokensToContext,
+  inferMaximumOutputTokensFromModelId,
+  resolveEffectiveContextWindow,
+} from './resolveEffectiveContextWindow.js';
 import {
   getProviderPreset,
   isHostProviderType,
@@ -68,12 +72,26 @@ export function createHostLlmPorts(
   const presetCapabilities = preset?.defaultCapabilities ?? {};
   // Hosts that omit the window must not silently inherit the adapter default
   // (32_768): infer it from the model family / provider like every other host.
+  const contextWindowTokens =
+    input.capabilities?.contextWindowTokens ??
+    resolveEffectiveContextWindow(0, model, type);
+  const inferredMaximumOutputTokens = inferMaximumOutputTokensFromModelId(model);
   const capabilities = {
     ...presetCapabilities,
     ...input.capabilities,
-    contextWindowTokens:
-      input.capabilities?.contextWindowTokens ??
-      resolveEffectiveContextWindow(0, model, type),
+    contextWindowTokens,
+    // Known provider hard limits stay explicit so request clamping honors them.
+    // Models without a known limit keep the gateway's soft output default.
+    ...(input.capabilities?.maximumOutputTokens
+      ? {}
+      : inferredMaximumOutputTokens
+        ? {
+            maximumOutputTokens: clampMaximumOutputTokensToContext(
+              inferredMaximumOutputTokens,
+              contextWindowTokens,
+            ),
+          }
+        : {}),
   };
   const shared = {
     model,
