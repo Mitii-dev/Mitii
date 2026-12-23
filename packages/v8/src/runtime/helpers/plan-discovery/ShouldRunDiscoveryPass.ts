@@ -31,8 +31,8 @@ export function shouldRunDiscoveryPass(
   if (input.planningDepth === "visible") {
     return { run: true, reasonCodes: ["discovery_required_visible"] };
   }
-  if (input.planningDepth === "internal" && input.taskSize === "large") {
-    return { run: true, reasonCodes: ["discovery_required_internal_large"] };
+  if (input.planningDepth === "internal") {
+    return { run: true, reasonCodes: ["discovery_required_internal"] };
   }
   return { run: false, reasonCodes: ["discovery_not_required"] };
 }

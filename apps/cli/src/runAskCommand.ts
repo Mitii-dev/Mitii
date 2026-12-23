@@ -40,6 +40,15 @@ import {
 import { loadMitiiHostConfig } from './config.js';
 import { resolveCliLoopPolicyThresholds } from './loopPolicy.js';
 import { resolveRunWallTimeMs } from './runTimeout.js';
+
+function resolveForcePlanningDepth(
+  flag?: 'none' | 'internal' | 'visible',
+): 'none' | 'internal' | 'visible' | undefined {
+  if (flag) return flag;
+  const env = process.env.MITII_FORCE_PLANNING_DEPTH?.trim();
+  if (env === 'none' || env === 'internal' || env === 'visible') return env;
+  return undefined;
+}
 import {
   persistLatestRepositoryState,
 } from './stateCache.js';
@@ -302,6 +311,7 @@ export async function runAsk(options: {
   noLoopPolicy?: boolean;
   /** Host wall-time budget (seconds); falls back to MITII_RUN_TIMEOUT_SECONDS. */
   timeoutSeconds?: number;
+  forcePlanningDepth?: 'none' | 'internal' | 'visible';
   io?: SessionIo;
   /**
    * Pre-built client for interactive sessions. When set, no new client (and no
@@ -490,6 +500,9 @@ export async function runAsk(options: {
       : {}),
     ...(effectiveMode !== 'ask' && options.taskList
       ? { taskList: options.taskList }
+      : {}),
+    ...(resolveForcePlanningDepth(options.forcePlanningDepth)
+      ? { forcePlanningDepth: resolveForcePlanningDepth(options.forcePlanningDepth) }
       : {}),
   };
 

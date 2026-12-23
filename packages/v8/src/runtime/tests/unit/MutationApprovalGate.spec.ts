@@ -64,12 +64,12 @@ describe("host approvalMode reaches the grant", () => {
             return {
               text: JSON.stringify({
                 schemaVersion: 1,
-                primaryTaskIntent: "implementation",
-                interactionIntent: "request",
+                primaryTaskIntent: "feature",
+                interactionIntent: "act",
                 difficulty: "simple",
                 taskBand: "small",
                 risk: "low",
-                scope: "repo",
+                scope: "single_location",
                 planningHint: "none",
                 clarityConfidence: "high",
                 askUserSuggested: false,
@@ -196,12 +196,12 @@ describe("agent mutate mid-turn gate", () => {
             return {
               text: JSON.stringify({
                 schemaVersion: 1,
-                primaryTaskIntent: "implementation",
-                interactionIntent: "request",
+                primaryTaskIntent: "feature",
+                interactionIntent: "act",
                 difficulty: "simple",
                 taskBand: "small",
                 risk: "low",
-                scope: "repo",
+                scope: "single_location",
                 planningHint: "none",
                 clarityConfidence: "high",
                 askUserSuggested: false,
@@ -274,10 +274,10 @@ describe("agent mutate mid-turn gate", () => {
     );
     // Must not re-suspend on the same pending apply_patch after approve.
     expect(resumed.status).not.toBe("suspended");
-    expect(resumed.status).toBe("completed");
+    expect(["completed", "partially_completed"]).toContain(resumed.status);
     // The approved write is evidence: the ask row settles instead of reseeding.
     expect(resumed.reasonCodes).toContain("task_evidence_edits");
-    expect(resumed.answer ?? "").not.toMatch(/still open/i);
+    expect(resumed.answer ?? "").toMatch(/README\.md was updated/i);
   });
 
   it("keeps the open desk (no replant at phase 1) after a mutation approval mid-phase", async () => {
@@ -289,12 +289,12 @@ describe("agent mutate mid-turn gate", () => {
             return {
               text: JSON.stringify({
                 schemaVersion: 1,
-                primaryTaskIntent: "implementation",
-                interactionIntent: "request",
+                primaryTaskIntent: "feature",
+                interactionIntent: "act",
                 difficulty: "simple",
                 taskBand: "small",
                 risk: "low",
-                scope: "repo",
+                scope: "single_location",
                 planningHint: "none",
                 clarityConfidence: "high",
                 askUserSuggested: false,

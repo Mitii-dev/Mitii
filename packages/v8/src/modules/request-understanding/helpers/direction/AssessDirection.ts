@@ -163,13 +163,6 @@ export function assessDirection(
     })),
   ].slice(0, 12);
 
-  const taskBand =
-    difficulty === "complex"
-      ? "large"
-      : difficulty === "moderate" || planningHint === "medium"
-        ? "medium"
-        : "small";
-
   const scope =
     focus.length === 0
       ? "unknown"
@@ -184,7 +177,7 @@ export function assessDirection(
     interactionIntent,
     primaryTaskIntent,
     difficulty,
-    taskBand,
+    taskBandSource: "default",
     risk,
     scope,
     planningHint,

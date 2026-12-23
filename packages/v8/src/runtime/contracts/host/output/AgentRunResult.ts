@@ -202,6 +202,31 @@ export const agentRunResultSchema = z
     warnings: z.array(z.string()),
     usage: agentRunUsageSchema,
     durationMs: z.number().int().nonnegative(),
+    plateId: z.string().min(1).max(80).optional(),
+    planGate: z.enum(["none", "required_before_execute"]).optional(),
+    taskBand: z.enum(["small", "medium", "large"]).optional(),
+    taskSizeSource: z.enum(["officer", "agent", "tripwire", "default"]).optional(),
+    promotionHistory: z
+      .array(
+        z
+          .object({
+            band: z.enum(["small", "medium", "large"]),
+            source: z.enum(["officer", "agent", "tripwire", "default"]),
+            reason: z.string().min(1).max(200),
+          })
+          .strict(),
+      )
+      .max(8)
+      .optional(),
+    outcomeClass: z
+      .enum([
+        "completed",
+        "model_fault",
+        "runtime_bug",
+        "environment",
+        "budget_exhausted",
+      ])
+      .optional(),
     error: z
       .object({
         code: z.string().min(1),

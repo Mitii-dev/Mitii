@@ -129,7 +129,7 @@ describe("draftPlanFromDiscovery plan mode", () => {
     expect(result.draft.steps[0]?.intent).toContain("First draft change");
   });
 
-  it("falls back to a schema-valid partial when retry also fails", async () => {
+  it("rejects a schema-valid partial when retry also fails", async () => {
     const llm = fakeLlm([
       {
         content: JSON.stringify(richDraft),
@@ -142,9 +142,9 @@ describe("draftPlanFromDiscovery plan mode", () => {
       discoveryBrief,
       llm,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.draft.steps[0]?.intent).toContain("notes create");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.warning).toMatch(/truncated/i);
   });
 
   it("uses the Plan-mode draft budget when Agent seals a visible plan", async () => {
@@ -173,10 +173,44 @@ describe("draftPlanFromDiscovery plan mode", () => {
     expect(requests[0]?.maximumOutputTokens).toBe(12_000);
   });
 
-  it("rejects truncated drafts in agent mode without accepting the partial", async () => {
+  it("retries a truncated internal draft instead of accepting the partial", async () => {
     const llm = fakeLlm([
       {
         content: JSON.stringify(richDraft),
+        finishReason: "length",
+      },
+      {
+        content: JSON.stringify(richDraft),
+        finishReason: "stop",
+      },
+    ]);
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({
+        mode: "agent",
+        route: "execute",
+        planningDepth: "internal",
+        discoveryBrief,
+      }),
+      discoveryBrief,
+      llm,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.draft.steps[0]?.intent).toContain("notes create");
+  });
+
+  it("rejects a truncated internal draft when the retry does not complete", async () => {
+    const llm = fakeLlm([
+      {
+        content: JSON.stringify({
+          ...richDraft,
+          steps: [
+            {
+              ...richDraft.steps[0],
+              intent: "Partial model draft that should be ignored",
+            },
+          ],
+        }),
         finishReason: "length",
       },
     ]);
@@ -191,6 +225,8 @@ describe("draftPlanFromDiscovery plan mode", () => {
       llm,
     });
     expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.warning).toMatch(/truncated/i);
   });
 
   it("improvises once when dig readiness is capped_incomplete", async () => {

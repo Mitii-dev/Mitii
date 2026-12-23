@@ -71,7 +71,7 @@ describe("selectDecisionPlate + anti-nag", () => {
     expect(plate.reasonCodes).toContain("clamp_anti_nag_clarify");
   });
 
-  it("defers vague unclear agent asks to plan instead of hollow-clarifying", () => {
+  it("defers vague unclear agent asks to an internal plan instead of hollow-clarifying", () => {
     const plate = selectDecisionPlate({
       mode: "agent",
       primaryTaskIntent: "unclear",
@@ -81,7 +81,9 @@ describe("selectDecisionPlate + anti-nag", () => {
       difficulty: "simple",
       risk: "low",
     });
-    expect(plate.route).toBe("plan");
+    expect(plate.route).toBe("execute");
+    expect(plate.planningDepth).toBe("internal");
+    expect(plate.planGate).toBe("none");
     expect(plate.reasonCodes).toContain("plate_agent_mode_defers_anti_nag_clarify");
   });
 

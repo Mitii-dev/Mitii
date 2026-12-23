@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { selectDecisionPlate } from "../../plates";
 
 describe("selectDecisionPlate", () => {
-  it("agent defers anti-nag clarify to plan seal when ballot asks", () => {
+  it("agent defers anti-nag clarify to internal plan when size is unknown", () => {
     const plate = selectDecisionPlate({
       mode: "agent",
       primaryTaskIntent: "feature",
@@ -13,8 +13,27 @@ describe("selectDecisionPlate", () => {
       difficulty: "moderate",
       risk: "medium",
     });
+    expect(plate.id).toBe("execute_mutate");
+    expect(plate.planningDepth).toBe("internal");
+    expect(plate.planGate).toBe("none");
+    expect(plate.reasonCodes).toContain(
+      "plate_agent_mode_defers_anti_nag_clarify",
+    );
+  });
+
+  it("agent still seals a visible plan for medium work when anti-nag would ask", () => {
+    const plate = selectDecisionPlate({
+      mode: "agent",
+      primaryTaskIntent: "feature",
+      clarityConfidence: "low",
+      planningHint: "short",
+      askUser: true,
+      difficulty: "moderate",
+      risk: "medium",
+      taskBand: "medium",
+    });
     expect(plate.id).toBe("plan_visible_readonly");
-    expect(plate.grantProfile).toBe("research");
+    expect(plate.planningDepth).toBe("visible");
     expect(plate.reasonCodes).toContain(
       "plate_agent_mode_defers_anti_nag_clarify",
     );

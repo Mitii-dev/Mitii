@@ -6,6 +6,17 @@ import { evaluateGates } from "../../helpers/gates";
 import type { RuntimeVerificationRunnerPort } from "../../ports/RuntimeVerificationRunnerPort";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { StepContext } from "./StepContext";
+import type { PlanArtifact } from "../../../modules/planning";
+import {
+  collectObjectiveVerifyChecks,
+  evaluateObjectiveVerifyChecks,
+  settleEmptyGonePaths,
+} from "../../helpers/verify/ObjectiveVerifyChecks";
+import type { TaskSizeState } from "../../helpers/reliability/RunReliability";
+import {
+  originalAskFromStore,
+  readHostSituationCarry,
+} from "../../helpers/carry/HostSituationCarry";
 
 export interface VerifyFinishSketch {
   ranVerify: boolean;
@@ -123,17 +134,45 @@ export async function verifyFinishAsync(
     }
   }
 
+  const plan = ctx.store.getSlice<PlanArtifact>("planArtifact");
+  const carriedHost = readHostSituationCarry({
+    hostSituationCarry: ctx.store.getSlice("hostSituationCarry"),
+  });
+  const objectiveChecks = collectObjectiveVerifyChecks({
+    message: originalAskFromStore(ctx.store, ctx.input.message),
+    planSteps: plan?.phases.flatMap((item) => item.steps),
+  });
+  const workspaceRoot =
+    opts?.workspaceRoot ?? ctx.input.host?.cwd ?? carriedHost.host?.cwd;
+  settleEmptyGonePaths({ checks: objectiveChecks, workspaceRoot });
+  const objective = evaluateObjectiveVerifyChecks({
+    checks: objectiveChecks,
+    workspaceRoot,
+  });
+  ctx.store.setSlice("objectiveChecks", objective);
+  if (!objective.ok) {
+    const size = ctx.store.getSlice<TaskSizeState>("taskSize");
+    if (size?.band === "small") {
+      ctx.store.setSlice("promotionRequest", {
+        band: "medium",
+        source: "tripwire",
+        reason: "objective_verify_failed",
+      });
+    }
+  }
+
   const sketch: VerifyFinishSketch = {
     ranVerify: true,
     invalidated: shell.invalidated,
-    finished: !phase.returnToLoop && !suspendContinue,
-    returnToLoop: phase.returnToLoop,
+    finished: objective.ok && !phase.returnToLoop && !suspendContinue,
+    returnToLoop: phase.returnToLoop || !objective.ok,
     suspendContinue,
     outcome: phase.outcome,
     reasonCodes: [
       ...shell.reasonCodes,
       ...phase.outcome.reasonCodes,
       ...(suspendContinue ? ["verify_after_gate_continue"] : []),
+      ...(objective.ok ? [] : ["objective_verify_failed"]),
     ],
   };
   ctx.store.setSlice("verifyFinish", sketch);

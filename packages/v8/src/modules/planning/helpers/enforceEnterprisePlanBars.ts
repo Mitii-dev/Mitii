@@ -99,7 +99,9 @@ export function enforceEnterprisePlanBars(params: {
 
 function requiresEnterpriseBars(input: PlanningParsedInput): boolean {
   if (input.mode === "plan") return true;
-  if (input.planningDepth === "visible") return true;
+  if (input.planningDepth === "visible" || input.planningDepth === "internal") {
+    return true;
+  }
   return (
     input.evidence.taskSize === "medium" ||
     input.evidence.taskSize === "large"

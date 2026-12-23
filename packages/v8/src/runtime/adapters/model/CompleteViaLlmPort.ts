@@ -13,6 +13,7 @@ import type {
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
 import { PHASE_OUTCOME_TOOL_DEFINITION } from "../../tools/PhaseOutcomeTool";
+import { REVISE_TASK_SIZE_TOOL_DEFINITION } from "../../tools/ReviseTaskSizeTool";
 
 export type CompleteViaLlmPortOptions = {
   /** Full tool schemas for names offered on the grant surface. */
@@ -195,6 +196,7 @@ function indexToolDefinitions(
   const map = new Map<string, ModelToolDefinition>();
   // Runtime-owned control tools are always resolvable by name.
   map.set(PHASE_OUTCOME_TOOL_DEFINITION.name, PHASE_OUTCOME_TOOL_DEFINITION);
+  map.set(REVISE_TASK_SIZE_TOOL_DEFINITION.name, REVISE_TASK_SIZE_TOOL_DEFINITION);
   for (const def of definitions ?? []) {
     if (def.name) map.set(def.name, def);
   }

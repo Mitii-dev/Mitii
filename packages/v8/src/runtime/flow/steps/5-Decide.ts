@@ -19,6 +19,11 @@ import { captureVerificationBaseline } from "../../helpers/verify/CaptureVerific
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
 import type { StepContext } from "./StepContext";
+import { applyForcedPlanningDepth } from "../../helpers/reliability/ApplyForcedPlanningDepth";
+import {
+  initialTaskSize,
+  type TaskSizeState,
+} from "../../helpers/reliability/RunReliability";
 
 export interface RuntimeVerificationSketch {
   required: boolean;
@@ -82,7 +87,7 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
     ctx.store.getSlice<TaskList>("taskList"),
   );
 
-  const plate = selectDecisionPlate({
+  const selected = selectDecisionPlate({
     mode,
     primaryTaskIntent: assessment.primaryTaskIntent,
     clarityConfidence: clarity,
@@ -91,7 +96,9 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
     risk: assessment.risk,
     difficulty: assessment.difficulty,
     // D8 — plate depth uses taskBand/scope, not planningHint alone.
-    taskBand: assessment.taskBand,
+    // Unknown size is omitted so the plate cannot treat it as small.
+    taskBand:
+      assessment.taskBandSource === "default" ? undefined : assessment.taskBand,
     scope: assessment.scope,
     userQuestions: assessment.userQuestions,
     clarificationQuestions: assessment.clarificationQuestions,
@@ -104,6 +111,30 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
       pack?.history?.endingPosture ?? ctx.input.history?.endingPosture,
     openExecutionChecklist,
   });
+  // Depth only rises in a run. Continue / mutation-approval turns must not
+  // drop an internal plan onto the fast path just because the desk is open.
+  const retainInternal =
+    !ctx.input.forcePlanningDepth &&
+    existing?.route === "execute" &&
+    existing.planningDepth === "internal";
+  const forced = applyForcedPlanningDepth({
+    mode,
+    plate: selected,
+    force:
+      ctx.input.forcePlanningDepth ?? (retainInternal ? "internal" : undefined),
+  });
+  const plate = forced.plate;
+
+  const existingSize = ctx.store.getSlice<TaskSizeState>("taskSize");
+  if (!existingSize) {
+    ctx.store.setSlice(
+      "taskSize",
+      initialTaskSize({
+        taskBand: assessment.taskBand,
+        officerSetBand: assessment.taskBandSource !== "default",
+      }),
+    );
+  }
 
   // S2C: plate `answer` is the live wire route (legacy aliases shimmed elsewhere).
   const wireRoute = plate.route;
@@ -205,6 +236,10 @@ export function decide(ctx: StepContext): RuntimeDecisionSketch {
       isExecute ? "verification_required" : "verification_not_required",
       ...(baselineCode ? [baselineCode] : []),
       "runtime_decide_plate",
+      ...forced.reasonCodes,
+      ...(retainInternal && !ctx.input.forcePlanningDepth
+        ? ["planning_depth_retained_internal"]
+        : []),
     ],
   };
 

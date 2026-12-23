@@ -30,6 +30,7 @@ export function scanCliArgs(argv: string[]): CliArgScanOutcome {
   let setupBaseUrl: string | undefined;
   let loopPolicyJson: string | undefined;
   let timeoutSeconds: number | undefined;
+  let forcePlanningDepth: 'none' | 'internal' | 'visible' | undefined;
   /** Once `connect` is seen, remaining argv (flags included) is channel passthrough. */
   let connectPassthrough: string[] | undefined;
   /** Once `schedule`/`serve`/`events`/`restore`/`recipe` is seen, remaining argv is passthrough. */
@@ -260,6 +261,22 @@ export function scanCliArgs(argv: string[]): CliArgScanOutcome {
       i = taken.next;
       continue;
     }
+    if (arg === '--force-planning-depth') {
+      const taken = takeValue(args, i, '--force-planning-depth');
+      if ('error' in taken) {
+        return { kind: 'early', result: { command: 'error', errorMessage: taken.error, rest: [] } };
+      }
+      if (taken.value !== 'none' && taken.value !== 'internal' && taken.value !== 'visible') {
+        return { kind: 'early', result: {
+          command: 'error',
+          errorMessage: `mitii: --force-planning-depth must be none, internal, or visible (got "${taken.value}")`,
+          rest: [],
+        } };
+      }
+      forcePlanningDepth = taken.value;
+      i = taken.next;
+      continue;
+    }
     if (arg === '--no-loop-policy') {
       flags.add('no-loop-policy');
       continue;
@@ -444,6 +461,7 @@ export function scanCliArgs(argv: string[]): CliArgScanOutcome {
       setupBaseUrl,
       loopPolicyJson,
       timeoutSeconds,
+      forcePlanningDepth,
       connectPassthrough,
       automationPassthrough,
       promptFlag,

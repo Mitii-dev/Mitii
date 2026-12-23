@@ -54,13 +54,7 @@ export function requireClarificationAfterPlan(
   ctx: GateContext,
 ): GateVerdict | undefined {
   if (ctx.hollowPlan) {
-    const visibleAgentPlan =
-      ctx.mode === "agent" &&
-      (ctx.route === "plan" || ctx.planningDepth === "visible");
-    // Internal agent plans continue. Visible / route=plan suspends for repair.
-    if (ctx.mode === "agent" && !visibleAgentPlan) {
-      return undefined;
-    }
+    // Hollow plans never execute. Internal and visible both clarify.
     return {
       action: "suspend",
       kind: "clarification_required",

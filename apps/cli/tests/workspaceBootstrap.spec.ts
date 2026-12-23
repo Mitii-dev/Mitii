@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,6 +35,27 @@ describe('workspaceBootstrap', () => {
       const second = ensureMitiiGitignore(dir);
       expect(second.added).toEqual([]);
       expect(second.skipped.length).toBe(3);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not write tsconfig.json during workspace init', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mitii-tsconfig-'));
+    try {
+      writeFileSync(join(dir, 'tsconfig.json'), '{"strict":true}\n', 'utf8');
+      ensureMitiiWorkspace(dir);
+      expect(readFileSync(join(dir, 'tsconfig.json'), 'utf8')).toBe('{"strict":true}\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not create tsconfig.json when the workspace has none', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mitii-tsconfig-missing-'));
+    try {
+      ensureMitiiWorkspace(dir);
+      expect(existsSync(join(dir, 'tsconfig.json'))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

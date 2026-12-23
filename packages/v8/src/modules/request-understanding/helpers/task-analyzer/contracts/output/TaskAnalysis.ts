@@ -83,7 +83,7 @@ export const TaskAnalysisSchema = z.object({
   recommendsVerification: z.boolean(),
   recommendsTaskClarification: z.boolean(),
   /** Normalized task band for Decision Policy plan-then-finish (later). */
-  taskSize: TaskSizeSchema.default("small"),
+  taskSize: TaskSizeSchema.optional(),
   /** Normalized planning depth hint — not a route. */
   planningHint: PlanningHintSchema.default("none"),
   estimatedFilesAffected: EstimatedFileImpactSchema.optional(),

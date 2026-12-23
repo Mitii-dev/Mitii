@@ -26,6 +26,42 @@ import type {
   WorkspaceSnapshotWarning,
 } from "./types";
 
+interface IncludeScope {
+  files: ReadonlySet<string>;
+  directories: ReadonlySet<string>;
+}
+
+function normalizeRelative(path: string): string {
+  return path.replace(/\\/g, "/").replace(/^\.\/+/, "").replace(/\/+$/, "");
+}
+
+function buildIncludeScope(paths: readonly string[]): IncludeScope {
+  const files = new Set<string>();
+  const directories = new Set<string>();
+  for (const raw of paths) {
+    const path = normalizeRelative(raw);
+    if (!path || path === "." || path.startsWith("../")) continue;
+    files.add(path);
+    const parts = path.split("/");
+    for (let index = 1; index < parts.length; index += 1) {
+      directories.add(parts.slice(0, index).join("/"));
+    }
+  }
+  return { files, directories };
+}
+
+/** Prune the walk to the included files and the directories leading to them. */
+function isOutsideIncludeScope(
+  scope: IncludeScope,
+  relativePath: string,
+  kind: string,
+): boolean {
+  const path = normalizeRelative(relativePath);
+  if (!path || path === ".") return false;
+  if (kind === "directory") return !scope.directories.has(path);
+  return !scope.files.has(path);
+}
+
 export class WorkspaceScanner {
   constructor(
     private readonly walker: BoundedWalker,
@@ -40,7 +76,12 @@ export class WorkspaceScanner {
     const limits = this.resolveLimits(input);
 
     const walkResult = await this.walker.walk(
-      this.buildWalkInput(roots, limits, input.abortSignal),
+      this.buildWalkInput(
+        roots,
+        limits,
+        input.abortSignal,
+        input.includePaths ? buildIncludeScope(input.includePaths) : undefined,
+      ),
     );
 
     const workspaceRoots = this.buildWorkspaceRoots(roots, walkResult);
@@ -116,6 +157,7 @@ export class WorkspaceScanner {
     roots: readonly string[],
     limits: WorkspaceSnapshotLimits,
     abortSignal?: AbortSignal,
+    scope?: IncludeScope,
   ): BoundedWalkInput {
     return {
       roots,
@@ -130,7 +172,10 @@ export class WorkspaceScanner {
 
       followSymbolicLinks: limits.followSymbolicLinks,
 
-      shouldIgnore: (context) => this.ignorePolicy.shouldIgnoreAsync(context),
+      shouldIgnore: (context) =>
+        scope && isOutsideIncludeScope(scope, context.relativePath, context.kind)
+          ? true
+          : this.ignorePolicy.shouldIgnoreAsync(context),
 
       ...(abortSignal
         ? {

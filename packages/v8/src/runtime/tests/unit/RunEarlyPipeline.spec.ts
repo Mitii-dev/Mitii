@@ -23,8 +23,9 @@ describe("runEarlyPipeline", () => {
     expect(pack?.scope.evidence).toBe("focus_only");
     expect(pack?.request.intentCues?.explicitEditLimit).toBe(false);
     expect(pack?.reasonCodes).toContain("scope_focus_not_fence");
-    expect(result.decision.route).toBe("plan");
-    expect(result.decision.grantProfile).toBe("research");
+    expect(result.decision.route).toBe("execute");
+    expect(result.decision.planningDepth).toBe("internal");
+    expect(result.decision.planGate).toBe("none");
   });
 
   it("orients with mutationFence when user says only edit inside a path", async () => {
@@ -50,7 +51,8 @@ describe("runEarlyPipeline", () => {
       mode: "agent",
       runId: "t2",
     });
-    expect(result.decision.route).toBe("plan");
+    expect(result.decision.route).toBe("execute");
+    expect(result.decision.planningDepth).toBe("internal");
     expect(result.decision.route).not.toBe("clarify");
   });
 

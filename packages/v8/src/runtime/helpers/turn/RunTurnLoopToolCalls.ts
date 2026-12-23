@@ -42,8 +42,7 @@ import {
   recordNewWorkspaceRootEntries,
 } from "./ObserveWorkspaceRoot";
 import { targetsRunCreatedPath } from "./RunCreatedPaths";
-import { isPhaseOutcomeToolName } from "../../tools/PhaseOutcomeTool";
-import { recordPhaseOutcome } from "../campaign/RecordPhaseOutcome";
+import { interceptRuntimeControlTool } from "./InterceptRuntimeControlTool";
 import { isGrantDenyReason } from "../../tools/GrantDenyReasons";
 import { laterPhaseWritePath } from "../campaign/LaterPhaseWrite";
 import { extractChangedPathsFromToolArgs } from "../task/ExtractChangedPathsFromToolArgs";
@@ -127,16 +126,20 @@ export async function runTurnLoopToolCalls(
       });
       continue;
     }
-    if (isPhaseOutcomeToolName(call.toolId)) {
+    const control = interceptRuntimeControlTool({
+      call,
+      store: input.store,
+      journal,
+      writeCapable:
+        grant.maximumWorkspaceEffect === "write" || input.route === "execute",
+      workspaceRoot: input.workspaceRoot,
+    });
+    if (control.handled) {
       const outcomeId = call.callId || `inv_${journal.length + 1}`;
-      const outcome = recordPhaseOutcome({
-        store: input.store,
-        args: call.args,
-      });
-      reasonCodes.push(...outcome.reasonCodes);
+      reasonCodes.push(...control.reasonCodes);
       recordToolSummary(toolSummaries, outcomeId, {
-        summary: `${call.toolId} ${outcome.reasonCode}`,
-        reasonCode: outcome.reasonCode,
+        summary: `${call.toolId} ${control.reasonCode}`,
+        reasonCode: control.reasonCode,
       });
       if (sink) {
         liveToolEvents = true;
@@ -149,15 +152,15 @@ export async function runTurnLoopToolCalls(
           runId,
           callId: outcomeId,
           toolName: call.toolId,
-          status: outcome.ok ? "succeeded" : "failed",
-          reasonCode: outcome.reasonCode,
+          status: control.ok ? "succeeded" : "failed",
+          reasonCode: control.reasonCode,
         });
         emitTaskListProgress({ sink, runId, store: input.store });
       }
       messages.push({
         role: "tool",
         toolCallId: outcomeId,
-        content: outcome.content,
+        content: control.content,
       });
       continue;
     }

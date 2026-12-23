@@ -24,8 +24,7 @@ Do not emit silent `plan_ready_complete` terminals for live plan mode.
 | `plan_exit_complete_plan_mode` | `resolvePlanExit` | mode/route=plan → host Build via suspend |
 | `plan_exit_host_build_via_suspend` | `resolvePlanExit` | Pairs with `complete_plan_ready` |
 | `plan_exit_suspend_approval` | `resolvePlanExit` | Agent visible + planGate → replate on approve |
-| `plan_exit_hollow_clarify` | `resolvePlanExit` | Hollow plan → clarify (non-agent) |
-| `plan_exit_hollow_agent_continue` | `resolvePlanExit` | Agent keeps researching instead of hollow CTA |
+| `plan_exit_hollow_clarify` | `resolvePlanExit` | Hollow visible or internal plan → clarify |
 | `plan_approval_required` | Gate / suspend | Checkpoint + Build/Approve CTA |
 | `plan_approval_suspended` | Engine reason | Emitted when plan-approval suspend fires |
 | `plan_discovery_capped_incomplete` | Dig readiness | Dig hit hard cap before ready; plan may still draft |

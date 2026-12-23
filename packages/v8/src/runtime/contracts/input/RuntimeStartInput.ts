@@ -205,6 +205,11 @@ export const runtimeStartInputSchema = z
     savedPlanPath: z.string().min(1).max(240).optional(),
     /** Approved plan carried into execute / Continue so later phases can refill. */
     approvedPlan: planArtifactSchema.optional(),
+    /**
+     * Lab / bench override. Forces agent planning depth after the plate is
+     * chosen. Omitted → Decision Policy owns depth.
+     */
+    forcePlanningDepth: z.enum(["none", "internal", "visible"]).optional(),
   })
   .strict();
 

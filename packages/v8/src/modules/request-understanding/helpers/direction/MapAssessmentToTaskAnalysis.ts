@@ -38,7 +38,9 @@ export function mapAssessmentToTaskAnalysis(
     recommendsPlanning,
     recommendsVerification: assessment.interactionIntent === "act",
     recommendsTaskClarification: assessment.askUserSuggested,
-    taskSize: assessment.taskBand,
+    ...(assessment.taskBandSource === "default"
+      ? {}
+      : { taskSize: assessment.taskBand }),
     planningHint,
     signals: [],
     confidence:

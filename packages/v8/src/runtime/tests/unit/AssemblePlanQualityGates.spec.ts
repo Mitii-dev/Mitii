@@ -44,4 +44,19 @@ describe("assemblePlanQualityGates", () => {
     });
     expect(result.effectiveHollow).toBe(true);
   });
+
+  it("agent internal fail-closes quality misses the same way as visible", () => {
+    const result = assemblePlanQualityGates({
+      artifact: {
+        objective: "Thin",
+        phases: [{ name: "Change", steps: [{ intent: "do", actionSummary: "edit" }] }],
+      } as never,
+      planningStatus: "drafted",
+      planningDepth: "internal",
+      mode: "agent",
+      discoveryQualityOk: true,
+      discoveryRan: true,
+    });
+    expect(result.effectiveHollow).toBe(true);
+  });
 });

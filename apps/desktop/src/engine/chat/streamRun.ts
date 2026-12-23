@@ -36,13 +36,21 @@ import {
 import {
   writeNdjson,
 } from '../http/httpUtils.js';
+import {
+  collectMutatedPathsFromEvent,
+} from '../../shared/fileChanges.js';
+
+export interface StreamRunHooks {
+  /** Workspace paths an agent write tool just changed (queues a scoped re-index). */
+  onMutatedPaths?: (paths: readonly string[]) => void;
+}
 
 export async function streamRun(
   id: string,
   mode: 'ask' | 'plan' | 'agent',
   startOrResume: () => ReturnType<MitiiClient['start']>,
   res: ServerResponse,
-  meta?: {
+  meta?: StreamRunHooks & {
     model?: string;
     baseUrl?: string;
     workspaceRoot?: string;
@@ -195,6 +203,10 @@ export async function streamRun(
       for await (const event of run.events) {
         sessionLog?.appendEvent(event);
         writeNdjson(res, { op: 'event', id, event });
+        if (meta?.onMutatedPaths) {
+          const mutated = collectMutatedPathsFromEvent(event);
+          if (mutated.length > 0) meta.onMutatedPaths(mutated);
+        }
       }
       const result = await run.result;
       if (result.status !== 'suspended') {

@@ -46,7 +46,7 @@ context-assembly/
 ## Technical Details
 
 - `WorkspaceFileContextSource` reads file content from snapshot-backed file sources.
-- `SelectedPreviewContextSource` can use candidate preview text without another file read.
+- `SelectedPreviewContextSource` serves the candidate's indexed preview. When the factory supplies a file system it first checks freshness: a hit whose file left the workspace snapshot (or cannot be read) returns `not_found`; a preview whose fragments no longer appear in the live indexed line range returns `unavailable`, so `WorkspaceFileContextSource` loads live content instead of stale text.
 - Redaction and sanitization happen before prompt construction sees content.
 - Truncation preserves metadata and reports omitted characters/tokens.
 - Block ids are stable and derived from provenance.

@@ -31,6 +31,9 @@ import type {
 
 export type { ToolExecuteOptions, ToolRuntimePipelineOptions } from "./types";
 
+const AWAITING_INPUT_HINT =
+  "The command stopped at an interactive prompt (stdin is closed). Retry with a non-interactive flag (--yes, --ci, --no-input), check --help for one, or pass the answers in the stdin field.";
+
 /**
  * Re-exported so the module root barrel can expose it without reaching
  * into `internal/` directly (architecture boundary requires public
@@ -270,6 +273,19 @@ export class ToolRuntimePipeline {
 }
 
 function toResultBody(executed: ToolExecutionResult) {
+  if (executed.awaitingInput) {
+    return {
+      status: "timed_out" as const,
+      reasonCode: "awaiting_input" as const,
+      truncated: executed.truncated,
+      redacted: executed.redacted,
+      output: executed.output,
+      warnings: [AWAITING_INPUT_HINT, ...(executed.warnings ?? [])],
+      argv: executed.argv,
+      path: executed.path,
+    };
+  }
+
   if (executed.timedOut) {
     return {
       status: "timed_out" as const,

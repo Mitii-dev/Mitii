@@ -71,7 +71,7 @@ describe("requiresPlanDiscoveryQualityFloor", () => {
         planningDepth: "internal",
         agentWideScope: false,
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       requiresPlanDiscoveryQualityFloor({
         mode: "agent",
@@ -106,7 +106,7 @@ describe("requiresPlanDiscoveryQualityFloor", () => {
         planningDepth: "internal",
         taskSize: "small",
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 });
 

@@ -1,7 +1,7 @@
 import { buildTurnPack, toPackedMessages } from "../../helpers/turn/BuildTurnPack";
 import { getOrCreateToolCallCache } from "../../helpers/store/ToolCallCache";
 import { evaluateSoftRails } from "../../helpers/rails";
-import { countTurnHeartbeats } from "../../helpers/heartbeat/CountTurnHeartbeats";
+import { buildTurnLoopSketch } from "../../helpers/turn/BuildTurnLoopSketch";
 import type { ToolInvocationRecord } from "../../helpers/tool-journal";
 import {
   evaluateOnBudgetGate,
@@ -39,12 +39,13 @@ import {
 import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import type { CampaignState } from "../../helpers/campaign";
-import {
-  activeExecutionTask,
-  planOpenTaskReminder,
-} from "../../helpers/campaign/OpenTaskReminder";
+import { planOpenTaskReminder } from "../../helpers/campaign/OpenTaskReminder";
 import { PHASE_BLOCKER_SLICE } from "../../helpers/campaign/RecordPhaseOutcome";
-import { PHASE_OUTCOME_TOOL_NAME } from "../../tools/PhaseOutcomeTool";
+import { offerTurnLoopTools } from "../../helpers/turn/OfferTurnLoopTools";
+import { maybePromoteAfterTurn } from "../../helpers/reliability/MaybePromoteAfterTurn";
+import { ensureActivePhaseDetail } from "../../helpers/plan/EnsureActivePhaseDetail";
+import { fastPathVerifyPending } from "../../helpers/plan/SeedFastPathDesk";
+import type { TaskSizeState } from "../../helpers/reliability/RunReliability";
 import {
   currentPackedPhaseId,
   refreshActivePhasePack,
@@ -230,11 +231,13 @@ export async function turnLoopWithPorts(
         }
       }
 
-      const turnTools =
-        writeCapable &&
-        activeExecutionTask(ctx.store.getSlice<TaskList>("taskList"))
-          ? [...packed.tools, PHASE_OUTCOME_TOOL_NAME]
-          : packed.tools;
+      const turnTools = offerTurnLoopTools({
+        packedTools: packed.tools,
+        writeCapable,
+        taskList: ctx.store.getSlice<TaskList>("taskList"),
+        planningDepth: decision?.planningDepth,
+        taskSize: ctx.store.getSlice<TaskSizeState>("taskSize"),
+      });
       const response = await completeWithAbort(
         ctx.abortSignal,
         deps.model.complete(
@@ -343,6 +346,21 @@ export async function turnLoopWithPorts(
           assistantText = "";
           continue;
         }
+        if (fastPathVerifyPending(ctx.store.getSlice<TaskList>("taskList"))) {
+          reasonCodes.push(
+            ...(await maybePromoteAfterTurn({
+              ctx,
+              modelCalls: modelCallCount,
+              finishAttempted: true,
+            })),
+          );
+          messages.push({
+            role: "user",
+            content:
+              "Verify is still open. Run the declared verify command before finishing.",
+          });
+          continue;
+        }
         break;
       }
 
@@ -398,10 +416,14 @@ export async function turnLoopWithPorts(
       });
       journal = batch.journal;
       messages = batch.messages;
+      reasonCodes.push(
+        ...(await maybePromoteAfterTurn({ ctx, modelCalls: modelCallCount })),
+      );
       if (ctx.store.getSlice(PHASE_BLOCKER_SLICE)) {
         reasonCodes.push("turn_loop_phase_blocked");
         break;
       }
+      reasonCodes.push(...(await ensureActivePhaseDetail(ctx)));
       const refreshed = refreshActivePhasePack({
         store: ctx.store,
         packedPhaseId,
@@ -545,33 +567,24 @@ export async function turnLoopWithPorts(
   if (liveContentDeltas) reasonCodes.push("runtime_live_content_deltas");
   if (liveToolEvents) reasonCodes.push("runtime_live_tool_events");
 
-  const sketch: TurnLoopSketch = {
-    cancelled: false,
+  const sketch = buildTurnLoopSketch({
     packedTools: packed.tools,
     softRails,
     journal,
     denials,
-    heartbeats: countTurnHeartbeats({
-      startedAtMs: loopStartedAtMs,
-      nowMs: Date.now(),
-      intervalMs: deps.heartbeatIntervalMs,
-    }),
+    reasonCodes,
+    loopStartedAtMs,
+    heartbeatIntervalMs: deps.heartbeatIntervalMs,
     modelCallCount,
     loopIterations,
     usageTotals,
     liveModelEvents,
     liveContentDeltas,
     liveToolEvents,
-    ...(toolSummaries.length > 0 ? { toolSummaries } : {}),
-    reasonCodes: [
-      ...reasonCodes,
-      ...denials.map((d) => `deny_${d}`),
-      "turn_loop_hub_gates",
-      `turn_loop_max_${maxTurns}`,
-      `turn_loop_model_calls_${modelCallCount}`,
-    ],
+    toolSummaries,
     gate,
-  };
+    maxTurns,
+  });
   ctx.store.setSlice("turnLoop", sketch);
   return sketch;
 }

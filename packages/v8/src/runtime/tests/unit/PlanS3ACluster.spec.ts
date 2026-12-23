@@ -181,7 +181,7 @@ describe("S3A STEER / WINDOW / EXIT / TASKLIST", () => {
         planRan: true,
         hollow: true,
       }).kind,
-    ).toBe("continue_internal");
+    ).toBe("suspend_clarify_hollow");
 
     expect(
       resolvePlanExit({

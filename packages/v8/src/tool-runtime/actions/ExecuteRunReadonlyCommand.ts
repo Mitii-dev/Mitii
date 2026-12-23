@@ -1,6 +1,6 @@
 import type { ToolGrant } from "../../modules/decision-policy";
 
-import { resolveCommandTimeoutMs } from "./commandTimeout";
+import { awaitingInputFields, resolveCommandTimeoutMs } from "./commandTimeout";
 import type { ProcessExecRequest, ProcessPort } from "../contracts";
 import { validateReadonlyCommand } from "../internal/CommandPolicy";
 import { sanitizeTextOutput } from "../internal/OutputSanitizer";
@@ -25,6 +25,7 @@ export async function executeRunReadonlyCommand(params: {
   redacted: boolean;
   timedOut: boolean;
   cancelled: boolean;
+  awaitingInput: boolean;
 }> {
   const input = runReadonlyCommandInputSchema.parse(params.arguments);
   const validated = validateReadonlyCommand({
@@ -47,6 +48,7 @@ export async function executeRunReadonlyCommand(params: {
     ),
     signal: params.signal,
     onOutput: params.onOutput,
+    ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
   });
 
   const stdout = sanitizeTextOutput(result.stdout, params.maxOutputBytes);
@@ -61,6 +63,7 @@ export async function executeRunReadonlyCommand(params: {
     stdout: stdout.text,
     stderr: stderr.text,
     truncated: result.truncated || stdout.truncated || stderr.truncated,
+    ...awaitingInputFields(result),
   });
 
   return {
@@ -69,5 +72,6 @@ export async function executeRunReadonlyCommand(params: {
     redacted: stdout.redacted || stderr.redacted,
     timedOut: result.timedOut,
     cancelled: result.cancelled,
+    awaitingInput: result.awaitingInput === true,
   };
 }

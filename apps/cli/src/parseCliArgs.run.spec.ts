@@ -17,4 +17,17 @@ describe('parseCliArgs run --auto', () => {
     expect(parsed.prompt).toBe('fix tests');
     expect(parsed.forceEcho).toBe(true);
   });
+
+  it('parses --force-planning-depth', () => {
+    const parsed = parseCliArgs([
+      'node',
+      'mitii',
+      'run',
+      '--auto',
+      'fix tests',
+      '--force-planning-depth',
+      'internal',
+    ]);
+    expect(parsed.forcePlanningDepth).toBe('internal');
+  });
 });

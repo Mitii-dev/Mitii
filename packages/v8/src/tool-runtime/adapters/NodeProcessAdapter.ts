@@ -8,6 +8,13 @@ import {
   treeSpawnOptions,
 } from "./processTree";
 import type { ProcessExecRequest, ProcessExecResult, ProcessPort } from "../contracts";
+import { DEFAULT_PROMPT_IDLE_MS } from "../defaults";
+import {
+  detectInputPrompt,
+  PROMPT_TAIL_CHARS,
+  promptTailOf,
+} from "./detectInputPrompt";
+import { buildNonInteractiveEnv } from "./nonInteractiveEnv";
 
 /** Decode chunks per stream (multi-byte characters can span chunks). */
 function createLiveOutput(
@@ -31,6 +38,9 @@ function createLiveOutput(
 
 /**
  * Argv-only process execution. Never passes a shell command string.
+ * Commands run non-interactively: stdin is closed (or fed once), prompts are
+ * disabled through the environment, and a command left waiting at a prompt
+ * is stopped early with `awaitingInput`.
  */
 export class NodeProcessAdapter implements ProcessPort {
   public execFile(request: ProcessExecRequest): Promise<ProcessExecResult> {
@@ -55,19 +65,30 @@ export class NodeProcessAdapter implements ProcessPort {
       let stdoutBytes = 0;
       let stderrBytes = 0;
 
+      let awaitingInput = false;
+      let recentOutput = "";
+      let idleTimer: ReturnType<typeof setTimeout> | undefined;
+      const promptIdleMs = request.promptIdleMs ?? DEFAULT_PROMPT_IDLE_MS;
+
       const child = spawn(command, args, {
         cwd: request.cwd,
-        env: request.env as NodeJS.ProcessEnv,
+        env: buildNonInteractiveEnv(request.env ?? process.env),
         shell: false,
         windowsHide: true,
+        stdio: [request.stdin !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
         ...treeSpawnOptions(),
       });
+      if (request.stdin !== undefined && child.stdin) {
+        child.stdin.on("error", () => undefined);
+        child.stdin.end(request.stdin);
+      }
 
       let settled = false;
       const settle = (exitCode: number | null, errorText?: string): void => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        if (idleTimer) clearTimeout(idleTimer);
         request.signal?.removeEventListener("abort", onAbort);
         resolve({
           exitCode,
@@ -76,6 +97,9 @@ export class NodeProcessAdapter implements ProcessPort {
           timedOut,
           cancelled,
           truncated,
+          ...(awaitingInput
+            ? { awaitingInput: true, promptTail: promptTailOf(recentOutput) }
+            : {}),
         });
       };
       // The tree is dead after a kill; do not wait forever for stdio that a
@@ -127,14 +151,30 @@ export class NodeProcessAdapter implements ProcessPort {
         };
       };
 
+      const watchForPrompt = (chunk: Buffer): void => {
+        if (promptIdleMs <= 0 || settled) return;
+        recentOutput = (recentOutput + chunk.toString("utf8")).slice(
+          -PROMPT_TAIL_CHARS * 2,
+        );
+        if (idleTimer) clearTimeout(idleTimer);
+        if (!detectInputPrompt(recentOutput)) return;
+        idleTimer = setTimeout(() => {
+          if (settled || !detectInputPrompt(recentOutput)) return;
+          awaitingInput = true;
+          killTree();
+        }, promptIdleMs);
+      };
+
       const liveOutput = createLiveOutput(request.onOutput);
       child.stdout?.on("data", (chunk: Buffer) => {
+        watchForPrompt(chunk);
         liveOutput("stdout", chunk);
         const next = append(chunk, stdout, stdoutBytes);
         stdout = next.text;
         stdoutBytes = next.bytes;
       });
       child.stderr?.on("data", (chunk: Buffer) => {
+        watchForPrompt(chunk);
         liveOutput("stderr", chunk);
         const next = append(chunk, stderr, stderrBytes);
         stderr = next.text;

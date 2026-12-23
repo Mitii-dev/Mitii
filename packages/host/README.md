@@ -36,7 +36,7 @@ Requires **Node.js 20+**. Depends on `@mitii/sdk`, `@mitii/v8`, `@mitii/search-k
 |---|---|---|
 | `search_files` | `@vscode/ripgrep` (`rgPath`) | PATH `rg`, then filesystem walk |
 | `structural_search` | `@ast-grep/cli` native `ast-grep` | PATH `ast-grep` / `sg` |
-| SCIP → `symbol_refs` | `.mitii/scip/index.jsonl` or decoded `index.scip` | generate via `scip-typescript` into `.mitii/scip/`, then `@scip-code/scip` decode |
+| SCIP → `symbol_refs` | `.mitii/scip/index.jsonl` or decoded `index.scip` | generate via `scip-typescript` into `.mitii/scip/`, then `@scip-code/scip` decode. Inferred `tsconfig.json` is removed after generation so indexing does not mutate the project tree. |
 
 Place prebuilt SCIP at `.mitii/scip/index.jsonl` or `.mitii/scip/index.scip` (also accepts workspace-root `index.scip`). Enrichment is scheduled after lexical index and never blocks publish.
 
@@ -202,6 +202,8 @@ client.start(start);
 ```
 
 **Indexing:** prefer `runFullWorkspaceIndex` -> publish repository state. If that has not run, fall back to `buildWorkspaceSnapshot` (honest fingerprint: indexes unavailable).
+
+**Incremental indexing:** feed changed paths through `createIndexPathFilter(workspaceRoot)` (scanner ignore policy, `.gitignore`, security filter, absolute → relative) into `createDebouncedIncrementalIndexTrigger`. The trigger never drops a path: flushes cap at `INCREMENTAL_INDEX_MAX_PATHS_PER_FLUSH` and drain the rest next; an `onFlush` outcome in `INCREMENTAL_INDEX_RETRY_STATUSES` (`skipped`, `deferred`, `locked`, `cancelled`) or a throw re-queues with backoff up to `INCREMENTAL_INDEX_MAX_RETRY_MS`; `getDirtyPaths()` lists changed-but-not-yet-indexed paths. `runFullWorkspaceIndex({ filePaths })` with a previous full index is a scoped run: it scans only those paths (`includePaths`), skips unchanged hashes, removes index rows for paths now missing or ignored, and keeps `fileCount`, `snapshotFingerprint`, and graph/map artifacts from the last full index (the next full run sees a new fingerprint and rebuilds them). Without a previous index it falls back to a full scan. `search_files` FTS hits are served only while every hit file is unchanged since `indexed_at`; otherwise the query runs on live ripgrep.
 
 **Index pipeline health:** call `readIndexPipelineHealth({ workspaceRoot })` (or CLI `mitii index --status`) to see which pipeline is ready vs failed: Code Index, Text FTS5, Embeddings, Graph/Map, Tree-sitter, and native sqlite / LanceDB / ONNX. Overall is `ready`, `lexical_only`, `running`, `failed`, or `missing`.
 

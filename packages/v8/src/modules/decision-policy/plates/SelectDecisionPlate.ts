@@ -108,16 +108,43 @@ export function selectDecisionPlate(
     ]);
   }
 
-  // Agent: same seal — soft askUser must not hollow-clarify before research.
+  // Agent: soft askUser must not hollow-clarify before research. Depth still
+  // owns the seal: visible-class stays Plan→Build; unknown/unconfident size
+  // takes the internal plan with no host pause. Fast path is not confident.
   if (nag.askUser && input.mode === "agent") {
-    return {
-      ...planVisiblePlate,
-      reasonCodes: [
-        ...planVisiblePlate.reasonCodes,
-        ...nag.reasonCodes,
-        "plate_agent_mode_defers_anti_nag_clarify",
-      ],
-    };
+    const depthResolved = resolvePlatePlanningDepth({
+      planningHint: input.planningHint,
+      taskBand: input.taskBand,
+      difficulty: input.difficulty,
+      scope: input.scope,
+      primaryTaskIntent: input.primaryTaskIntent,
+      message: input.message,
+      risk: input.risk,
+    });
+    const nagCodes = [
+      ...nag.reasonCodes,
+      "plate_agent_mode_defers_anti_nag_clarify",
+    ];
+    if (
+      shouldSealAgentPlanFirst({
+        mode: input.mode,
+        planningDepth: depthResolved.planningDepth,
+        localizedCreate: false,
+      })
+    ) {
+      return withNag(planVisiblePlate, [
+        ...nagCodes,
+        ...depthResolved.reasonCodes,
+        "plate_agent_visible_seals_plan_first",
+      ]);
+    }
+    return withNag(executeMutatePlate, [
+      ...nagCodes,
+      ...depthResolved.reasonCodes,
+      ...(depthResolved.planningDepth === "internal"
+        ? []
+        : ["plate_task_band_unconfident_internal"]),
+    ]);
   }
 
   if (nag.askUser) {

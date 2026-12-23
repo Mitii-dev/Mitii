@@ -74,6 +74,18 @@ describe('session-log', () => {
       at: '2026-07-28T00:00:03.000Z',
     } as RunEvent);
     writer!.appendEvent({
+      type: 'decision_made',
+      runId: 'run_live',
+      route: 'execute',
+      runDisposition: 'continue',
+      plateId: 'execute_fast_path',
+      planningDepth: 'none',
+      planGate: 'none',
+      taskBand: 'small',
+      taskSizeSource: 'officer',
+      at: '2026-07-28T00:00:03.500Z',
+    } as RunEvent);
+    writer!.appendEvent({
       type: 'plan_ready',
       runId: 'run_live',
       planningDepth: 'internal',
@@ -100,6 +112,12 @@ describe('session-log', () => {
       status: 'completed',
       route: 'execute',
       planningDepth: 'none',
+      plateId: 'execute_fast_path',
+      planGate: 'none',
+      taskBand: 'small',
+      taskSizeSource: 'officer',
+      promotionHistory: [],
+      outcomeClass: 'completed',
       answer: 'done',
       reasonCodes: ['answer_produced'],
       warnings: [],
@@ -122,11 +140,29 @@ describe('session-log', () => {
         expect.objectContaining({ type: 'stage_started', stage: 'understood' }),
         expect.objectContaining({ type: 'tool_started', toolName: 'read_file' }),
         expect.objectContaining({
+          type: 'decision_made',
+          plateId: 'execute_fast_path',
+          planningDepth: 'none',
+          planGate: 'none',
+          taskBand: 'small',
+          taskSizeSource: 'officer',
+        }),
+        expect.objectContaining({
           type: 'plan_ready',
           stepCount: 2,
           stepSummaries: ['Add api_keys table', 'Export apiKeyMiddleware'],
         }),
-        expect.objectContaining({ kind: 'run_end', status: 'completed' }),
+        expect.objectContaining({
+          kind: 'run_end',
+          status: 'completed',
+          planningDepth: 'none',
+          plateId: 'execute_fast_path',
+          planGate: 'none',
+          taskBand: 'small',
+          taskSizeSource: 'officer',
+          outcomeClass: 'completed',
+          durationMs: 10,
+        }),
       ]),
     );
   });

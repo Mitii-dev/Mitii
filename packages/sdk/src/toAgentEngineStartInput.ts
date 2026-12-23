@@ -127,6 +127,7 @@ export function toAgentEngineStartInput(
     stream: parsed.stream,
     approvalMode,
     planApproval,
+    forcePlanningDepth: parsed.forcePlanningDepth,
     steering: parsed.steering,
     userSafetyRules: parsed.userSafetyRules,
     dirtyPaths: parsed.dirtyPaths,

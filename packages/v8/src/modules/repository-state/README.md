@@ -6,6 +6,7 @@ The index registry: it publishes immutable "snapshots" of the workspace index an
 - Publishes candidate descriptors (including output from `WorkspaceIndexingPipeline`) and derives readiness plus a deterministic `stateToken`.
 - Reads state by `RepositoryStateReference`, tracks the latest per workspace, and pins / unpins state for active runs.
 - Owns workspace scan, source analysis, chunking, code / text / vector indexes, and repo graph / map helpers used to build candidates.
+- Supports scoped refresh: `WorkspaceScanner.scan({ includePaths })` walks only the named files (still applying the ignore policy), and `WorkspaceIndexRuntime.removeIndexedFiles` drops named deleted files from the code and text indexes (text removals flow to vector sync as changes).
 
 ## Contract
 Works on a contract: validated input in → pipeline/steps → validated output out. Reason codes explain outcomes.

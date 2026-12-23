@@ -13,3 +13,12 @@ export {
   markSealedAssessmentReuse,
   takeSealedAssessment,
 } from "./SealedAssessmentReuse";
+export {
+  HOST_SITUATION_CARRY_SLICE,
+  ORIGINAL_ASK_SLICE,
+  mergeHostSituationIntoResumeStart,
+  originalAskFromStore,
+  readHostSituationCarry,
+  recordHostSituationCarry,
+  type HostSituationCarry,
+} from "./HostSituationCarry";

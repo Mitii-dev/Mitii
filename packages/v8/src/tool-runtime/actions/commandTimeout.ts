@@ -13,3 +13,15 @@ export function resolveCommandTimeoutMs(
   if (requestedSec === undefined) return limitMs;
   return Math.min(limitMs, Math.max(MIN_COMMAND_TIMEOUT_SEC, requestedSec) * 1000);
 }
+
+/** Output fields for a command stopped at an interactive prompt. */
+export function awaitingInputFields(result: {
+  awaitingInput?: boolean;
+  promptTail?: string;
+}): { awaitingInput?: true; promptTail?: string } {
+  if (result.awaitingInput !== true) return {};
+  return {
+    awaitingInput: true,
+    ...(result.promptTail ? { promptTail: result.promptTail } : {}),
+  };
+}

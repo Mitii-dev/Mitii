@@ -60,7 +60,7 @@ export function requiresPlanDiscoveryQualityFloor(params: {
   if (params.planningDepth === "visible") {
     return true;
   }
-  if (params.planningDepth === "internal" && params.agentWideScope === true) {
+  if (params.planningDepth === "internal") {
     return true;
   }
   return false;

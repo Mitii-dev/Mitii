@@ -26,7 +26,7 @@ function smallUnderstanding(taskAnalysis: TaskAnalysisOverrides = {}) {
       risk: "low",
       clarity: "clear",
       taskSize: "small",
-      planningHint: "short",
+      planningHint: "none",
       recommendsPlanning: false,
       ...taskAnalysis,
     },
@@ -126,6 +126,8 @@ describe("resolveFastPath", () => {
         complexity: "simple",
         risk: "low",
         clarity: "clear",
+        taskSize: "small",
+        planningHint: "none",
       },
     });
     const shared = resolveFastPath({ ...base, understanding: refactor });

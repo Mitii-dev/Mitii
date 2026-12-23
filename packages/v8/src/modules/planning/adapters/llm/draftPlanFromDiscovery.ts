@@ -22,16 +22,15 @@ import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
 import { isDiscoveredPlanDraftReady } from "../../helpers/discoveredPlanDraftReady";
 import { renderGroundingRetryPrompt } from "../../helpers/renderGroundingRetryPrompt";
 import { DISCOVERED_PLAN_POLICY } from "../../rules";
+import { draftOutlinePlan, shouldDraftOutline } from "./draftOutlinePlan";
 
 export type DraftPlanFromDiscoveryResult =
   | { ok: true; draft: DiscoveredPlanDraft; improvised?: boolean }
   | { ok: false; warning: string };
 
-const AGENT_DRAFT_MAX_OUTPUT_TOKENS = 2_000;
 /**
- * Plan mode treats `.mitii/plans/*.md` as a growing artifact — room for a full
- * Change+Verify draft. 12,000 leaves room above completed drafts of about
- * 5,000 to 8,400 tokens without allowing a response as large as the context.
+ * Internal, visible, and Plan-mode drafts share this Change+Verify budget.
+ * 12,000 leaves room above completed drafts of about 5,000 to 8,400 tokens.
  */
 const PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS = 12_000;
 const READY_PROGRESS_BAR = 75;
@@ -160,14 +159,24 @@ export async function draftPlanFromDiscovery(params: {
   /** Plan-mode thinking effort for the draft call (default: medium). */
   reasoningEffort?: "low" | "medium" | "high";
 }): Promise<DraftPlanFromDiscoveryResult> {
-  // Agent-visible plans and route=plan use the same full draft as Plan mode.
+  // Internal, visible, and Plan-mode drafts share the same quality path.
   const planMode =
     params.input.mode === "plan" ||
     params.input.route === "plan" ||
-    params.input.planningDepth === "visible";
-  const maximumOutputTokens = planMode
-    ? PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS
-    : AGENT_DRAFT_MAX_OUTPUT_TOKENS;
+    params.input.planningDepth === "visible" ||
+    params.input.planningDepth === "internal";
+  const maximumOutputTokens = PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS;
+
+  if (shouldDraftOutline(params.input)) {
+    const outline = await draftOutlinePlan({
+      input: params.input,
+      discoveryBrief: params.discoveryBrief,
+      llm: params.llm,
+    });
+    if (outline) {
+      return { ok: true, draft: outline };
+    }
+  }
 
   try {
     const useStructured =
@@ -273,14 +282,15 @@ export async function draftPlanFromDiscovery(params: {
         ),
       });
       const retryDraft = tryParseDraft(retry.text);
-      if (retryDraft) {
+      if (retryDraft && !retry.truncated) {
         workingDraft = retryDraft;
-        truncated = retry.truncated;
-      } else if (!workingDraft) {
+        truncated = false;
+      } else {
         return {
           ok: false,
-          warning:
-            "Discovery plan draft truncated twice without a valid JSON draft.",
+          warning: retryDraft
+            ? "Discovery plan draft model call was truncated; rejected the partial draft."
+            : "Discovery plan draft truncated twice without a valid JSON draft.",
         };
       }
     }

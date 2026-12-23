@@ -109,6 +109,7 @@ export const GOLDEN_DECISION_CASES_PLANNING: GoldenDecisionCase[] = [
         scope: "multi_file",
         complexity: "moderate",
         risk: "medium",
+        taskSize: "medium",
         estimatedFilesAffected: { minimum: 2, maximum: 4 },
       },
     }),
@@ -183,6 +184,7 @@ export const GOLDEN_DECISION_CASES_PLANNING: GoldenDecisionCase[] = [
         scope: "package",
         complexity: "simple",
         risk: "low",
+        taskSize: "small",
         estimatedFilesAffected: { minimum: 1, maximum: 2 },
       },
     }),
@@ -213,6 +215,27 @@ export const GOLDEN_DECISION_CASES_PLANNING: GoldenDecisionCase[] = [
       planningDepth: "visible",
       maximumWorkspaceEffect: "read",
       reasonCodesIncludes: ["explicit_plan_request"],
+    },
+  },
+  {
+    id: "golden-plan-unknown-size-internal",
+    category: "plan",
+    mode: "agent",
+    message: "Fix the failing helper",
+    understanding: createUnderstanding({
+      primaryTaskIntent: "bugfix",
+      taskAnalysis: {
+        scope: "unknown",
+        complexity: "simple",
+        risk: "low",
+        taskSize: undefined,
+      },
+    }),
+    expected: {
+      route: "execute",
+      planningDepth: "internal",
+      planGate: "none",
+      reasonCodesIncludes: ["multi_file_internal_plan"],
     },
   },
   {

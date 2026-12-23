@@ -26,6 +26,7 @@ export function resolveCliArgs(state: CliArgScanState): ParsedCliArgs {
     setupBaseUrl,
     loopPolicyJson,
     timeoutSeconds,
+    forcePlanningDepth,
     connectPassthrough,
     automationPassthrough,
   } = state;
@@ -171,6 +172,7 @@ export function resolveCliArgs(state: CliArgScanState): ParsedCliArgs {
       skills: skills.length > 0 ? skills : undefined,
       images: images.length > 0 ? images : undefined,
       timeoutSeconds,
+      forcePlanningDepth,
       loopPolicyJson,
       noLoopPolicy: flags.has('no-loop-policy'),
       rest,

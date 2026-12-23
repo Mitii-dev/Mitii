@@ -5,8 +5,8 @@ The referee: it reads the evidence about a request and decides what the agent is
 ## Does
 - Scans the request for prompt-injection signals and clamps authority when found.
 - Chooses the route and planning depth.
-- Seals `mode=plan` to the visible plan plate **before** anti-nag clarify so plan runs discover → draft → after_plan gates (not a tool-less clarify handoff).
-- **D8:** Medium and large agent work seals a visible plan before Build. Small or known-path work stays on execute with `planningDepth=none`. Plate depth uses `resolvePlatePlanningDepth` (hint + taskBand + scope), not hint alone. Wide scope (`repository` / `workspace`) promotes to a visible plan only when the officer did not size the work as small + trivial/simple + `planningHint: none`; breadth is not size.
+- Seals `mode=plan` to the visible plan plate **before** anti-nag clarify so plan runs discover → draft → after_plan gates (not a tool-less clarify handoff). Agent anti-nag uses the same depth rules: visible-class still Plan→Build; unknown or unconfident size takes the internal plan with no host pause.
+- **D8:** Medium and large agent work seals a visible plan before Build. Confident small work stays on execute with `planningDepth=none`. Unknown size takes `planningDepth=internal`, never the fast path. Plate depth uses `resolvePlatePlanningDepth` (hint + taskBand + scope), not hint alone. Wide scope (`repository` / `workspace`) promotes to a visible plan only when the officer did not size the work as small + trivial/simple + `planningHint: none`; breadth is not size.
 - Applies dialogue continuity bias (`priorRoute` × `endingPosture` × user stance) so follow-ups after an open proposal promote to execute without phrase lists.
 - Compiles the tool grant, intersected with host safety limits.
 - Sets verification requirements and approval needs.

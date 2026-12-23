@@ -76,6 +76,11 @@ export const runEventSchema = z.discriminatedUnion("type", [
       /** Safe command prefix list for effective-grant readout (capped). */
       commandPrefixes: z.array(z.string().min(1).max(128)).max(40).optional(),
       trace: decisionTraceSchema.optional(),
+      plateId: z.string().min(1).max(80).optional(),
+      planningDepth: z.enum(["none", "internal", "visible"]).optional(),
+      planGate: z.enum(["none", "required_before_execute"]).optional(),
+      taskBand: z.enum(["small", "medium", "large"]).optional(),
+      taskSizeSource: z.enum(["officer", "agent", "tripwire", "default"]).optional(),
       at: z.string().datetime(),
     })
     .strict(),

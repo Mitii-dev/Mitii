@@ -15,6 +15,7 @@ describe("assessDirection", () => {
     expect(ballot.primaryTaskIntent).toBe("unclear");
     expect(ballot.askUserSuggested).toBe(true);
     expect(ballot.askUser).toBe(true);
+    expect(ballot.taskBandSource).toBe("default");
   });
 
   it("maps SituationPack into direction input without rule priors", () => {

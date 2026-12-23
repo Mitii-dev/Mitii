@@ -37,6 +37,11 @@ export function pushRuntimeProgressEvents(
       | "prompt_ready"
       | "verifying";
     route?: string;
+    plateId?: string;
+    planningDepth?: "none" | "internal" | "visible";
+    planGate?: "none" | "required_before_execute";
+    taskBand?: "small" | "medium" | "large";
+    taskSizeSource?: "officer" | "agent" | "tripwire" | "default";
     /** Real PromptConstruction budget — required for host Context Usage bars. */
     promptBudget?: PromptBudgetSketch;
     promptStatus?: "complete" | "partial" | "blocked";
@@ -58,6 +63,11 @@ export function pushRuntimeProgressEvents(
       runId,
       route: mapProgressRoute(params.route),
       runDisposition: "continue",
+      ...(params.plateId ? { plateId: params.plateId } : {}),
+      ...(params.planningDepth ? { planningDepth: params.planningDepth } : {}),
+      ...(params.planGate ? { planGate: params.planGate } : {}),
+      ...(params.taskBand ? { taskBand: params.taskBand } : {}),
+      ...(params.taskSizeSource ? { taskSizeSource: params.taskSizeSource } : {}),
       at,
     });
     sink.push({ type: "stage_completed", runId, stage: "decided", at });

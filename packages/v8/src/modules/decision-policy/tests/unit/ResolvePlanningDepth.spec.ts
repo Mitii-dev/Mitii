@@ -37,6 +37,7 @@ describe("resolvePlanningDepth", () => {
         scope: "package",
         complexity: "moderate",
         risk: "low",
+        taskSize: "medium",
         estimatedFilesAffected: { minimum: 2, maximum: 3 },
       },
     });
@@ -54,6 +55,25 @@ describe("resolvePlanningDepth", () => {
     expect(result.planningDepth).toBe("visible");
     expect(result.reasonCodes).toContain("officer_task_size_plan");
     expect(result.reasonCodes).not.toContain("large_implementation_visible_plan");
+  });
+
+  it("routes an unsized agent ask to internal planning", () => {
+    const understanding = createUnderstanding({
+      primaryTaskIntent: "bugfix",
+      taskAnalysis: {
+        scope: "unknown",
+        complexity: "simple",
+        risk: "low",
+        taskSize: undefined,
+      },
+    });
+    const result = resolvePlanningDepth({
+      mode: "agent",
+      route: "execute",
+      understanding,
+      message: "Fix the failing helper",
+    });
+    expect(result.planningDepth).toBe("internal");
   });
 
   it("treats project restructure as architecture-scale visible plan", () => {
@@ -291,7 +311,7 @@ describe("resolvePlanningDepth", () => {
         risk: "low",
         clarity: "clear",
         taskSize: "small",
-        planningHint: "short",
+        planningHint: "none",
         targets: [
           { kind: "folder", value: "apps/desktop", explicit: true },
         ],

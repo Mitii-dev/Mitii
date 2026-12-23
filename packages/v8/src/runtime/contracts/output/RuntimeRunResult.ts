@@ -155,6 +155,31 @@ export const runtimeRunResultSchema = z
     plateId: z.string().optional(),
     grantProfile: z.string().optional(),
     planningDepth: z.string().optional(),
+    planGate: z.enum(["none", "required_before_execute"]).optional(),
+    taskBand: z.enum(["small", "medium", "large"]).optional(),
+    taskSizeSource: z.enum(["officer", "agent", "tripwire", "default"]).optional(),
+    promotionHistory: z
+      .array(
+        z
+          .object({
+            band: z.enum(["small", "medium", "large"]),
+            source: z.enum(["officer", "agent", "tripwire", "default"]),
+            reason: z.string().min(1).max(200),
+          })
+          .strict(),
+      )
+      .max(8)
+      .optional(),
+    outcomeClass: z
+      .enum([
+        "completed",
+        "model_fault",
+        "runtime_bug",
+        "environment",
+        "budget_exhausted",
+      ])
+      .optional(),
+    durationMs: z.number().int().nonnegative().optional(),
     gateKind: z.string().optional(),
     resumeReenter: z.string().optional(),
     /** Last model text from turn-loop ports when composed. */

@@ -31,6 +31,8 @@ export function applyWindowPolicy(ctx: StepContext): WindowPolicy | undefined {
       schemaVersion: WINDOW_BUDGET_SCHEMA_VERSION,
       contextWindowTokens,
       mode,
+      // Agent mutate runs keep verification repairs; low effort is host-only.
+      ...(mode === "agent" ? { effort: "medium" as const } : {}),
     });
     const bandAssert = assertWindowBand({
       contextWindowTokens: policy.contextWindowTokens,

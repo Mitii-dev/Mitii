@@ -113,7 +113,23 @@ export function createAgentRunHandleFromRuntimeResult(
         ? { cacheMissTokens: runtime.usage.cacheMissTokens }
         : {}),
     },
-    durationMs: 0,
+    durationMs: runtime.durationMs ?? 0,
+    ...(runtime.plateId ? { plateId: runtime.plateId } : {}),
+    ...(runtime.planGate === "none" || runtime.planGate === "required_before_execute"
+      ? { planGate: runtime.planGate }
+      : {}),
+    ...(runtime.taskBand === "small" ||
+    runtime.taskBand === "medium" ||
+    runtime.taskBand === "large"
+      ? { taskBand: runtime.taskBand }
+      : {}),
+    ...(runtime.taskSizeSource
+      ? { taskSizeSource: runtime.taskSizeSource }
+      : {}),
+    ...(runtime.promotionHistory?.length
+      ? { promotionHistory: runtime.promotionHistory }
+      : {}),
+    ...(runtime.outcomeClass ? { outcomeClass: runtime.outcomeClass } : {}),
     ...(status === "failed" && runtime.failure
       ? { error: runtime.failure }
       : {}),

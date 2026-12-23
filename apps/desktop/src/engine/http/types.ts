@@ -2,6 +2,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+import type { IncrementalIndexController } from '../explorer/incrementalIndex.js';
 import type { WorkspaceWatcher } from '../explorer/workspaceWatch.js';
 import type { EngineServerOptions } from '../serverOptions.js';
 
@@ -16,6 +17,8 @@ export interface RouteContext {
   cwd: string;
   options: EngineServerOptions;
   workspaceWatcher: WorkspaceWatcher;
+  /** Scoped re-index queue; agent writes notify it without waiting for the watcher. */
+  incrementalIndex?: Pick<IncrementalIndexController, 'notify' | 'getDirtyPaths'>;
 }
 
 export type RouteHandler = (ctx: RouteContext) => Promise<void>;

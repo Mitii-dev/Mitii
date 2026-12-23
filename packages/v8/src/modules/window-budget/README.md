@@ -5,6 +5,7 @@ The "budget sheet" for a run: given how big the model's context window is, it sa
 ## Does
 - Turns a context-window size into a `WindowPolicy` (prompt-section split plus run/mutation/planning caps).
 - Adjusts the numbers for effort level and mode.
+- Overlays execute caps by task size so large work gets more room than small.
 - Resolves output-token ceilings for generation and tool-loop turns.
 - Never runs the agent loop itself.
 

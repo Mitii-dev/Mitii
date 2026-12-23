@@ -55,6 +55,7 @@ export interface HostStartLoose {
   };
   approvalMode?: "never" | "when_required" | "every_mutation";
   explorationDepth?: "auto" | "quick" | "deep";
+  forcePlanningDepth?: "none" | "internal" | "visible";
   focusedFile?: string;
   cwd?: string;
   selection?: RuntimeStartInput["host"] extends infer H
@@ -255,6 +256,9 @@ export function adaptHostStartToRuntime(
     ...(input.approvalMode ? { approvalMode: input.approvalMode } : {}),
     ...(input.explorationDepth
       ? { explorationDepth: input.explorationDepth }
+      : {}),
+    ...(input.forcePlanningDepth
+      ? { forcePlanningDepth: input.forcePlanningDepth }
       : {}),
     ...(contextWindowTokens ? { contextWindowTokens } : {}),
     ...(input.requiredSkillIds?.length

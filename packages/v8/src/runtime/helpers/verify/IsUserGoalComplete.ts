@@ -15,7 +15,11 @@ export function isUserGoalComplete(params: {
   askScopePaths?: readonly string[];
   changedFiles?: readonly string[];
   minimumEvidence?: readonly string[];
+  objectiveChecksOk?: boolean;
 }): boolean {
+  if (params.objectiveChecksOk === false) {
+    return false;
+  }
   const { verification, comparison } = params;
   const changedCount = params.changedFiles?.length ?? 0;
   const minimumEvidence = normalizeMinimumEvidence(params.minimumEvidence);

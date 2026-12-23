@@ -26,6 +26,7 @@ export const HOST_POLICY_FIELDS = [
   "userSafetyRuleAttachments",
   "mcpAttachments",
   "protectedPaths",
+  "forcePlanningDepth",
 ] as const satisfies readonly (keyof RuntimeStartInput)[];
 
 export type HostPolicyField = (typeof HOST_POLICY_FIELDS)[number];

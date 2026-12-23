@@ -6,6 +6,7 @@ import {
 } from "../../internal/ToolCatalog";
 import { DEFAULT_COMMAND_TIMEOUT_MS } from "../../defaults";
 import { COMMAND_LIFETIME_NOTE } from "./commandLifetimeNote";
+import { COMMAND_STDIN_MODEL_PROPERTY } from "./commandStdinProperty";
 import { executeRunCommand } from "../ExecuteRunCommand";
 
 /**
@@ -38,6 +39,7 @@ export const runCommandTool: RegisteredTool = {
           description:
             "Stop the command after this many seconds. Use a short window to observe a long-running program briefly.",
         },
+        stdin: COMMAND_STDIN_MODEL_PROPERTY,
       },
       required: ["argv"],
     },

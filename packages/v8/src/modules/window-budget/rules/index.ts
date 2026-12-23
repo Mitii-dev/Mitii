@@ -70,3 +70,5 @@ export {
   COMPACT_TOOL_LOOP_OUTPUT_HARD_CAP,
   resolveToolLoopMaxOutputTokens,
 } from "./toolLoopOutputCaps";
+export { applyTaskSizeExecuteBudget } from "./taskSizeOverlay";
+export type { ExecuteCallBudget, TaskSizeBudgetBand } from "./taskSizeOverlay";

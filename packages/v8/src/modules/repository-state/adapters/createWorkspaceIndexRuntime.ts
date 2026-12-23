@@ -47,6 +47,7 @@ import type {
 import {
   WorkspaceIndexingAdapterFactory,
 } from "./WorkspaceIndexingAdapterFactory";
+import type { RemoveIndexedFiles } from "./removeIndexedFiles";
 
 export interface WorkspaceIndexRuntimeVectorOptions {
   embeddingProvider: EmbeddingProvider;
@@ -72,6 +73,8 @@ export interface WorkspaceIndexRuntime {
   synchronizeEmbeddings: boolean;
   vectorIndex?: VectorIndexReadPort;
   embeddingProvider?: EmbeddingProvider;
+  /** Remove named (deleted) files from the code and text indexes. */
+  removeIndexedFiles: RemoveIndexedFiles;
   close(): Promise<void>;
 }
 
@@ -122,6 +125,7 @@ export async function createWorkspaceIndexRuntime(
     pipeline: components.pipeline,
     textIndex: components.textIndex,
     synchronizeEmbeddings: components.synchronizeEmbeddings,
+    removeIndexedFiles: components.removeIndexedFiles,
     ...(vectorIndex && options.vector
       ? {
           vectorIndex,

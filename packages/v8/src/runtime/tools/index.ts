@@ -14,3 +14,8 @@ export {
   PHASE_OUTCOME_TOOL_NAME,
   isPhaseOutcomeToolName,
 } from "./PhaseOutcomeTool";
+export {
+  REVISE_TASK_SIZE_TOOL_DEFINITION,
+  REVISE_TASK_SIZE_TOOL_NAME,
+  isReviseTaskSizeToolName,
+} from "./ReviseTaskSizeTool";

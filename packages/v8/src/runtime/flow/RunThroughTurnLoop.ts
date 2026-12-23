@@ -16,6 +16,12 @@ import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import { pushRuntimeProgressEvents } from "../helpers/events/PushRuntimeProgressEvents";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
+import { decisionProgressFields } from "../helpers/reliability/DecisionProgressFields";
+import { applyTaskSizeBudgetToStore } from "../helpers/reliability/ApplyTaskSizeBudget";
+import { seedFastPathDesk } from "../helpers/plan/SeedFastPathDesk";
+import { narrowExecuteToPlanTargets } from "../helpers/replate/NarrowExecuteToPlanTargets";
+import type { PlanArtifact } from "../../modules/planning";
+import type { TaskList } from "../../modules/task-list";
 import type { ToolEffectClass } from "../tools/ClassifyToolEffect";
 
 export interface RunThroughTurnLoopResult extends RunThroughPlanPipelineResult {
@@ -64,6 +70,10 @@ export async function runThroughTurnLoop(input: {
       at: new Date().toISOString(),
       phase: "decided",
       route: decision?.route ?? "plan",
+      ...decisionProgressFields({
+        decision,
+        taskSize: throughPlan.store.getSlice("taskSize"),
+      }),
     });
     return throughPlan;
   }
@@ -78,6 +88,10 @@ export async function runThroughTurnLoop(input: {
       at: new Date().toISOString(),
       phase: "decided",
       route: decision?.route ?? "plan",
+      ...decisionProgressFields({
+        decision,
+        taskSize: throughPlan.store.getSlice("taskSize"),
+      }),
     });
     return throughPlan;
   }
@@ -89,6 +103,10 @@ export async function runThroughTurnLoop(input: {
     at: new Date().toISOString(),
     phase: "decided",
     route: decision?.route,
+    ...decisionProgressFields({
+      decision,
+      taskSize: throughPlan.store.getSlice("taskSize"),
+    }),
   });
 
   const ctx = {
@@ -98,6 +116,22 @@ export async function runThroughTurnLoop(input: {
     deps: input.deps,
     abortSignal: input.abortSignal,
   };
+
+  applyTaskSizeBudgetToStore(throughPlan.store);
+  const seeded = seedFastPathDesk({
+    planningDepth: decision?.planningDepth,
+    route: decision?.route,
+    current: throughPlan.store.getSlice<TaskList>("taskList"),
+    catalog: input.start.catalog,
+  });
+  if (seeded.taskList) throughPlan.store.setSlice("taskList", seeded.taskList);
+  if (decision?.planningDepth === "internal") {
+    const plan = throughPlan.store.getSlice<PlanArtifact>("planArtifact");
+    if (plan && decision) {
+      const narrowed = narrowExecuteToPlanTargets({ decision, plan });
+      throughPlan.store.setSlice("decision", narrowed.decision);
+    }
+  }
 
   const contextBundle =
     input.deps?.enrich != null

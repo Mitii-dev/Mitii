@@ -82,13 +82,20 @@ describe("evaluateGates", () => {
     });
   });
 
-  it("after_plan does not hollow-clarify in agent mode", () => {
+  it("after_plan hollow-clarifies an internal agent plan", () => {
     const verdict = evaluateGates("after_plan", {
       runId: "r1",
       mode: "agent",
+      route: "execute",
+      planningDepth: "internal",
       hollowPlan: true,
     });
-    expect(verdict).toBeUndefined();
+    expect(verdict).toMatchObject({
+      action: "suspend",
+      kind: "clarification_required",
+      payload: { clarifyOrigin: "hollow_plan" },
+    });
+    expect(verdict?.reasonCodes).toContain("gate_clarify_hollow_plan");
   });
 
   it("after_plan suspends for hollow plan in plan mode", () => {

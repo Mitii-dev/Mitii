@@ -27,6 +27,7 @@ import {
 } from './startInput.js';
 import {
   streamRun,
+  type StreamRunHooks,
 } from './streamRun.js';
 
 export async function handlePrompt(
@@ -35,6 +36,7 @@ export async function handlePrompt(
   body: unknown,
   res: ServerResponse,
   req: IncomingMessage,
+  hooks: StreamRunHooks = {},
 ): Promise<void> {
   const parsed = parseDesktopPromptBody(body);
   if ('error' in parsed) {
@@ -67,6 +69,7 @@ export async function handlePrompt(
     ...(existingPlanMarkdownPath
       ? { existingPlanMarkdownPath }
       : {}),
+    ...hooks,
   }, req);
 }
 
@@ -76,6 +79,7 @@ export async function handleResume(
   body: unknown,
   res: ServerResponse,
   req: IncomingMessage,
+  hooks: StreamRunHooks = {},
 ): Promise<void> {
   const parsedBody = parseDesktopResumeBody(body);
   if (!parsedBody.ok) {
@@ -141,5 +145,6 @@ export async function handleResume(
     prompt: record.prompt ?? '(resume)',
     model: process.env.MITII_MODEL,
     baseUrl: process.env.MITII_BASE_URL,
+    ...hooks,
   }, req);
 }

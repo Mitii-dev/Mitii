@@ -20,7 +20,9 @@ async function handlePostPrompt(ctx: RouteContext): Promise<void> {
   if (!requireAuth(req, res, token)) return;
   try {
     const body = await readJsonBody(req);
-    await handlePrompt(options.client, cwd, body, res, req);
+    await handlePrompt(options.client, cwd, body, res, req, {
+      onMutatedPaths: ctx.incrementalIndex?.notify,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : String(error);
@@ -46,7 +48,9 @@ async function handlePostResume(ctx: RouteContext): Promise<void> {
   if (!requireAuth(req, res, token)) return;
   try {
     const body = await readJsonBody(req);
-    await handleResume(options.client, cwd, body, res, req);
+    await handleResume(options.client, cwd, body, res, req, {
+      onMutatedPaths: ctx.incrementalIndex?.notify,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : String(error);

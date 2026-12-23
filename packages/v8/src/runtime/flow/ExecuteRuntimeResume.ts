@@ -31,7 +31,9 @@ import {
 import {
   markSealedAssessmentReuse,
   mergeHostPolicyIntoResumeStart,
+  mergeHostSituationIntoResumeStart,
   readHostPolicyCarry,
+  readHostSituationCarry,
 } from "../helpers/carry";
 import { applyReplateToSnapshot } from "../helpers/replate";
 import { settleApprovedMutationOnResume } from "../helpers/turn/SettleApprovedMutationOnResume";
@@ -395,16 +397,19 @@ export async function executeRuntimeResume(
   }
 
   const result = await executeRuntimeStart({
-    start: mergeHostPolicyIntoResumeStart({
-      carry: readHostPolicyCarry(hydrateSnapshot?.slices),
-      overrides: parsed.approvalMode
-        ? { approvalMode: parsed.approvalMode }
-        : undefined,
-      turn: {
-        runId: parsed.runId,
-        message: executeMessage,
-        ...(resumeTurnKind ? { turnKind: resumeTurnKind } : {}),
-      },
+    start: mergeHostSituationIntoResumeStart({
+      carry: readHostSituationCarry(hydrateSnapshot?.slices),
+      start: mergeHostPolicyIntoResumeStart({
+        carry: readHostPolicyCarry(hydrateSnapshot?.slices),
+        overrides: parsed.approvalMode
+          ? { approvalMode: parsed.approvalMode }
+          : undefined,
+        turn: {
+          runId: parsed.runId,
+          message: executeMessage,
+          ...(resumeTurnKind ? { turnKind: resumeTurnKind } : {}),
+        },
+      }),
     }),
     mode,
     runId: parsed.runId,

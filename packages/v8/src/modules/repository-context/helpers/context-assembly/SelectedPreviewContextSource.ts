@@ -8,7 +8,12 @@ import type {
   ContextContentSourceContext,
   ContextContentSourceRequest,
   ContextContentSourceResult,
+  WorkspaceFileContextSourceDependencies,
 } from "./types";
+import {
+  previewMatchesLiveContent,
+  resolveSnapshotFile,
+} from "./previewFreshness";
 
 export class SelectedPreviewContextSource
   implements ContextContentSource
@@ -20,6 +25,11 @@ export class SelectedPreviewContextSource
   public readonly priority =
     CONTEXT_ASSEMBLY_DEFAULTS
       .BUILTIN_SOURCE_PRIORITY;
+
+  constructor(
+    private readonly dependencies?:
+      Partial<WorkspaceFileContextSourceDependencies>,
+  ) {}
 
   public supports(
     request:
@@ -73,6 +83,16 @@ export class SelectedPreviewContextSource
       };
     }
 
+    const stale =
+      await this.staleReason(
+        request,
+        context,
+        preview,
+      );
+    if (stale) {
+      return stale;
+    }
+
     const representation =
       request.representation ===
         "symbol_signature" &&
@@ -113,5 +133,83 @@ export class SelectedPreviewContextSource
           }
         : {}),
     };
+  }
+
+  /**
+   * Without a file system the preview is served as indexed. With one, a hit
+   * whose file is gone is reported not_found, and a preview that no longer
+   * matches the live lines is declined so a live source loads the file.
+   */
+  private async staleReason(
+    request:
+      ContextContentSourceRequest,
+    context:
+      ContextContentSourceContext,
+    preview: string,
+  ): Promise<ContextContentSourceResult | undefined> {
+    const fileSystem =
+      this.dependencies
+        ?.fileSystem;
+    if (!fileSystem) {
+      return undefined;
+    }
+
+    const file =
+      resolveSnapshotFile(
+        context.snapshot,
+        request.item
+          .relativePath,
+        request.item
+          .rootId,
+      );
+    if (!file) {
+      return {
+        status:
+          "not_found",
+        message:
+          "The indexed file is no longer in the workspace snapshot.",
+      };
+    }
+    if (!file.providerPath) {
+      return undefined;
+    }
+
+    let live: string;
+    try {
+      live =
+        await fileSystem.readText(
+          file.providerPath,
+          {
+            encoding:
+              "utf8",
+            maximumBytes:
+              request
+                .maximumBytes,
+          },
+        );
+    } catch {
+      return {
+        status:
+          "not_found",
+        message:
+          "The indexed file could not be read from disk.",
+      };
+    }
+
+    return previewMatchesLiveContent(
+      preview,
+      live,
+      request.item
+        .startLine,
+      request.item
+        .endLine,
+    )
+      ? undefined
+      : {
+          status:
+            "unavailable",
+          message:
+            "The indexed preview is stale; loading live content instead.",
+        };
   }
 }

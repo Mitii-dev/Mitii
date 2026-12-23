@@ -29,7 +29,7 @@ export function isAgentDiscoveryRequiredTask(params: {
   }
   return (
     params.planningDepth === "visible" ||
-    (params.planningDepth === "internal" && params.agentWideScope === true)
+    params.planningDepth === "internal"
   );
 }
 

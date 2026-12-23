@@ -38,6 +38,7 @@ helpers/replate/      Approve-plan → new execute decision, scopes ⊆ plan (S1
 helpers/mcp/          attach/revoke mid-run (§16)
 helpers/grant/        scopesFromVerdict
 helpers/plan/         when-to-run 3A + hollow reject + PlanningInput map + telemetry
+helpers/reliability/  task size slice, promotion, labelled outcomes
 helpers/plan-discovery/ readonly discovery pump + quality floor (S3A-DISCOVER)
 helpers/turn/         after_tool / on_budget hub + settle+ToolCallCache (S11-LOOP)
 helpers/routes/       job-card bodies

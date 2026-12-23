@@ -75,6 +75,7 @@ export function createUnderstanding(
       recommendsPlanning: false,
       recommendsVerification: true,
       recommendsTaskClarification: false,
+      taskSize: "small",
       estimatedFilesAffected: { minimum: 1, maximum: 1 },
       signals: [],
       confidence: 0.88,

@@ -29,9 +29,14 @@ describe("host policy carry", () => {
         message: "do it",
         approvalMode: "never",
         explorationDepth: "deep",
+        forcePlanningDepth: "internal",
         history: [],
       } as never),
-    ).toEqual({ approvalMode: "never", explorationDepth: "deep" });
+    ).toEqual({
+      approvalMode: "never",
+      explorationDepth: "deep",
+      forcePlanningDepth: "internal",
+    });
   });
 
   it("keeps carried fields a thin start omits", () => {
@@ -72,6 +77,7 @@ describe("host policy carry", () => {
       carry: readHostPolicyCarry(snapshot.slices),
       turn: { runId: "carry-2", message: ASK, turnKind: "continue" },
     });
+    expect(resumedStart.approvalMode).toBe("never");
     const resumed = await runEarlyPipeline({
       start: resumedStart,
       mode: "agent",
@@ -80,6 +86,66 @@ describe("host policy carry", () => {
     });
     const grant = (resumed.decision as RuntimeDecisionSketch).toolGrant;
     expect(grant?.approvalMode).toBe("never");
+  });
+
+  it("a resumed run keeps the forced planning depth", async () => {
+    const started = await runEarlyPipeline({
+      start: {
+        message: ASK,
+        approvalMode: "never",
+        forcePlanningDepth: "internal",
+      },
+      mode: "agent",
+      runId: "carry-force",
+    });
+    expect((started.decision as RuntimeDecisionSketch).planningDepth).toBe(
+      "internal",
+    );
+    const snapshot = slices(started.store);
+    expect(snapshot.slices[HOST_POLICY_CARRY_SLICE]).toMatchObject({
+      forcePlanningDepth: "internal",
+    });
+
+    const resumedStart = mergeHostPolicyIntoResumeStart({
+      carry: readHostPolicyCarry(snapshot.slices),
+      turn: { runId: "carry-force", message: ASK, turnKind: "continue" },
+    });
+    const resumed = await runEarlyPipeline({
+      start: resumedStart,
+      mode: "agent",
+      runId: "carry-force",
+      hydrateSnapshot: snapshot,
+    });
+    expect((resumed.decision as RuntimeDecisionSketch).planningDepth).toBe(
+      "internal",
+    );
+  });
+
+  it("a continue resume keeps an internal plan even without the lab force", async () => {
+    const started = await runEarlyPipeline({
+      start: {
+        message: ASK,
+        approvalMode: "never",
+        forcePlanningDepth: "internal",
+      },
+      mode: "agent",
+      runId: "carry-retain",
+    });
+    const snapshot = slices(started.store);
+    const resumed = await runEarlyPipeline({
+      start: {
+        message: ASK,
+        approvalMode: "never",
+        runId: "carry-retain",
+        turnKind: "continue",
+      },
+      mode: "agent",
+      runId: "carry-retain",
+      hydrateSnapshot: snapshot,
+    });
+    const decision = resumed.decision as RuntimeDecisionSketch;
+    expect(decision.planningDepth).toBe("internal");
+    expect(decision.reasonCodes).toContain("planning_depth_retained_internal");
   });
 
   it("without the carry a thin resume falls back to Guided (the defect)", async () => {

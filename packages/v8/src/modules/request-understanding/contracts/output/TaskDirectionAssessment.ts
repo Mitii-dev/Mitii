@@ -19,7 +19,10 @@ export const taskDirectionAssessmentSchema = z
     difficulty: z
       .enum(["trivial", "simple", "moderate", "complex", "very_complex"])
       .default("simple"),
-    taskBand: z.enum(["small", "medium", "large"]).default("small"),
+    /** Omitted when the officer did not size the work. */
+    taskBand: z.enum(["small", "medium", "large"]).optional(),
+    /** `default` means the officer omitted size; runtime must not treat that as small. */
+    taskBandSource: z.enum(["officer", "default"]).optional(),
     risk: z.enum(["low", "medium", "high", "critical"]).default("low"),
     scope: z
       .enum([
@@ -103,8 +106,11 @@ export const taskDirectionAssessmentSchema = z
             ? "medium"
             : "high"
         : value.clarityConfidence;
+    const taskBandSource = value.taskBand ? (value.taskBandSource ?? "officer") : "default";
     return {
       ...value,
+      taskBand: value.taskBand ?? "medium",
+      taskBandSource,
       askUserSuggested: suggested,
       askUser: suggested,
       clarityConfidence: clarity as "low" | "medium" | "high",

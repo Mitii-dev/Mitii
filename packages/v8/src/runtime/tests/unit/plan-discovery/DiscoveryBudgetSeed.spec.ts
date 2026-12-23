@@ -37,6 +37,18 @@ describe("discovery budget vs situation_pack seeds", () => {
     ).toBe(3);
   });
 
+  it("treats a defaulted task band as medium discovery size", () => {
+    expect(
+      resolvePlanDiscoveryTaskSize({
+        taskBand: "medium",
+        taskBandSource: "default",
+        difficulty: "simple",
+        planningHint: "none",
+        scope: "single_location",
+      }),
+    ).toBe("medium");
+  });
+
   it("resolvePlanDiscoveryTaskSize upgrades migrate-scale ballots to large", () => {
     expect(
       resolvePlanDiscoveryTaskSize({

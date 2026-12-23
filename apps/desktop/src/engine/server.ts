@@ -55,6 +55,7 @@ export async function startEngineServer(
         cwd,
         options,
         workspaceWatcher,
+        incrementalIndex,
       };
       await route.handle(ctx);
     })().catch((error) => {

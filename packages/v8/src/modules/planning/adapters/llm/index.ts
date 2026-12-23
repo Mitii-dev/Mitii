@@ -1,6 +1,8 @@
 export {
   draftPlanFromDiscovery,
 } from "./draftPlanFromDiscovery";
+export { draftOutlinePlan, shouldDraftOutline } from "./draftOutlinePlan";
+export { detailPlanPhase, phaseNeedsDetail } from "./detailPlanPhase";
 export type { DraftPlanFromDiscoveryResult } from "./draftPlanFromDiscovery";
 export {
   draftClarifyFromDiscovery,

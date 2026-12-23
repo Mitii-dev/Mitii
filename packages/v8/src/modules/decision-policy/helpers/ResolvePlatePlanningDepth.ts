@@ -45,7 +45,7 @@ export function resolvePlatePlanningDepth(
   input: ResolvePlatePlanningDepthInput,
 ): ResolvePlatePlanningDepthResult {
   const reasonCodes: string[] = [];
-  const band = input.taskBand ?? "small";
+  const band = input.taskBand;
   const hint = input.planningHint;
   const difficulty = input.difficulty ?? "simple";
   const scope = input.scope ?? "unknown";
@@ -76,6 +76,11 @@ export function resolvePlatePlanningDepth(
     return { planningDepth: "visible", reasonCodes };
   }
 
+  if (!band) {
+    reasonCodes.push("plate_task_band_unknown_internal");
+    return { planningDepth: "internal", reasonCodes };
+  }
+
   if (hint === "medium" || band === "medium") {
     reasonCodes.push(
       band === "medium" ? "plate_task_band_medium_visible" : "planning_hint_to_visible",
@@ -99,12 +104,22 @@ export function resolvePlatePlanningDepth(
     return { planningDepth: "internal", reasonCodes };
   }
 
+  const confidentSmall =
+    band === "small" &&
+    hint === "none" &&
+    (difficulty === "trivial" || difficulty === "simple") &&
+    (scope === "single_location" || isOfficerSmall({ band, hint, difficulty }));
+  if (!confidentSmall) {
+    reasonCodes.push("plate_task_band_unconfident_internal");
+    return { planningDepth: "internal", reasonCodes };
+  }
+
   reasonCodes.push("planning_hint_to_none");
   return { planningDepth: "none", reasonCodes };
 }
 
 function isVisibleClass(params: {
-  band: PlateTaskBand;
+  band: PlateTaskBand | undefined;
   hint: PlatePlanningHint;
   difficulty: PlateDifficulty;
   scope: PlateScope;
@@ -135,7 +150,7 @@ function isVisibleClass(params: {
 
 /** The officer judged the work small on every size axis it owns. */
 function isOfficerSmall(params: {
-  band: PlateTaskBand;
+  band?: PlateTaskBand;
   hint: PlatePlanningHint;
   difficulty: PlateDifficulty;
 }): boolean {

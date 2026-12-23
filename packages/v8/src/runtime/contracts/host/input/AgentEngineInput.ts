@@ -124,6 +124,10 @@ export const agentEngineStartInputSchema = z
     approvalMode: agentApprovalModeSchema.optional(),
     planApproval: z.enum(["policy", "never"]).optional(),
     /**
+     * Lab / bench override for agent planning depth. Omitted → policy.
+     */
+    forcePlanningDepth: z.enum(["none", "internal", "visible"]).optional(),
+    /**
      * Tighten-only user safety rules (host-loaded from `.mitii/safety.json`).
      * Decision Policy intersects these onto the grant; they never widen.
      */

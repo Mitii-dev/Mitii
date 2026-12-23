@@ -76,14 +76,35 @@ describe("resolvePlatePlanningDepth (D8)", () => {
     expect(result.planningDepth).toBe("visible");
   });
 
+  it("sends an unknown task band to internal planning", () => {
+    const result = resolvePlatePlanningDepth({
+      planningHint: "none",
+      difficulty: "simple",
+      scope: "single_location",
+    });
+    expect(result.planningDepth).toBe("internal");
+    expect(result.reasonCodes).toContain("plate_task_band_unknown_internal");
+  });
+
   it("does not promote on high risk alone", () => {
     const result = resolvePlatePlanningDepth({
-      planningHint: "short",
+      planningHint: "none",
       taskBand: "small",
       difficulty: "simple",
       scope: "single_location",
       risk: "high",
     });
     expect(result.planningDepth).toBe("none");
+  });
+
+  it("sends a short-hint small ask to internal when size is not confident", () => {
+    const result = resolvePlatePlanningDepth({
+      planningHint: "short",
+      taskBand: "small",
+      difficulty: "simple",
+      scope: "single_location",
+    });
+    expect(result.planningDepth).toBe("internal");
+    expect(result.reasonCodes).toContain("plate_task_band_unconfident_internal");
   });
 });

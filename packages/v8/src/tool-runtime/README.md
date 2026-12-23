@@ -149,6 +149,24 @@ closes the stdio pipes after a short grace period, so a descendant that
 outlives its parent (a test runner under `pnpm`, a dev server) can never hold a
 tool call open past `timeoutMs`.
 
+## Non-interactive commands
+
+Commands run without a terminal. stdin is closed (`"ignore"`) unless the
+request supplies `stdin` (`run_command` / `run_readonly_command` accept up to
+`MAX_COMMAND_STDIN_CHARS`), which is written and then closed. The environment
+is built by `buildNonInteractiveEnv`: `NON_INTERACTIVE_COMMAND_ENV` (`CI=1`,
+`GIT_TERMINAL_PROMPT=0`, editors set to `true`, pagers to `cat`, …) under the
+caller's env, with leaked `npm_config_*` keys removed.
+
+If a program still waits for input, `detectInputPrompt` recognises the prompt
+tail (`(y/n)`, `? …`, `password:` …). After `promptIdleMs`
+(`DEFAULT_PROMPT_IDLE_MS`) of silence on a prompt-like tail the process tree is
+killed and the result is `status: "timed_out"`, `reasonCode: "awaiting_input"`,
+with `awaitingInput: true`, `promptTail`, and a warning telling the model to
+retry with a non-interactive flag or `stdin`. `run_readonly_command` uses
+`DEFAULT_READONLY_COMMAND_TIMEOUT_MS` (60 s); `run_command` keeps
+`DEFAULT_COMMAND_TIMEOUT_MS`. Both descriptions state these rules.
+
 ## Live output
 
 `ProcessExecRequest.onOutput` receives stdout/stderr text as it is produced

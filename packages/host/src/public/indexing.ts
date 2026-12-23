@@ -62,11 +62,16 @@ export {
   createDebouncedIncrementalIndexTrigger,
   INCREMENTAL_INDEX_DEBOUNCE_MS,
   INCREMENTAL_INDEX_MAX_PATHS_PER_FLUSH,
+  INCREMENTAL_INDEX_MAX_RETRY_MS,
+  INCREMENTAL_INDEX_RETRY_STATUSES,
 } from '../indexing/createDebouncedIncrementalIndexTrigger.js';
 export type {
   DebouncedIncrementalIndexTrigger,
   CreateDebouncedIncrementalIndexTriggerOptions,
+  IncrementalIndexFlushOutcome,
 } from '../indexing/createDebouncedIncrementalIndexTrigger.js';
+export { createIndexPathFilter } from '../indexing/createIndexPathFilter.js';
+export type { IndexPathFilter } from '../indexing/createIndexPathFilter.js';
 
 /** Normalized workspace file-change events for host watch adapters. */
 export type WorkspaceChangeKind =

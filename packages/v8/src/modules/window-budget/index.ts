@@ -53,6 +53,7 @@ export {
   amplifyDiscoveryPassBudget,
   resolvePlanModeDiscoveryBudget,
   assertDiscoveryBudgetsMonotonic,
+  applyTaskSizeExecuteBudget,
 } from "./rules";
 export type {
   ResolveWindowBudgetPolicyInput,

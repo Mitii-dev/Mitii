@@ -87,13 +87,34 @@ export async function planPipeline(
     return sketch;
   }
 
+  // Mutation-approval / continue resumes keep the sealed campaign plan.
+  // Redrafting here can drop the artifact and fail-close a live desk.
+  const sealedPlan = ctx.store.getSlice<{ phases?: unknown[] }>("planArtifact");
+  if (
+    ctx.input.turnKind === "continue" &&
+    Array.isArray(sealedPlan?.phases) &&
+    sealedPlan.phases.length > 0
+  ) {
+    const sketch: PlanPipelineSketch = {
+      ran: false,
+      skippedReason: "continue_reuse_plan",
+      reasonCodes: ["plan_pipeline_reused_sealed_plan"],
+    };
+    ctx.store.setSlice("planPipeline", sketch);
+    return sketch;
+  }
+
   const windowTokens =
     (ctx.store.getSlice<{ contextWindowTokens?: number }>("windowPolicy")
       ?.contextWindowTokens as number | undefined) ?? 80_000;
 
   const assessment = ctx.store.getSlice<TaskDirectionAssessment>("assessment");
   const pack = ctx.store.getSlice<SituationPack>("situationPack");
-  const taskSize = resolvePlanDiscoveryTaskSize(assessment);
+  const runtimeSize = ctx.store.getSlice<{ band?: string }>("taskSize")?.band;
+  const taskSize =
+    runtimeSize === "small" || runtimeSize === "medium" || runtimeSize === "large"
+      ? runtimeSize
+      : resolvePlanDiscoveryTaskSize(assessment);
 
   const discoveryBudget =
     ctx.mode === "plan" || decision.route === "plan"
@@ -160,7 +181,8 @@ export async function planPipeline(
         (ctx.mode === "plan" ||
           taskSize === "medium" ||
           taskSize === "large" ||
-          decision.planningDepth === "visible"),
+          decision.planningDepth === "visible" ||
+          decision.planningDepth === "internal"),
       eventSink: sink,
       runId,
     });
@@ -199,6 +221,10 @@ export async function planPipeline(
     contextNotes,
     // W6 — dig already ran above; do not re-enter Discover inside PlanningPipeline.
     skipDiscover: Boolean(discoveryBrief),
+    runtimeTaskSize:
+      taskSize === "small" || taskSize === "medium" || taskSize === "large"
+        ? taskSize
+        : undefined,
   });
 
   const result = await planning.plan(input);

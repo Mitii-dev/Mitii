@@ -53,6 +53,10 @@ import {
 import {
   SqliteCodeIndexWriter,
 } from "../helpers/code-indexing/adapters/sqlite/SqliteCodeIndexWriter";
+import {
+  createRemoveIndexedFiles,
+  type RemoveIndexedFiles,
+} from "./removeIndexedFiles";
 import type {
   SqliteCodeIndexDatabasePort,
 } from "../helpers/code-indexing/types";
@@ -98,6 +102,7 @@ export interface WorkspaceIndexingAdapterComponents {
   pipeline: WorkspaceIndexingPipeline;
   textIndex: SqliteTextIndexModule;
   synchronizeEmbeddings: boolean;
+  removeIndexedFiles: RemoveIndexedFiles;
 }
 
 export class WorkspaceIndexingAdapterFactory {
@@ -232,6 +237,12 @@ export class WorkspaceIndexingAdapterFactory {
       textIndex,
       synchronizeEmbeddings:
         embedding !== undefined,
+      removeIndexedFiles:
+        createRemoveIndexedFiles({
+          codeWriter,
+          textWriter:
+            textIndex.writer,
+        }),
     };
   }
 }

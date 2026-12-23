@@ -8,10 +8,12 @@ export type PlanDiscoveryTaskSize = "small" | "medium" | "large";
 
 export function resolvePlanDiscoveryTaskSize(assessment?: {
   taskBand?: string;
+  taskBandSource?: string;
   difficulty?: string;
   planningHint?: string;
   scope?: string;
 } | null): PlanDiscoveryTaskSize {
+  if (assessment?.taskBandSource === "default") return "medium";
   const band = assessment?.taskBand?.trim().toLowerCase();
   if (band === "medium" || band === "large") return band;
   if (band === "xlarge" || band === "very_big") return "large";

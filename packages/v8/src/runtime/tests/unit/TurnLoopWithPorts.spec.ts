@@ -297,12 +297,12 @@ describe("turn loop with model/tool ports", () => {
             return {
               text: JSON.stringify({
                 schemaVersion: 1,
-                primaryTaskIntent: "implementation",
-                interactionIntent: "request",
+                primaryTaskIntent: "feature",
+                interactionIntent: "act",
                 difficulty: "simple",
                 taskBand: "small",
                 risk: "low",
-                scope: "repo",
+                scope: "single_location",
                 planningHint: "none",
                 clarityConfidence: "high",
                 askUserSuggested: false,
@@ -389,12 +389,12 @@ describe("turn loop with model/tool ports", () => {
             return {
               text: JSON.stringify({
                 schemaVersion: 1,
-                primaryTaskIntent: "implementation",
-                interactionIntent: "request",
+                primaryTaskIntent: "feature",
+                interactionIntent: "act",
                 difficulty: "simple",
                 taskBand: "small",
                 risk: "low",
-                scope: "repo",
+                scope: "single_location",
                 planningHint: "none",
                 clarityConfidence: "high",
                 askUserSuggested: false,

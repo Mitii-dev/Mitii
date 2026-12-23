@@ -129,6 +129,8 @@ export const mitiiStartInputSchema = z
     stream: z.boolean().optional(),
     approvalMode: mitiiApprovalModeSchema.optional(),
     planApproval: z.enum(['policy', 'never']).optional(),
+    /** Lab / bench override for agent planning depth. */
+    forcePlanningDepth: z.enum(['none', 'internal', 'visible']).optional(),
     steering: z
       .object({
         understandingBallotV2: z.boolean().optional(),

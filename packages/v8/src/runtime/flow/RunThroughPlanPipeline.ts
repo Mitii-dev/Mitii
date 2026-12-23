@@ -11,6 +11,8 @@ import type { ApplyGateResult } from "../helpers/gates";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import { pushRuntimeProgressEvents } from "../helpers/events/PushRuntimeProgressEvents";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
+import { decisionProgressFields } from "../helpers/reliability/DecisionProgressFields";
+import type { TaskSizeState } from "../helpers/reliability/RunReliability";
 
 export interface RunThroughPlanPipelineResult extends RunEarlyPipelineResult {
   planPipeline: PlanPipelineSketch;
@@ -66,9 +68,27 @@ export async function runThroughPlanPipeline(input: {
     at: new Date().toISOString(),
     phase: "decided",
     route: decision?.route,
+    ...decisionProgressFields({
+      decision,
+      taskSize: early.store.getSlice<TaskSizeState>("taskSize"),
+    }),
   });
 
-  const plan = await planPipeline(ctx);
-  const planGate = await gatesAfterPlan(ctx);
+  let plan = await planPipeline(ctx);
+  let planGate = await gatesAfterPlan(ctx);
+  const hollowInternal =
+    decision?.planningDepth === "internal" &&
+    Boolean(plan.hollowCheck && !plan.hollowCheck.ok);
+  if (hollowInternal && !early.store.getSlice("planHollowRetry")) {
+    early.store.setSlice("planHollowRetry", true);
+    early.store.setSlice("planArtifact", undefined);
+    plan = await planPipeline(ctx);
+    plan = {
+      ...plan,
+      reasonCodes: [...plan.reasonCodes, "plan_hollow_survey_retry"],
+    };
+    early.store.setSlice("planPipeline", plan);
+    planGate = await gatesAfterPlan(ctx);
+  }
   return { ...early, planPipeline: plan, planGate };
 }

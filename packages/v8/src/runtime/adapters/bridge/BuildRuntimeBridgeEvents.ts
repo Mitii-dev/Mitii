@@ -49,6 +49,13 @@ export function buildRuntimeBridgeEvents(params: {
           result.suspension?.kind === "clarification_required"
             ? "clarification_required"
             : "continue",
+        ...(runtime.plateId ? { plateId: runtime.plateId } : {}),
+        ...(result.planningDepth ? { planningDepth: result.planningDepth } : {}),
+        ...(runtime.planGate ? { planGate: runtime.planGate } : {}),
+        ...(runtime.taskBand ? { taskBand: runtime.taskBand } : {}),
+        ...(runtime.taskSizeSource
+          ? { taskSizeSource: runtime.taskSizeSource }
+          : {}),
         at,
       },
       {

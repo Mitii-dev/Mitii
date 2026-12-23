@@ -143,6 +143,9 @@ Options:
                      Near the deadline the engine finalizes after a landed
                      patch instead of starting another model turn.
                      Env fallback: MITII_RUN_TIMEOUT_SECONDS
+  --force-planning-depth <depth>
+                     Lab: force agent planning depth to none, internal, or visible.
+                     Env fallback: MITII_FORCE_PLANNING_DEPTH
   --provider <id>    setup: ollama | anthropic | gemini | openai | …
   --model <id>       setup: model id
   --base-url <url>   setup: OpenAI-compatible base URL

@@ -1,0 +1,78 @@
+/**
+ * Fast-path execute starts with Change then Verify. Finish waits for Verify.
+ */
+
+import {
+  TASK_LIST_SCHEMA_VERSION,
+  taskListSchema,
+  type TaskList,
+} from "../../../modules/task-list";
+
+export function declaredVerifyCommand(catalog?: {
+  projects?: ReadonlyArray<{
+    scripts?: Record<string, string>;
+    commands?: Record<string, string>;
+  }>;
+}): string {
+  const project = catalog?.projects?.[0];
+  const scripts = { ...(project?.commands ?? {}), ...(project?.scripts ?? {}) };
+  if (scripts.test) return "run the declared test command";
+  if (scripts.typecheck) return "run the declared typecheck command";
+  if (scripts.build) return "run the declared build command";
+  return "run the project's declared verify command";
+}
+
+export function seedFastPathDesk(input: {
+  planningDepth?: string;
+  route?: string;
+  current?: TaskList;
+  catalog?: {
+    projects?: ReadonlyArray<{
+      scripts?: Record<string, string>;
+      commands?: Record<string, string>;
+    }>;
+  };
+}): { taskList?: TaskList; reasonCodes: string[] } {
+  if (input.route !== "execute" || input.planningDepth !== "none") {
+    return { reasonCodes: ["fast_path_desk_skipped"] };
+  }
+  if (input.current?.items?.length && input.current.purpose !== "discovery") {
+    return { taskList: input.current, reasonCodes: ["fast_path_desk_kept"] };
+  }
+  const verify = declaredVerifyCommand(input.catalog);
+  return {
+    taskList: taskListSchema.parse({
+      schemaVersion: TASK_LIST_SCHEMA_VERSION,
+      source: "agent",
+      purpose: "execution",
+      title: "Fast path",
+      items: [
+        {
+          id: "fast_change",
+          title: "Change",
+          status: "active",
+          settleOn: "writes",
+        },
+        {
+          id: "fast_verify",
+          title: "Verify",
+          status: "pending",
+          settleOn: "verify",
+          verify,
+        },
+      ],
+    }),
+    reasonCodes: ["fast_path_desk_seeded"],
+  };
+}
+
+export function fastPathVerifyPending(taskList?: TaskList): boolean {
+  return Boolean(
+    taskList?.items.some(
+      (item) =>
+        item.settleOn === "verify" &&
+        item.status !== "done" &&
+        item.status !== "skipped",
+    ),
+  );
+}

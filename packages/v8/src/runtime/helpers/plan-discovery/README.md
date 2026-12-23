@@ -3,7 +3,7 @@
 Bounded readonly discovery before PlanningPipeline (S3A-DISCOVER).
 
 ## Owns
-- Whether/how to run a discovery pass (`shouldRunDiscoveryPass`, `runDiscoveryPass`)
+- Whether/how to run a discovery pass (`shouldRunDiscoveryPass`, `runDiscoveryPass`). Internal planning always surveys; a missing task band is treated as medium, not small.
 - Agent-like multi-turn research (`runDiscoveryModelLoop`) under the discovery budget (Plan mode = 2× Agent)
 - Dig-until-floor policy (`DiscoveryDigPolicy`) — keep researching until evidence floor OR hard stop
 - Root recon when focus paths are empty (`DiscoveryRootPeeks` — list + capped high-value reads)

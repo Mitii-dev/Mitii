@@ -152,6 +152,16 @@ export function resolvePlanningDepth(params: {
     }
   }
 
+  // Unknown size is not small. Internal planning owns the run until size is known.
+  if (
+    mode === "agent" &&
+    route === EXECUTION_ROUTE.EXECUTE &&
+    taskAnalysis.taskSize == null
+  ) {
+    reasonCodes.push("multi_file_internal_plan");
+    return { planningDepth: "internal", reasonCodes };
+  }
+
   // Fast path: small, clear asks naming explicit file paths skip plan +
   // discovery (the execution seed binds the paths for the mutate loop).
   if (mode === "agent" && route === EXECUTION_ROUTE.EXECUTE) {
@@ -173,6 +183,10 @@ export function resolvePlanningDepth(params: {
     if (isSmallAgentWork(taskAnalysis)) {
       reasonCodes.push("simple_localized_no_visible_plan");
       return { planningDepth: "none", reasonCodes };
+    }
+    if (taskAnalysis.taskSize === "small") {
+      reasonCodes.push("multi_file_internal_plan");
+      return { planningDepth: "internal", reasonCodes };
     }
     const medium = mediumVisibleDepth(
       params.windowPolicy,
@@ -307,15 +321,16 @@ function isSmallAgentWork(
     taskAnalysis.complexity === "simple";
   const estimatedMax = taskAnalysis.estimatedFilesAffected?.maximum;
   const fewFiles = estimatedMax === undefined || estimatedMax <= 2;
-  if (taskAnalysis.taskSize === "small") {
-    return simple && fewFiles;
+  if (taskAnalysis.taskSize !== "small") {
+    return false;
   }
-  if (taskAnalysis.recommendsPlanning && !simple) return false;
+  if ((taskAnalysis.planningHint ?? "none") !== "none") {
+    return false;
+  }
   const localized =
     taskAnalysis.scope === "single_location" ||
     taskAnalysis.scope === "unknown";
-  if (localized && simple) return true;
-  return simple && fewFiles && taskAnalysis.scope === "package";
+  return simple && (localized || fewFiles);
 }
 
 function mediumVisibleDepth(

@@ -59,6 +59,7 @@ export const DECISION_EVALUATION_CASES_CORE: DecisionCaseFixture[] = [
         scope: "multi_file",
         complexity: "moderate",
         risk: "medium",
+        taskSize: "medium",
         recommendsPlanning: true,
         estimatedFilesAffected: { minimum: 3, maximum: 6 },
       },

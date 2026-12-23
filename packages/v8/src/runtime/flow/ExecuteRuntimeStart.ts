@@ -29,6 +29,8 @@ import { runThroughTurnLoop } from "./RunThroughTurnLoop";
 import { dispatchStartMetaCommand } from "../helpers/session-control/DispatchStartMetaCommand";
 import { selectedMemoryFactsFromItems } from "../helpers/memory/SelectedMemoryFacts";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
+import { stampRunReliability } from "../helpers/reliability/StampRunReliability";
+import { promoteAfterObjectiveFail } from "../helpers/reliability/PromoteAfterObjectiveFail";
 import type { ContextBundleSketch } from "./steps/9-EnrichContext";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 
@@ -53,6 +55,7 @@ export interface ExecuteRuntimeStartInput {
 export async function executeRuntimeStart(
   input: ExecuteRuntimeStartInput,
 ): Promise<RuntimeRunResult> {
+  const startedAtMs = Date.now();
   const parsed = runtimeStartInputSchema.parse(input.start);
   const mode = input.mode ?? "agent";
   const meta = await dispatchStartMetaCommand({
@@ -247,7 +250,7 @@ export async function executeRuntimeStart(
       : undefined,
   });
 
-  const result = await assembleRuntimeStartResult({
+  let result = await assembleRuntimeStartResult({
     start,
     mode,
     through,
@@ -259,6 +262,49 @@ export async function executeRuntimeStart(
     storeHydrated,
     heartbeatReasonCodes: heartbeat.reasonCodes,
   });
+  const objective = through.store.getSlice<{ ok?: boolean }>("objectiveChecks");
+  if (objective?.ok === false) {
+    const promoCodes = await promoteAfterObjectiveFail({
+      ctx: {
+        store: through.store,
+        input: start,
+        mode,
+        deps: input.deps,
+        abortSignal: input.abortSignal,
+      },
+      deps: input.deps,
+    });
+    if (
+      promoCodes.includes("objective_promoted_internal") ||
+      promoCodes.includes("objective_repair_loop")
+    ) {
+      result = await assembleRuntimeStartResult({
+        start,
+        mode,
+        through: {
+          ...through,
+          turnLoop: through.store.getSlice("turnLoop") ?? through.turnLoop,
+          decision: through.store.getSlice("decision") ?? through.decision,
+        },
+        decision:
+          through.store.getSlice<RuntimeDecisionSketch>("decision") ?? decision,
+        deps: input.deps,
+        sink,
+        usageSketch,
+        parity,
+        storeHydrated,
+        heartbeatReasonCodes: heartbeat.reasonCodes,
+      });
+    }
+    const after = through.store.getSlice<{ ok?: boolean }>("objectiveChecks");
+    if (after?.ok === false && result.status !== "suspended") {
+      result = {
+        ...result,
+        status: "failed",
+        reasonCodes: [...result.reasonCodes, "objective_verify_failed"],
+      };
+    }
+  }
 
   const assessment = through.store.getSlice<TaskDirectionAssessment>(
     "assessment",
@@ -294,5 +340,15 @@ export async function executeRuntimeStart(
     ...continuityFields,
   });
 
-  return result;
+  return runtimeRunResultSchema.parse({
+    ...result,
+    durationMs: Math.max(0, Date.now() - startedAtMs),
+    ...stampRunReliability({
+      decision,
+      taskSize: through.store.getSlice("taskSize"),
+      status: result.status,
+      reasonCodes: result.reasonCodes,
+      failureCode: result.failure?.code,
+    }),
+  });
 }

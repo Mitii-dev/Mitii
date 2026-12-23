@@ -50,6 +50,7 @@ export function wrapEngineWithRuntimeShell<T extends RuntimeShellEngineSurface>(
       windowBudget: input.windowBudget,
       approvalMode: input.approvalMode,
       explorationDepth: input.explorationDepth,
+      forcePlanningDepth: input.forcePlanningDepth,
       runtimeSituation: input.runtimeSituation,
       instructions: input.instructions,
       userSafetyRules: input.userSafetyRules,

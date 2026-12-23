@@ -73,7 +73,10 @@ export function validatePlan(params: {
     );
   }
 
-  if (input.planningDepth === "visible" && plan.openQuestions.length > 0) {
+  if (
+    (input.planningDepth === "visible" || input.planningDepth === "internal") &&
+    plan.openQuestions.length > 0
+  ) {
     reasonCodes.push("plan_open_questions");
   }
 
@@ -327,7 +330,9 @@ function requiresConcreteChangeSteps(
   ) {
     return true;
   }
-  return input.planningDepth === "visible";
+  return (
+    input.planningDepth === "visible" || input.planningDepth === "internal"
+  );
 }
 
 /**
@@ -357,6 +362,7 @@ function enforceVerifyPhaseWhenRequired(params: {
   const thorough =
     params.input.mode === "plan" ||
     params.input.planningDepth === "visible" ||
+    params.input.planningDepth === "internal" ||
     params.input.evidence.taskSize === "medium" ||
     params.input.evidence.taskSize === "large";
   if (!thorough) {

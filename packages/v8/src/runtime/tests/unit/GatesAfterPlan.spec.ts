@@ -156,6 +156,38 @@ describe("gatesAfterPlan", () => {
     );
   });
 
+  it("internal agent execute clarifies instead of running a hollow plan", async () => {
+    const store = StoreManager.create("gap-internal-hollow");
+    store.setSlice("decision", {
+      route: "execute",
+      planGate: "none",
+      planningDepth: "internal",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_quality_failed" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Thin objective only",
+      phases: [],
+    });
+
+    const ctx: StepContext = {
+      input: { message: "fix it", runId: "gap-internal-hollow" },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.status).toBe("suspended");
+    expect(result?.kind).toBe("clarification_required");
+    expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
+  });
+
   it("plan mode does not offer Build when hollowCheck fails", async () => {
     const store = StoreManager.create("gap-2");
     store.setSlice("decision", {

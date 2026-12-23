@@ -44,7 +44,19 @@ export function decideVerificationGate(params: {
   changedFiles?: readonly string[];
   /** Decision-policy minimum evidence kinds (e.g. includes `tests`). */
   minimumEvidence?: readonly string[];
+  objectiveChecksOk?: boolean;
 }): VerificationGateDecision {
+  if (params.objectiveChecksOk === false) {
+    return {
+      action: "reject",
+      repairable: true,
+      rejectKind: "verification_failed",
+      error: {
+        code: "objective_verify_failed",
+        message: "Objective checks failed. The run cannot complete until they pass.",
+      },
+    };
+  }
   if (params.mutationRequired && params.changedFileCount === 0) {
     return {
       action: "reject",

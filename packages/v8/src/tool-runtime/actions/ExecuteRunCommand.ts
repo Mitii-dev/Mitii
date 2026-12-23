@@ -1,6 +1,6 @@
 import type { ToolGrant } from "../../modules/decision-policy";
 
-import { resolveCommandTimeoutMs } from "./commandTimeout";
+import { awaitingInputFields, resolveCommandTimeoutMs } from "./commandTimeout";
 import type { ProcessExecRequest, ProcessPort } from "../contracts";
 import { validateReadonlyCommand } from "../internal/CommandPolicy";
 import { sanitizeTextOutput } from "../internal/OutputSanitizer";
@@ -37,6 +37,7 @@ export async function executeRunCommand(params: {
   redacted: boolean;
   timedOut: boolean;
   cancelled: boolean;
+  awaitingInput: boolean;
 }> {
   if (!params.grant.allowedTools.includes("run_command")) {
     throw new GrantValidationError(
@@ -89,6 +90,7 @@ export async function executeRunCommand(params: {
     ),
     signal: params.signal,
     onOutput: params.onOutput,
+    ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
   });
 
   const stdout = sanitizeTextOutput(result.stdout, params.maxOutputBytes);
@@ -103,6 +105,7 @@ export async function executeRunCommand(params: {
     stdout: stdout.text,
     stderr: stderr.text,
     truncated: result.truncated || stdout.truncated || stderr.truncated,
+    ...awaitingInputFields(result),
   });
 
   return {
@@ -111,5 +114,6 @@ export async function executeRunCommand(params: {
     redacted: stdout.redacted || stderr.redacted,
     timedOut: result.timedOut,
     cancelled: result.cancelled,
+    awaitingInput: result.awaitingInput === true,
   };
 }

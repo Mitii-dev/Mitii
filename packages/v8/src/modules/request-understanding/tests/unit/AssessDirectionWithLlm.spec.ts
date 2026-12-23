@@ -38,7 +38,34 @@ describe("assessDirectionWithLlm", () => {
     );
     expect(ballot.primaryTaskIntent).toBe("feature");
     expect(ballot.planningHint).toBe("medium");
+    expect(ballot.taskBand).toBe("medium");
+    expect(ballot.taskBandSource).toBe("officer");
     expect(ballot.reasonCodes).toContain("assess_direction_llm");
+  });
+
+  it("marks omitted LLM size as default rather than officer", async () => {
+    const ballot = await assessDirectionWithLlm(
+      {
+        schemaVersion: 1,
+        userCommand: "implement auth middleware",
+        mode: "agent",
+      },
+      async () =>
+        JSON.stringify({
+          schemaVersion: 1,
+          primaryTaskIntent: "feature",
+          interactionIntent: "act",
+          difficulty: "moderate",
+          risk: "medium",
+          scope: "multi_file",
+          planningHint: "medium",
+          clarityConfidence: "high",
+          askUserSuggested: false,
+          filesToRead: ["src/auth.ts"],
+          reasonCodes: ["officer"],
+        }),
+    );
+    expect(ballot.taskBandSource).toBe("default");
   });
 
   it("falls back when LLM returns garbage", async () => {
@@ -52,5 +79,6 @@ describe("assessDirectionWithLlm", () => {
     );
     expect(ballot.reasonCodes).toContain("assess_llm_fallback_deterministic");
     expect(ballot.primaryTaskIntent).toBe("refactor");
+    expect(ballot.taskBandSource).toBe("default");
   });
 });

@@ -6,6 +6,7 @@ The interpreter: it reads the clean request and works out what the user wants an
 - Extracts messages and builds an evidence pack from the request and repository signals.
 - Prefers assessment ballot (`assessDirection` / `understandViaAssessment`) without RuleIntent dual scores; legacy dual-path `understand()` still available.
 - Analyzes the task (size, clarity, targets) and can recommend clarification.
+- Leaves `taskBand` unset when the officer omitted size and stamps `taskBandSource: default`. Deterministic fallback also stamps `default` instead of inventing an officer band. Runtime must not treat that default as small.
 - Never grants authority.
 
 ## Contract

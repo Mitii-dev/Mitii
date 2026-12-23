@@ -15,6 +15,8 @@ export const FAST_PATH_DECLINE_REASONS = [
   "no_explicit_file_paths",
   "too_many_explicit_paths",
   "officer_plan_signal",
+  "unknown_task_size",
+  "unconfident_small",
   "not_small_complexity",
   "elevated_risk",
   "unclear_ask",
@@ -132,6 +134,9 @@ export function resolveFastPath(params: {
     return decline("too_many_explicit_paths", paths);
   }
 
+  if (taskAnalysis.taskSize == null) {
+    return decline("unknown_task_size", paths);
+  }
   if (
     taskAnalysis.taskSize === "medium" ||
     taskAnalysis.taskSize === "large" ||
@@ -140,6 +145,12 @@ export function resolveFastPath(params: {
     taskAnalysis.recommendsPlanning
   ) {
     return decline("officer_plan_signal", paths);
+  }
+  if (
+    taskAnalysis.taskSize !== "small" ||
+    (taskAnalysis.planningHint ?? "none") !== "none"
+  ) {
+    return decline("unconfident_small", paths);
   }
 
   if (

@@ -3,7 +3,10 @@ import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import type { RuntimeStartInput } from "../contracts/input/RuntimeStartInput";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 import { hydrateStartTaskList } from "../helpers/task";
-import { recordHostPolicyCarry } from "../helpers/carry";
+import {
+  recordHostPolicyCarry,
+  recordHostSituationCarry,
+} from "../helpers/carry";
 import { commitUserTaughtMemory } from "../helpers/memory/CommitUserTaughtMemory";
 import { applyWindowPolicy } from "./steps/1-ApplyWindowPolicy";
 import { orientSituation } from "./steps/2-OrientSituation";
@@ -46,7 +49,19 @@ export async function runEarlyPipeline(input: {
 
   // Persist host policy so a thin resume restarts with the same authority.
   recordHostPolicyCarry(store, input.start);
+  recordHostSituationCarry(store, input.start);
   applyWindowPolicy(ctx);
+  if ((input.mode ?? "agent") === "agent") {
+    const policy = store.getSlice<{
+      run?: { maxVerificationRepairs?: number };
+    }>("windowPolicy");
+    if (policy?.run && (policy.run.maxVerificationRepairs ?? 0) < 1) {
+      store.setSlice("windowPolicy", {
+        ...policy,
+        run: { ...policy.run, maxVerificationRepairs: 8 },
+      });
+    }
+  }
   // Host-carried checklist must land before decide so open items bias Continuity.
   hydrateStartTaskList({ store, start: input.start });
   await commitUserTaughtMemory({

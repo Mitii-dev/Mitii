@@ -28,6 +28,7 @@ export interface CliArgScanState {
   setupBaseUrl?: string;
   loopPolicyJson?: string;
   timeoutSeconds?: number;
+  forcePlanningDepth?: 'none' | 'internal' | 'visible';
   /** Once `connect` is seen, remaining argv (flags included) is channel passthrough. */
   connectPassthrough?: string[];
   /** Once a passthrough subcommand is seen, remaining argv is passthrough. */

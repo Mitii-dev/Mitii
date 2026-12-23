@@ -78,7 +78,11 @@ export class ContextAssemblyFactory {
     }
 
     registry.register(
-      new SelectedPreviewContextSource(),
+      new SelectedPreviewContextSource({
+        fileSystem:
+          dependencies
+            .fileSystem,
+      }),
     );
     registry.register(
       new WorkspaceFileContextSource({

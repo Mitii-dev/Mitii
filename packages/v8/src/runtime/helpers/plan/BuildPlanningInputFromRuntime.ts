@@ -25,6 +25,8 @@ export function buildPlanningInputFromRuntime(params: {
    * (mirrors former engine enrichment `skipDiscover: true`).
    */
   skipDiscover?: boolean;
+  /** Runtime size slice wins over a defaulted officer band. */
+  runtimeTaskSize?: "small" | "medium" | "large";
 }): PlanningInput {
   const { pack, assessment, decision, mode } = params;
   const query = pack?.request?.text ?? pack?.requestText ?? "";
@@ -64,7 +66,7 @@ export function buildPlanningInputFromRuntime(params: {
       complexity: assessment.difficulty,
       risk: assessment.risk,
       clarity,
-      taskSize: assessment.taskBand,
+      taskSize: params.runtimeTaskSize ?? assessment.taskBand,
       targets: focus.map((value) => ({
         kind: value.includes(".") ? "file" : "folder",
         value,

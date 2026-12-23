@@ -52,6 +52,8 @@ export const TOOL_REASON_CODES = [
   "mutation_budget_exceeded",
   "output_truncated",
   "timeout",
+  /** Command stopped early: its output ended in a prompt and went quiet. */
+  "awaiting_input",
   "cancelled",
   "approval_required",
   "approval_mismatch",

@@ -61,7 +61,9 @@ export async function gatesAfterPlan(
   const hollow =
     Boolean(plan.hollowCheck && !plan.hollowCheck.ok) ||
     (!planArtifact &&
-      (planGate === "required_before_execute" || planningDepth === "visible"));
+      (planGate === "required_before_execute" ||
+        planningDepth === "visible" ||
+        planningDepth === "internal"));
 
   const hasReadyPlan = Boolean(planArtifact) && !hollow;
 
@@ -95,11 +97,13 @@ export async function gatesAfterPlan(
     return undefined;
   }
 
-  const visibleAgentPlan =
+  const sealedAgentPlan =
     ctx.mode === "agent" &&
-    (decision.route === "plan" || planningDepth === "visible");
+    (decision.route === "plan" ||
+      planningDepth === "visible" ||
+      planningDepth === "internal");
 
-  if (hollow && (ctx.mode !== "agent" || visibleAgentPlan)) {
+  if (hollow && (ctx.mode !== "agent" || sealedAgentPlan)) {
     const verdict = evaluateGates("after_plan", {
       runId: ctx.store.getStore().runId,
       mode: ctx.mode,
@@ -144,18 +148,6 @@ export async function gatesAfterPlan(
       ctx.store.setSlice("lastGate", enriched);
       return enriched;
     }
-  }
-
-  if (hollow && ctx.mode === "agent" && !visibleAgentPlan) {
-    ctx.store.setSlice("lastGate", {
-      status: "completed",
-      checkpointSaved: false,
-      reasonCodes: [
-        ...planExit.reasonCodes,
-        "gate_hollow_agent_continue",
-      ],
-      payload: {},
-    });
   }
 
   if (planExit.kind === "continue_internal") {

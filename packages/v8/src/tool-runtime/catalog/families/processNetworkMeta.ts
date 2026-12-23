@@ -1,10 +1,14 @@
 import { z } from "zod";
 
+import { MAX_COMMAND_STDIN_CHARS } from "../../defaults";
+
 export const runReadonlyCommandInputSchema = z
   .object({
     argv: z.array(z.string().min(1)).min(1),
     /** Stop the command after this many seconds (capped by the tool limit). */
     timeoutSec: z.number().int().min(1).optional(),
+    /** Answers piped to the command's stdin, which is then closed. */
+    stdin: z.string().max(MAX_COMMAND_STDIN_CHARS).optional(),
   })
   .strict();
 
@@ -15,6 +19,8 @@ export const runReadonlyCommandOutputSchema = z
     stdout: z.string(),
     stderr: z.string(),
     truncated: z.boolean(),
+    awaitingInput: z.boolean().optional(),
+    promptTail: z.string().optional(),
   })
   .strict();
 

@@ -32,6 +32,14 @@ export const RUN_STATE_KEYS = [
   "executionSeed",
   "windowPolicy",
   "windowBand",
+  "taskSize",
+  "promotionRequest",
+  "promotionCount",
+  "planHollowRetry",
+  "objectiveChecks",
+  "objectiveRepairCount",
+  "hostSituationCarry",
+  "originalAsk",
 ] as const;
 
 export type RunStateKey = (typeof RUN_STATE_KEYS)[number];

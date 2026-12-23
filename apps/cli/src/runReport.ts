@@ -73,7 +73,7 @@ export function formatContextInspection(events: RunEvent[]): string[] {
           ? ` cmds=${event.commandPrefixes.slice(0, 6).join(',')}`
           : '';
       lines.push(
-        `[decision] route=${event.route} disposition=${event.runDisposition} effect=${event.maximumWorkspaceEffect ?? '-'} approval=${event.approvalMode ?? '-'}${tools}${prefixes}`,
+        `[decision] route=${event.route} disposition=${event.runDisposition} effect=${event.maximumWorkspaceEffect ?? '-'} approval=${event.approvalMode ?? '-'} depth=${event.planningDepth ?? '-'} band=${event.taskBand ?? '-'} sizeSource=${event.taskSizeSource ?? '-'} plate=${event.plateId ?? '-'}${tools}${prefixes}`,
       );
       if (event.pathScopes && event.pathScopes.length > 0) {
         lines.push(`[grant] paths=${event.pathScopes.join(',')}`);

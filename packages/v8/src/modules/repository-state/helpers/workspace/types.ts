@@ -60,6 +60,14 @@ export interface WorkspaceScanInput {
 
   followSymbolicLinks?: boolean;
   abortSignal?: AbortSignal;
+
+  /**
+   * Scoped scan: only these root-relative file paths (and the directories
+   * leading to them) are walked. Missing or ignored paths are simply absent
+   * from the snapshot. The result covers a subset of the workspace, so it
+   * must not drive missing-file cleanup or whole-workspace fingerprints.
+   */
+  includePaths?: readonly string[];
 }
 
 export type WorkspaceRootKind = "directory" | "file" | "unavailable";

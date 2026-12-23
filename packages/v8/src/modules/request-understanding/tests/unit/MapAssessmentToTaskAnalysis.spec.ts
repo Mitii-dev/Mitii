@@ -13,6 +13,7 @@ describe("mapAssessmentToTaskAnalysis", () => {
     const analysis = mapAssessmentToTaskAnalysis(ballot);
     expect(analysis.planningHint).toBe(ballot.planningHint);
     expect(analysis.recommendsPlanning).toBe(ballot.planningHint !== "none");
-    expect(analysis.taskSize).toBe(ballot.taskBand);
+    expect(ballot.taskBandSource).toBe("default");
+    expect(analysis.taskSize).toBeUndefined();
   });
 });

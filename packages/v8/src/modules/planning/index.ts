@@ -40,6 +40,8 @@ export type { PlanPhaseMermaidInput } from "./flow/PlanningPipeline";
 export {
   draftClarifyFromDiscovery,
   buildFallbackClarifyDraft,
+  detailPlanPhase,
+  phaseNeedsDetail,
 } from "./adapters/llm";
 export {
   remapPathThroughScaffoldMapping,

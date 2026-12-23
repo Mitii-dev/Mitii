@@ -2,7 +2,13 @@
  * Ensure `.mitii/scip/index.scip` (+ jsonl) exist by generating when possible.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
@@ -105,6 +111,7 @@ async function generateScipIndex(
   const hasTsconfig =
     existsSync(join(workspaceRoot, 'tsconfig.json')) ||
     existsSync(join(workspaceRoot, 'jsconfig.json'));
+  const inferredTsconfigPath = join(workspaceRoot, 'tsconfig.json');
 
   const args = ['index', '--cwd', workspaceRoot, '--output', outputPath];
   if (!hasTsconfig) {
@@ -114,15 +121,27 @@ async function generateScipIndex(
     args.push('--pnpm-workspaces');
   }
 
-  for (const binary of candidates) {
-    try {
-      await runCommand(binary, args, workspaceRoot, 10 * 60_000);
-      if (existsSync(outputPath)) return true;
-    } catch {
-      continue;
+  try {
+    for (const binary of candidates) {
+      try {
+        await runCommand(binary, args, workspaceRoot, 10 * 60_000);
+        if (existsSync(outputPath)) return true;
+      } catch {
+        continue;
+      }
+    }
+    return false;
+  } finally {
+    // scip-typescript --infer-tsconfig writes a workspace tsconfig.json.
+    // Indexing must not leave that inferred file in the project tree.
+    if (!hasTsconfig && existsSync(inferredTsconfigPath)) {
+      try {
+        unlinkSync(inferredTsconfigPath);
+      } catch {
+        /* best-effort cleanup */
+      }
     }
   }
-  return false;
 }
 
 async function decodeScipFile(scipPath: string): Promise<ScipOccurrence[]> {

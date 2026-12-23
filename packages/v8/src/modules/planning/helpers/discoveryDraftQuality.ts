@@ -31,9 +31,10 @@ export function requiresNonSkeletonDiscoveryDraft(params: {
   }
   if (
     params.input.mode === "agent" &&
-    params.input.planningDepth === "visible"
+    (params.input.planningDepth === "visible" ||
+      params.input.planningDepth === "internal")
   ) {
-    return mediumOrLarge || multiItem;
+    return true;
   }
   return false;
 }

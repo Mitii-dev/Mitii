@@ -22,7 +22,7 @@ export interface AssemblePlanQualityGatesResult {
 }
 
 /**
- * Hollow + S3A-QUALITY bars; fail-close quality only on agent+visible execute.
+ * Hollow + S3A-QUALITY bars. Agent visible and internal plans fail-close.
  */
 export function assemblePlanQualityGates(
   input: AssemblePlanQualityGatesInput,
@@ -67,9 +67,13 @@ export function assemblePlanQualityGates(
         nonGoals: (artifact as { nonGoals?: string[] }).nonGoals,
         planningDepth: input.planningDepth,
         requireConcreteTargets:
-          input.planningDepth === "visible" || input.mode === "plan",
+          input.planningDepth === "visible" ||
+          input.planningDepth === "internal" ||
+          input.mode === "plan",
         requireVerification:
-          input.planningDepth === "visible" || input.mode === "plan",
+          input.planningDepth === "visible" ||
+          input.planningDepth === "internal" ||
+          input.mode === "plan",
       })
     : { ok: true, reasonCodes: ["plan_quality_skipped_no_artifact"] };
 
@@ -79,7 +83,7 @@ export function assemblePlanQualityGates(
   const qualityFailCloses =
     !quality.ok &&
     input.mode === "agent" &&
-    input.planningDepth === "visible";
+    (input.planningDepth === "visible" || input.planningDepth === "internal");
 
   // Plan mode already chose research→draft. A thin discovery floor must not
   // convert a non-empty plan into hollow "plan is needed" clarify — that

@@ -89,6 +89,8 @@ export interface ParsedCliArgs {
   setupYes?: boolean;
   /** Host wall-time budget for the run (seconds); engine finalizes near the deadline. */
   timeoutSeconds?: number;
+  /** Lab / bench override for agent planning depth. */
+  forcePlanningDepth?: 'none' | 'internal' | 'visible';
   /** One-off loop-policy threshold JSON (lab). Implies overrides for this run. */
   loopPolicyJson?: string;
   /** Force window-band standards even if config enables loopPolicy. */

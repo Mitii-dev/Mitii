@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -38,5 +38,26 @@ describe('ensureScipArtifacts', () => {
     const root = mkdtempSync(join(tmpdir(), 'mitii-scip-empty-'));
     const result = await ensureScipArtifacts(root);
     expect(result).toEqual({ occurrences: [], source: 'none' });
+  });
+
+  it('does not leave an inferred tsconfig.json in a JS workspace', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'mitii-scip-js-'));
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{"name":"js-fixture"}\n', 'utf8');
+    writeFileSync(join(root, 'src', 'a.js'), 'export const a = 1;\n', 'utf8');
+
+    await ensureScipArtifacts(root);
+    expect(existsSync(join(root, 'tsconfig.json'))).toBe(false);
+  });
+
+  it('preserves an existing tsconfig.json', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'mitii-scip-tsconfig-'));
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{"name":"ts-fixture"}\n', 'utf8');
+    writeFileSync(join(root, 'src', 'a.ts'), 'export const a = 1;\n', 'utf8');
+    writeFileSync(join(root, 'tsconfig.json'), '{"strict":true}\n', 'utf8');
+
+    await ensureScipArtifacts(root);
+    expect(existsSync(join(root, 'tsconfig.json'))).toBe(true);
   });
 });

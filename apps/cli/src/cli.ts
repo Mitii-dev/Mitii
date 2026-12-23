@@ -89,6 +89,7 @@ export async function main(
         requiredSkillIds: resolved.requiredSkillIds,
         attachments: resolved.attachments,
         timeoutSeconds: parsed.timeoutSeconds,
+        forcePlanningDepth: parsed.forcePlanningDepth,
         loopPolicyJson: parsed.loopPolicyJson,
         noLoopPolicy: parsed.noLoopPolicy === true,
         io: sessionIo,

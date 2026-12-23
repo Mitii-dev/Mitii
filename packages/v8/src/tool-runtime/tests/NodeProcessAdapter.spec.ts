@@ -82,6 +82,77 @@ describe("NodeProcessAdapter", () => {
     expect(result).toMatchObject({ exitCode: 0, stdout: "ok\n" });
   });
 
+  it("closes stdin so a readline question ends instead of waiting for the timeout", async () => {
+    const started = Date.now();
+    const result = await adapter.execFile({
+      ...base,
+      argv: [
+        "node",
+        "-e",
+        "const rl=require('node:readline').createInterface({input:process.stdin,output:process.stdout});" +
+          "rl.question('Name: ',(a)=>{console.log('got',a);rl.close();});" +
+          "rl.on('close',()=>process.exit(0));",
+      ],
+      timeoutMs: 30_000,
+    });
+    expect(result.timedOut).toBe(false);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("stops a command left waiting at a y/N prompt and reports awaitingInput", async () => {
+    const started = Date.now();
+    const result = await adapter.execFile({
+      ...base,
+      // Keeps running after the question, like a CLI reading a raw TTY.
+      argv: [
+        "node",
+        "-e",
+        "process.stdout.write('Continue? (y/N) '); setInterval(() => {}, 1000);",
+      ],
+      timeoutMs: 30_000,
+      promptIdleMs: 300,
+    });
+    expect(result.awaitingInput).toBe(true);
+    expect(result.timedOut).toBe(false);
+    expect(result.promptTail).toContain("Continue? (y/N)");
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("does not treat a quiet command without a prompt as waiting for input", async () => {
+    const result = await adapter.execFile({
+      ...base,
+      argv: ["node", "-e", "console.log('working'); setTimeout(() => {}, 600);"],
+      timeoutMs: 10_000,
+      promptIdleMs: 100,
+    });
+    expect(result.awaitingInput).toBeUndefined();
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("delivers stdin answers and then closes stdin", async () => {
+    const result = await adapter.execFile({
+      ...base,
+      argv: [
+        "node",
+        "-e",
+        "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>console.log('answer='+d.trim()));",
+      ],
+      timeoutMs: 10_000,
+      stdin: "yes\n",
+    });
+    expect(result).toMatchObject({ exitCode: 0, stdout: "answer=yes\n" });
+  });
+
+  it("runs commands with a non-interactive environment", async () => {
+    const result = await adapter.execFile({
+      ...base,
+      argv: ["node", "-e", "console.log(process.env.CI, process.env.GIT_TERMINAL_PROMPT)"],
+      env: { PATH: process.env.PATH ?? "", npm_config_recursive: "true" },
+      timeoutMs: 10_000,
+    });
+    expect(result.stdout).toBe("1 0\n");
+  });
+
   it("does not start a command whose signal is already aborted", async () => {
     const controller = new AbortController();
     controller.abort();

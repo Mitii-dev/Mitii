@@ -194,8 +194,9 @@ export async function reindexWorkspace(options: {
   if (options.preempt === false) {
     if (activeReindexAbort) {
       const status = getIndexStatus(options.workspaceRoot);
+      // Not indexed yet: callers must keep these paths and retry.
       return {
-        status: 'skipped',
+        status: 'deferred',
         fileCount: status.fileCount,
         truncated: status.truncated,
         message:

@@ -137,6 +137,19 @@ describe("requiresNonSkeletonDiscoveryDraft", () => {
       }),
     ).toBe(true);
   });
+
+  it("requires a model draft for internal agent plans", () => {
+    expect(
+      requiresNonSkeletonDiscoveryDraft({
+        input: planInput({
+          mode: "agent",
+          route: "execute",
+          planningDepth: "internal",
+        }),
+        strategy: discover,
+      }),
+    ).toBe(true);
+  });
 });
 
 describe("isGenericDiscoverySkeletonPlan", () => {

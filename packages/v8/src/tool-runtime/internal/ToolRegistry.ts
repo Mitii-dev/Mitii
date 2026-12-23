@@ -45,6 +45,8 @@ export interface ToolExecutionResult {
   redacted: boolean;
   timedOut?: boolean;
   cancelled?: boolean;
+  /** Command was stopped while waiting at an interactive prompt. */
+  awaitingInput?: boolean;
   argv?: string[];
   path?: string;
   /** Non-fatal issues surfaced alongside a successful/partial result (e.g. denied or unreadable paths). */

@@ -25,6 +25,13 @@ import {
 } from './semanticIndex.js';
 import { createDefaultTreeSitterRuntime } from './treeSitter/createDefaultTreeSitterRuntime.js';
 import {
+  normalizeScopedPaths,
+  planScopedIndex,
+  removeMissingScopedFiles,
+  reusedGraphMapFields,
+  workspaceSummaryFields,
+} from './scopedWorkspaceIndex.js';
+import {
   buildGraphMapArtifacts,
   dirtyRootIdsFromIndexing,
 } from './buildGraphMapArtifacts.js';
@@ -83,18 +90,29 @@ export async function runFullWorkspaceIndexOnce(
       stage: 'scanning',
       message: 'Scanning workspace files',
     });
+    const formatMismatch = hasIndexFormatMismatch(previousMetadata);
+    const scopedPlan = planScopedIndex({
+      filePaths: options.filePaths,
+      previousMetadata,
+      force: options.force === true,
+      formatMismatch,
+      workspaceId: options.workspaceId,
+    });
     const snapshot = await components.scanner.scan({
       roots: [options.workspaceRoot],
       maximumFiles,
       maximumDirectories: Math.max(10_000, maximumFiles),
       timeoutMs: resolveIndexScanTimeoutMs(maximumFiles),
+      ...(scopedPlan ? { includePaths: scopedPlan.relativePaths } : {}),
     });
-    const snapshotFingerprint = fingerprintWorkspaceIndexSnapshot(snapshot);
-    const formatMismatch = hasIndexFormatMismatch(previousMetadata);
+    const summary = workspaceSummaryFields(scopedPlan, snapshot, () =>
+      fingerprintWorkspaceIndexSnapshot(snapshot),
+    );
+    const snapshotFingerprint = summary.snapshotFingerprint;
     const unchangedCheck = {
       metadata: previousMetadata,
       workspaceId: options.workspaceId,
-      snapshotFingerprint,
+      snapshotFingerprint: snapshotFingerprint ?? '',
       vectorRuntimeKey,
       force: options.force === true,
       scoped: Boolean(options.filePaths?.length),
@@ -165,7 +183,7 @@ export async function runFullWorkspaceIndexOnce(
     emitProgress(options.mitiiDir, options.onProgress, {
       stage: 'indexing',
       message: `Indexing code and text (${concurrency} workers)`,
-      fileCount: snapshot.statistics.files,
+      fileCount: summary.fileCount,
       embeddingPhase: shouldSyncEmbeddings ? 'pending' : 'unavailable',
     });
 
@@ -182,7 +200,11 @@ export async function runFullWorkspaceIndexOnce(
       ),
       cleanupMissing,
       concurrency,
-      ...(options.filePaths?.length ? { filePaths: options.filePaths } : {}),
+      ...(scopedPlan
+        ? { filePaths: scopedPlan.relativePaths }
+        : options.filePaths?.length
+          ? { filePaths: normalizeScopedPaths(options.filePaths) }
+          : {}),
       synchronizeEmbeddings: false,
       ...(options.abortSignal ? { abortSignal: options.abortSignal } : {}),
     });
@@ -191,13 +213,13 @@ export async function runFullWorkspaceIndexOnce(
       emitProgress(options.mitiiDir, options.onProgress, {
         stage: 'cancelled',
         message: 'Indexing cancelled',
-        fileCount: snapshot.statistics.files,
+        fileCount: summary.fileCount,
       });
       return {
         status: 'cancelled',
         indexing: lexicalIndexing,
-        fileCount: snapshot.statistics.files,
-        truncated: snapshot.status !== 'complete',
+        fileCount: summary.fileCount,
+        truncated: summary.truncated,
         databasePath,
         vectorIndex: {
           status: 'unavailable',
@@ -217,21 +239,33 @@ export async function runFullWorkspaceIndexOnce(
     emitProgress(options.mitiiDir, options.onProgress, {
       stage: 'graph',
       message: 'Building repository graph',
-      fileCount: snapshot.statistics.files,
+      fileCount: summary.fileCount,
       lexicalReady: false,
       embeddingPhase: shouldSyncEmbeddings ? 'pending' : 'unavailable',
     });
 
-    const graphMap = await buildGraphMapArtifacts({
-      database,
-      dir: options.mitiiDir,
-      workspaceId: options.workspaceId,
-      snapshot,
-      fileSystem,
-      previousMetadata,
-      force: options.force === true || formatMismatch,
-      dirtyRootIds: dirtyRootIdsFromIndexing(lexicalIndexing),
-    });
+    if (scopedPlan) {
+      await removeMissingScopedFiles({
+        runtime: indexingRuntime,
+        plan: scopedPlan,
+        snapshot,
+        workspaceId: options.workspaceId,
+        changedAt: lexicalIndexing.indexedAt,
+      });
+    }
+
+    const graphMap = scopedPlan
+      ? reusedGraphMapFields(scopedPlan.previous)
+      : await buildGraphMapArtifacts({
+          database,
+          dir: options.mitiiDir,
+          workspaceId: options.workspaceId,
+          snapshot,
+          fileSystem,
+          previousMetadata,
+          force: options.force === true || formatMismatch,
+          dirtyRootIds: dirtyRootIdsFromIndexing(lexicalIndexing),
+        });
 
     const degradedVector: FullWorkspaceIndexResult['vectorIndex'] =
       shouldSyncEmbeddings
@@ -268,8 +302,8 @@ export async function runFullWorkspaceIndexOnce(
           ? { lastEmbeddingError: resolvedSemantic.reason }
           : {}),
       snapshotFingerprint,
-      fileCount: snapshot.statistics.files,
-      truncated: snapshot.status !== 'complete',
+      fileCount: summary.fileCount,
+      truncated: summary.truncated,
       lastIndexingResult: lexicalIndexing,
       textIndexSchemaVersion: REPOSITORY_INDEX_FORMAT.textIndexSchemaVersion,
       textPipelineVersion: REPOSITORY_INDEX_FORMAT.textPipelineVersion,
@@ -282,8 +316,8 @@ export async function runFullWorkspaceIndexOnce(
     const lexicalPartial: FullWorkspaceIndexResult = {
       status: 'indexed',
       indexing: lexicalIndexing,
-      fileCount: snapshot.statistics.files,
-      truncated: snapshot.status !== 'complete',
+      fileCount: summary.fileCount,
+      truncated: summary.truncated,
       databasePath,
       vectorIndex: degradedVector,
       treeSitter,
@@ -295,7 +329,7 @@ export async function runFullWorkspaceIndexOnce(
       message: shouldSyncEmbeddings
         ? 'Search ready — embeddings running in background'
         : 'Index ready',
-      fileCount: snapshot.statistics.files,
+      fileCount: summary.fileCount,
       lexicalReady: true,
       embeddingPhase: shouldSyncEmbeddings ? 'pending' : degradedVector.status,
       percent: estimateIndexProgressPercent('lexical_ready'),
@@ -325,7 +359,9 @@ export async function runFullWorkspaceIndexOnce(
     let vectorIndex = degradedVector;
 
     if (shouldSyncEmbeddings && !options.abortSignal?.aborted) {
-      const fileCount = snapshot.statistics.files;
+      const fileCount = scopedPlan
+        ? snapshot.statistics.files
+        : summary.fileCount;
       const filesPerSec =
         options.semanticIndex?.source === 'ollama' ||
         options.semanticIndex?.source === 'openai-compatible'
@@ -369,8 +405,8 @@ export async function runFullWorkspaceIndexOnce(
           vectorRuntimeKey: 'unavailable',
           lastEmbeddingError: 'Embedding synchronization was cancelled.',
           snapshotFingerprint,
-          fileCount: snapshot.statistics.files,
-          truncated: snapshot.status !== 'complete',
+          fileCount: summary.fileCount,
+          truncated: summary.truncated,
           lastIndexingResult: lexicalIndexing,
           textIndexSchemaVersion: REPOSITORY_INDEX_FORMAT.textIndexSchemaVersion,
           textPipelineVersion: REPOSITORY_INDEX_FORMAT.textPipelineVersion,
@@ -382,7 +418,7 @@ export async function runFullWorkspaceIndexOnce(
         emitProgress(options.mitiiDir, options.onProgress, {
           stage: 'complete',
           message: 'Search ready (embeddings paused)',
-          fileCount: snapshot.statistics.files,
+          fileCount: summary.fileCount,
           lexicalReady: true,
           embeddingPhase: 'degraded',
           percent: 100,
@@ -433,8 +469,8 @@ export async function runFullWorkspaceIndexOnce(
             })()
           : {}),
         snapshotFingerprint,
-        fileCount: snapshot.statistics.files,
-        truncated: snapshot.status !== 'complete',
+        fileCount: summary.fileCount,
+        truncated: summary.truncated,
         lastIndexingResult: indexing,
         textIndexSchemaVersion: REPOSITORY_INDEX_FORMAT.textIndexSchemaVersion,
         textPipelineVersion: REPOSITORY_INDEX_FORMAT.textPipelineVersion,
@@ -453,7 +489,7 @@ export async function runFullWorkspaceIndexOnce(
           : vectorIndex.status === 'degraded'
             ? 'Index updated (embeddings degraded)'
             : 'Index updated',
-      fileCount: snapshot.statistics.files,
+      fileCount: summary.fileCount,
       lexicalReady: true,
       embeddingPhase: vectorIndex.status,
     });
@@ -461,8 +497,8 @@ export async function runFullWorkspaceIndexOnce(
     return {
       status: 'indexed',
       indexing,
-      fileCount: snapshot.statistics.files,
-      truncated: snapshot.status !== 'complete',
+      fileCount: summary.fileCount,
+      truncated: summary.truncated,
       databasePath,
       vectorIndex,
       treeSitter,

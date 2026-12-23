@@ -101,6 +101,14 @@ describe("S3A-DISCOVER / S3A-TELEMETRY / S11-BRIEF PC", () => {
     expect(
       shouldRunDiscoveryPass({ skipDiscovery: true, mode: "plan" }).run,
     ).toBe(false);
+    expect(
+      shouldRunDiscoveryPass({
+        mode: "agent",
+        route: "execute",
+        planningDepth: "internal",
+        taskSize: "small",
+      }).run,
+    ).toBe(true);
   });
 
   it("buildReadonlyDiscoveryGrant never allows mutate tools", () => {
