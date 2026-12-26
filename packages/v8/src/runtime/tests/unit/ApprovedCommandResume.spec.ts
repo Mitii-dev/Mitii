@@ -129,6 +129,28 @@ describe("approving a command on resume", () => {
     expect(messages.at(-1)?.content).toContain("process_execute is not granted");
   });
 
+  it("logs the executed approved command", async () => {
+    const events: Array<{ type: string; toolName?: string; status?: string }> =
+      [];
+    const settled = await settleApprovedMutationOnResume({
+      snapshot: pausedSnapshot("execute"),
+      tools: realTools(),
+      runId: "run-1",
+      eventSink: {
+        push: (event) => {
+          events.push(event as { type: string; toolName?: string; status?: string });
+        },
+      },
+    });
+    expect(settled.settled).toBe(true);
+    expect(events.map((event) => event.type)).toEqual([
+      "tool_started",
+      "tool_completed",
+    ]);
+    expect(events[1]?.status).toBe("succeeded");
+    expect(settled.snapshot?.slices.approvedCommands).toEqual([ARGV]);
+  });
+
   it("fails the run only when there is no conversation to continue", async () => {
     const settled = await settleApprovedMutationOnResume({
       snapshot: undefined,

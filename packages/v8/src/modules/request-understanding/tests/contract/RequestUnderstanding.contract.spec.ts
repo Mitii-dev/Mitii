@@ -14,6 +14,7 @@ import {
   parseClarificationOptionId,
   requestUnderstandingPipelineInputSchema,
   requestUnderstandingResultSchema,
+  taskDirectionAssessmentSchema,
 } from "../../index";
 
 const CAPABILITIES: ModelCapabilities = {
@@ -136,6 +137,44 @@ describe("RequestUnderstanding contract: output", () => {
     expect(REQUEST_UNDERSTANDING_IDS.PIPELINE).toBe(
       "request-understanding-pipeline",
     );
+  });
+
+  it("accepts structured clarification options and question-only compat", () => {
+    const structured = taskDirectionAssessmentSchema.parse({
+      schemaVersion: 1,
+      primaryTaskIntent: "unclear",
+      clarityConfidence: "low",
+      askUserSuggested: true,
+      clarificationQuestions: [
+        {
+          question: "What should I fix?",
+          context: ["The ask does not name a file."],
+          slotKind: "target",
+          blocking: true,
+          options: [
+            {
+              id: "target:investigate",
+              label: "Investigate first",
+              recommended: true,
+              reason: "No target is named.",
+            },
+            { id: "target:named", label: "I will name the file" },
+          ],
+        },
+      ],
+    });
+    expect(structured.schemaVersion).toBe(1);
+    expect(structured.clarificationQuestions[0]?.options[0]?.recommended).toBe(
+      true,
+    );
+
+    const compat = taskDirectionAssessmentSchema.parse({
+      schemaVersion: 1,
+      primaryTaskIntent: "unclear",
+      clarityConfidence: "low",
+      clarificationQuestions: [{ question: "Which file?" }],
+    });
+    expect(compat.clarificationQuestions[0]?.options).toEqual([]);
   });
 });
 

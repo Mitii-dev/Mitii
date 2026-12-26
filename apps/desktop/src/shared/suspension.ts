@@ -14,6 +14,8 @@ export interface ClarificationOption {
   id: string;
   label: string;
   description?: string;
+  recommended?: boolean;
+  reason?: string;
 }
 
 export interface DesktopSuspension {
@@ -23,6 +25,7 @@ export interface DesktopSuspension {
   clarificationPrompt?: string;
   /** Why clarification_required fired (hollow_plan, scope_fork, …). */
   clarifyOrigin?: string;
+  clarificationContext?: string[];
   clarificationOptions?: ClarificationOption[];
   continuePrompt?: string;
   planText?: string;
@@ -93,6 +96,10 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
           label: String(o.label ?? ''),
           ...(typeof o.description === 'string'
             ? { description: o.description }
+            : {}),
+          ...(o.recommended === true ? { recommended: true } : {}),
+          ...(typeof o.reason === 'string' && o.reason.trim()
+            ? { reason: o.reason }
             : {}),
         }))
         .filter((o) => o.id && o.label)
@@ -189,6 +196,13 @@ export function extractSuspension(result: unknown): DesktopSuspension | null {
       : {}),
     ...(asString(s.clarifyOrigin)
       ? { clarifyOrigin: asString(s.clarifyOrigin) }
+      : {}),
+    ...(Array.isArray(s.clarificationContext)
+      ? {
+          clarificationContext: s.clarificationContext.filter(
+            (line): line is string => typeof line === 'string' && line.trim().length > 0,
+          ),
+        }
       : {}),
     ...(clarificationOptions?.length ? { clarificationOptions } : {}),
     ...(asString(s.continuePrompt)

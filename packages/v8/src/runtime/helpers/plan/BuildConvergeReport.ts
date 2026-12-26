@@ -275,7 +275,11 @@ export function buildConvergeReport(
         gapTasks.push({
           title: step.step.intent.slice(0, 200),
           sourceRef: step.step.id,
-          write: [...(step.step.targetRefs ?? [])].slice(0, 16),
+          write: [
+            ...(step.step.write !== undefined
+              ? step.step.write
+              : (step.step.targetRefs ?? [])),
+          ].slice(0, 16),
           detail: gap.message,
         });
       }

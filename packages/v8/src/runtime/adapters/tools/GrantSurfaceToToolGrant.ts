@@ -1,6 +1,7 @@
 import type { ToolGrant } from "../../../modules/decision-policy";
 import { DEFAULT_AGENT_READONLY_COMMAND_PREFIXES } from "../../../modules/decision-policy";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
+import { capApprovedArgvRows } from "../../tools/RememberApprovedCommands";
 
 const PROCESS_TOOLS = new Set(["run_readonly_command", "run_command"]);
 
@@ -64,7 +65,7 @@ export function grantSurfaceToToolGrant(surface: GrantSurface): ToolGrant {
     networkHosts: [],
     ...(commandRules ? { commandRules } : {}),
     ...(surface.approvedCommands?.length
-      ? { approvedCommands: surface.approvedCommands.map((argv) => [...argv]) }
+      ? { approvedCommands: capApprovedArgvRows(surface.approvedCommands) }
       : {}),
     ...(surface.readPaths || surface.writePaths
       ? {

@@ -60,10 +60,17 @@ export function refillTaskListFromPlan(params: {
       (candidate) => candidate.step.id,
     ),
   );
-  const stillPlanDerived = params.current.items.some(
-    (item) =>
-      item.sourceRef !== undefined && allPlanStepIds.has(item.sourceRef),
-  );
+  const stillPlanDerived =
+    params.current.source === "plan" ||
+    params.current.items.some(
+      (item) =>
+        item.sourceRef !== undefined && allPlanStepIds.has(item.sourceRef),
+    ) ||
+    params.current.items.some(
+      (item) =>
+        item.phaseId !== undefined &&
+        params.plan.phases.some((phase) => phase.id === item.phaseId),
+    );
   if (!stillPlanDerived) {
     return unchanged(params.current);
   }

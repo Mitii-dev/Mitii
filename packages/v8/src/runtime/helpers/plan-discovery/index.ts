@@ -23,7 +23,9 @@ export {
   runDiscoveryPass,
   clipDiscoveryObjective,
   countBudgetFileReads,
+  discoveryUsesWorkspaceReads,
   DISCOVERY_OBJECTIVE_MAX_CHARS,
+  extractObjectivePeekPaths,
 } from "./RunDiscoveryPass";
 export type {
   RunDiscoveryPassInput,

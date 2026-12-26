@@ -10,6 +10,7 @@ import {
 } from "../defaults";
 import { PLANNING_WORKING_SET_POLICY } from "../rules";
 import { serializePlanText } from "./SerializePlanText";
+import { fitPlanPhasesToLimit } from "./fitPlanPhasesToLimit";
 
 export {
   formatPlanAsAnswer,
@@ -59,7 +60,7 @@ export function compactPlan(params: {
   if (plan.phases.length > DEFAULT_MAX_PLAN_PHASES) {
     plan = {
       ...plan,
-      phases: plan.phases.slice(0, DEFAULT_MAX_PLAN_PHASES),
+      phases: fitPlanPhasesToLimit(plan.phases, DEFAULT_MAX_PLAN_PHASES),
     };
   }
 

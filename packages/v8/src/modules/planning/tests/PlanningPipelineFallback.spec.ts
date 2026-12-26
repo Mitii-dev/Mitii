@@ -64,9 +64,137 @@ describe("PlanningPipeline fallback and hollow drafts", () => {
     expect(result.reasonCodes).not.toContain(
       "plan_discovery_draft_required_clarify",
     );
+    expect(result.reasonCodes).toContain("plan_discovery_kept_grounded_skeleton");
+    expect(result.reasonCodes).not.toContain(
+      "plan_discovery_soft_open_questions",
+    );
     expect(result.clarifyDraft).toBeUndefined();
     const change = result.plan?.phases.find((phase) => /change/i.test(phase.name));
     expect((change?.steps.length ?? 0) > 0).toBe(true);
+    expect(change?.steps[0]?.targetRefs).toContain(
+      "packages/runner/src/verifiers.js",
+    );
+    expect(result.plan?.openQuestions ?? []).not.toEqual(
+      expect.arrayContaining([
+        "What concrete files, symbols, and verify commands should each improvement cover?",
+        "Which outcome is in scope this turn, and what must stay unchanged?",
+      ]),
+    );
+  });
+
+  it("keeps WDIO-style discovered files after a truncated medium draft", async () => {
+    const llmPipeline = new PlanningPipeline({
+      llm: fakeLlm([
+        { content: "", reasoning: "thinking only", finishReason: "length" },
+        { content: "{", finishReason: "length" },
+        { content: "not-outline", finishReason: "stop" },
+      ]),
+    });
+    const result = await llmPipeline.plan(
+      baseInput({
+        query:
+          "Put profile definitions in config so adding a new one doesn't mean editing WDIO conf every time.",
+        mode: "agent",
+        route: "plan",
+        planningDepth: "visible",
+        evidence: {
+          primaryIntent: "feature",
+          secondaryIntents: [],
+          interactionIntent: "act",
+          scope: "multi_file",
+          complexity: "moderate",
+          risk: "medium",
+          clarity: "clear",
+          targets: [],
+          constraints: ["Do not rewrite the page-object framework"],
+          requestedOutcomes: [
+            "Put profile definitions in config so adding a new one doesn't mean editing WDIO conf every time.",
+          ],
+          recommendsPlanning: true,
+          recommendsVerification: true,
+          changeImpact: ["code", "config"],
+          taskSize: "medium",
+        },
+        discoveryBrief: {
+          schemaVersion: 1,
+          objective:
+            "Put profile definitions in config so adding a new one doesn't mean editing WDIO conf every time.",
+          filesRead: [
+            { path: "wdio.desktop.conf.ts", reason: "desktop profile wiring" },
+            { path: "wdio.tablet.conf.ts", reason: "tablet profile wiring" },
+            { path: "test/shared/config/testConfig.ts", reason: "shared config" },
+            { path: "README.md", reason: "run examples" },
+          ],
+          targets: [],
+          proposedChangeSurfaces: [
+            {
+              path: "test/shared/config/testConfig.ts",
+              actionHint: "Change",
+              riskLevel: "medium",
+              evidence: "profiles should live in config",
+            },
+            {
+              path: "wdio.desktop.conf.ts",
+              actionHint: "Change",
+              riskLevel: "medium",
+              evidence: "desktop conf currently owns profiles",
+            },
+            {
+              path: "README.md",
+              actionHint: "Change",
+              riskLevel: "low",
+              evidence: "docs need copy-paste examples",
+            },
+            {
+              path: "test/Desktop/pages/NavigationPage.ts",
+              actionHint: "Change",
+              riskLevel: "medium",
+              evidence: "discovery_focus_peek",
+            },
+            {
+              path: "test/Desktop/pages/BasePage.ts",
+              actionHint: "Change",
+              riskLevel: "medium",
+              evidence: "discovery_import_follow",
+            },
+          ],
+          discoveredConstraints: [],
+          verificationHints: [{ kind: "test", reason: "desktop suite" }],
+          openQuestions: [],
+          confidence: "high",
+        },
+        strategyOverride: {
+          schemaVersion: 1,
+          strategy: "discover_and_plan",
+          rationale: "Discovery found the WDIO and config surfaces.",
+          skipDiscover: true,
+          useBuildEvidence: false,
+        },
+      }),
+    );
+
+    expect(result.strategy?.strategy).toBe("discover_and_plan");
+    expect(result.reasonCodes).toContain("plan_discovery_kept_grounded_skeleton");
+    const change = result.plan?.phases.find((phase) => /change/i.test(phase.name));
+    expect(
+      change?.steps.some((step) =>
+        step.targetRefs.some((ref) =>
+          /testConfig\.ts|wdio\.desktop\.conf\.ts|README\.md/.test(ref),
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      change?.steps.some((step) =>
+        step.targetRefs.some((ref) =>
+          /NavigationPage\.ts|BasePage\.ts/.test(ref),
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      (result.plan?.openQuestions ?? []).some((question) =>
+        /concrete files, symbols, and verify commands/i.test(question),
+      ),
+    ).toBe(false);
   });
 
   it("clarifies hollow medium Plan drafts when the ask is a true multi-outcome fork", async () => {

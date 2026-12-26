@@ -61,6 +61,21 @@ describe("Model Gateway contract", () => {
     });
   });
 
+  it("accepts an optional reasoning thinking cap", () => {
+    expect(
+      modelRequestSchema.safeParse({
+        messages: [{ role: "user", content: "Draft a plan." }],
+        maximumOutputTokens: 12_000,
+        reasoning: {
+          enabled: true,
+          effort: "low",
+          includeInResponse: false,
+          maximumTokens: 1_024,
+        },
+      }).success,
+    ).toBe(true);
+  });
+
   it("tool choice cannot request tools without tool definitions", () => {
     expect(
       modelRequestSchema.safeParse({

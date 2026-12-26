@@ -72,8 +72,10 @@ export async function runEarlyPipeline(input: {
   await attachPreDecideMaterialsStep(ctx);
   await assessDirection(ctx);
   await fetchEphemeralPeeks(ctx);
-  const decision = decide(ctx);
+  decide(ctx);
   const gate = await gatesAfterDecide(ctx);
+  const decision =
+    store.getSlice<ReturnType<typeof decide>>("decision") ?? decide(ctx);
 
   return { store, decision, gate, hydratedFromSnapshot };
 }

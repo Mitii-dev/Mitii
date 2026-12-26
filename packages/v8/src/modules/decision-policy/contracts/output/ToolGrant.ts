@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   APPROVAL_MODES,
+  MAX_APPROVED_COMMANDS,
   TOOL_EFFECTS,
   WORKSPACE_EFFECTS,
 } from "../../constants";
@@ -120,7 +121,7 @@ export const toolGrantSchema = z
      */
     approvedCommands: z
       .array(z.array(z.string().min(1)).min(1).max(64))
-      .max(8)
+      .max(MAX_APPROVED_COMMANDS)
       .optional(),
     /** Unified scopes (S2C). Attached at emit when missing. */
     scopes: unifiedGrantScopesSchema.optional(),

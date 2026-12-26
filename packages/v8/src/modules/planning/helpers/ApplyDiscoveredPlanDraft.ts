@@ -1,4 +1,9 @@
-import { mentionsEvidenceOnlyProvenance } from "./DiscoveryEvidenceReasons";
+import {
+  constraintExcludesSurface,
+  isUnnamedFollowOrFocusEvidence,
+  mentionsEvidenceOnlyProvenance,
+} from "./DiscoveryEvidenceReasons";
+import { draftDeclaredVerifyFields } from "./draftDeclaredVerifyFields";
 import type {
   DiscoveredPlanDraft,
   DiscoveredPlanStep,
@@ -21,7 +26,6 @@ import {
   assessDraftAntiInvent,
   collectObservedPathRoots,
   filterInventedPackageTargets,
-  filterInventedVerificationCommands,
   isLayoutCanonicalizeAsk,
 } from "./draftAntiInvent";
 import { materializeDraftPhases } from "./materializeDraftPhases";
@@ -30,17 +34,18 @@ import {
   filterGenericOpenQuestions,
 } from "./filterGenericOpenQuestions";
 import { filterPlanOutOfScope } from "./filterPlanOutOfScope";
-import { preferDeclaredVerificationCommands } from "./preferDeclaredVerificationCommands";
+import { resolveVerificationCommands } from "./resolveVerificationCommands";
 import { reviseGroundedDimensions } from "./reviseGroundedDimensions";
 import { fillStepMustRead } from "./fillStepMustRead";
 import { groundOutputShape } from "./groundOutputShape";
 import { attachStepSymbols } from "./attachStepSymbols";
-import { cleanVerificationCommands } from "./cleanVerificationCommands";
-import { dropInventedFlagCommands } from "./dropInventedFlagCommands";
 import { isGenericRisk, isGenericRollback } from "./planMarkdownFormat";
 import { attachPlanEvidenceFindings } from "./attachPlanEvidenceFindings";
-import { filterPlanVerificationCommands } from "./filterPlanVerificationCommands";
 import { selectPlanVerificationChecks } from "./selectPlanVerificationChecks";
+import { sanitizePlanStepPaths } from "./sanitizePlanStepPaths";
+import { stripCappedDiscoveryWrites } from "./stripCappedDiscoveryWrites";
+import { askNamedAllowlistPaths } from "./askNamedAllowlistPaths";
+import { dropEmptyPlanPhases } from "./dropEmptyPlanPhases";
 
 /**
  * Apply a `discover_and_plan` model draft onto the deterministic discovery
@@ -92,6 +97,8 @@ export function applyDiscoveredPlanDraft(params: {
         replacePhaseSteps({
           phase,
           entries: grouped.get(phaseKind(phase) as "change" | "verify") ?? [],
+          query: params.input.query,
+          constraints: params.input.evidence.constraints,
         }),
       );
 
@@ -125,11 +132,12 @@ export function applyDiscoveredPlanDraft(params: {
   const flowMermaid = sanitizedDraft.flowMermaid?.trim();
   const verificationCommands = resolveVerificationCommands({
     draftCommands: sanitizedDraft.verificationCommands ?? [],
+    steps: sanitizedDraft.steps,
     input: params.input,
     inventedPackages: antiInvent.inventedPaths,
   });
 
-  const applied: PlanArtifact = {
+  let applied: PlanArtifact = {
     ...params.skeleton,
     objective:
       draftObjective && draftObjective.length > 0
@@ -163,17 +171,36 @@ export function applyDiscoveredPlanDraft(params: {
     openQuestions,
     phases: phases.map((phase) => ({
       ...phase,
-      steps: phase.steps.map((step) => {
-        const write =
-          step.write && step.write.length > 0
-            ? [...step.write]
-            : [...step.targetRefs];
-        return {
-          ...step,
-          targetRefs: [...step.targetRefs],
-          ...(write.length > 0 ? { write } : {}),
-        };
-      }),
+      steps: phase.steps
+        .filter(
+          (step) =>
+            !isChangeLikePhase(phase) ||
+            !isUnnamedFollowOrFocusEvidence(
+              `${step.actionSummary} ${step.intent}`,
+              step.targetRefs,
+              params.input.query,
+            ),
+        )
+        .map((step) =>
+          sanitizePlanStepPaths({
+            step,
+            constraints: params.input.evidence.constraints,
+            changeLike: isChangeLikePhase(phase),
+            verifyPhase: phaseKind(phase) === "verify",
+          }),
+        )
+        .map((step) =>
+          step &&
+          params.input.discoveryBrief?.readiness?.status === "capped_incomplete"
+            ? stripCappedDiscoveryWrites({
+                step,
+                filesRead: params.input.discoveryBrief.filesRead,
+                query: params.input.query,
+                changeLike: isChangeLikePhase(phase),
+              })
+            : step,
+        )
+        .filter((step): step is PlanStep => step !== undefined),
     })),
     risks: params.skeleton.risks.filter((risk) => !isGenericRisk(risk.summary)),
     ...(params.skeleton.rollback && !isGenericRollback(params.skeleton.rollback)
@@ -197,6 +224,8 @@ export function applyDiscoveredPlanDraft(params: {
   if (applied.rollback && isGenericRollback(applied.rollback)) {
     delete applied.rollback;
   }
+
+  applied = dropEmptyPlanPhases(applied);
 
   return attachPlanEvidenceFindings(
     attachStepSymbols(
@@ -259,44 +288,11 @@ function sanitizeDraft(params: {
   };
 }
 
-function resolveVerificationCommands(params: {
-  draftCommands: readonly string[];
-  input: PlanningParsedInput;
-  inventedPackages: readonly string[];
-}): string[] {
-  const fromDraft = filterInventedVerificationCommands(
-    cleanVerificationCommands(params.draftCommands.map((item) => item.trim())),
-    params.inventedPackages,
-  );
-  const fromHints = (params.input.discoveryBrief?.verificationHints ?? [])
-    .map((hint) => hint.command?.trim() ?? "")
-    .filter((value) => value.length > 0);
-
-  const merged = uniqueStrings([...fromDraft, ...fromHints]);
-  const hasRepoScript = merged.some((command) =>
-    /^(pnpm|npm|yarn|bun)\b/.test(command),
-  );
-  const filtered = merged
-    .filter((command) => {
-      if (!hasRepoScript) return true;
-      return !/^(node --check|git diff --check)\b/.test(command);
-    })
-    .slice(0, 12);
-  return filterPlanVerificationCommands(
-    dropInventedFlagCommands(
-      preferDeclaredVerificationCommands(
-        filtered,
-        params.input.discoveryBrief,
-      ),
-      params.input.discoveryBrief,
-    ),
-    params.input.query,
-  );
-}
-
 function replacePhaseSteps(params: {
   phase: PlanPhase;
   entries: DiscoveredPlanStep[];
+  query: string;
+  constraints: readonly string[];
 }): PlanPhase {
   if (params.entries.length === 0) {
     return params.phase;
@@ -307,13 +303,16 @@ function replacePhaseSteps(params: {
     ? PLANNING_WORKING_SET_POLICY.maxBatchesOnPlan
     : DEFAULT_MAX_STEPS_PER_PHASE;
   const drafted: PlanStep[] = params.entries
-    .filter((entry) => !isDiscoveryEvidenceOnlyDraft(entry))
+    .filter((entry) => !isDiscoveryEvidenceOnlyDraft(entry, params.query))
     .slice(0, limit)
     .map((entry, index) => {
       const targetRefs =
         entry.targetRefs.length > 0 ? entry.targetRefs : [...fallbackTargets];
-      const write =
-        entry.write && entry.write.length > 0 ? [...entry.write] : [...targetRefs];
+      const write = isChangeLikePhase(params.phase)
+        ? entry.write !== undefined
+          ? [...entry.write]
+          : [...targetRefs]
+        : [];
       const mustRead = (entry.mustRead ?? []).filter(
         (path) => !write.includes(path),
       );
@@ -322,10 +321,11 @@ function replacePhaseSteps(params: {
         intent: entry.intent,
         actionSummary: entry.actionSummary,
         targetRefs,
-        ...(write.length > 0 ? { write } : {}),
+        ...(entry.write !== undefined || write.length > 0 ? { write } : {}),
         ...(mustRead.length > 0 ? { mustRead } : {}),
         expectedOutcome: entry.expectedOutcome,
         riskLevel: fallbackRisk,
+        ...draftDeclaredVerifyFields(entry),
         ...(typeof entry.retrySafe === "boolean"
           ? { retrySafe: entry.retrySafe }
           : {}),
@@ -334,25 +334,49 @@ function replacePhaseSteps(params: {
   const coveredTargets = new Set(
     drafted.flatMap((step) => step.targetRefs.map(normalizePath)),
   );
-  // Keep uncovered surface rows only when they look like real edit targets —
-  // never backfill discovery_root_peek / glob evidence as "Edit README.md".
-  const backfill = params.phase.steps
-    .filter((step) => step.id.startsWith("step-change-surface-"))
-    .filter((step) => !isDiscoveryEvidenceOnlyStep(step))
-    .filter((step) =>
-      step.targetRefs.some((target) => !coveredTargets.has(normalizePath(target))),
-    )
-    .slice(0, Math.max(0, limit - drafted.length));
+  // A grounded draft already chose the change surfaces. Backfill omitted
+  // skeleton rows only when that draft is too short to stand alone.
+  const backfill =
+    drafted.length >= 2
+      ? []
+      : params.phase.steps
+          .filter((step) => step.id.startsWith("step-change-surface-"))
+          .filter((step) => !isDiscoveryEvidenceOnlyStep(step, params.query))
+          .filter(
+            (step) =>
+              !step.targetRefs.some((target) =>
+                constraintExcludesSurface(
+                  params.constraints,
+                  target,
+                  step.intent,
+                ),
+              ),
+          )
+          .filter((step) =>
+            step.targetRefs.some(
+              (target) => !coveredTargets.has(normalizePath(target)),
+            ),
+          )
+          .slice(0, Math.max(0, limit - drafted.length));
   return { ...params.phase, steps: [...drafted, ...backfill].slice(0, limit) };
 }
 
-function isDiscoveryEvidenceOnlyStep(step: PlanStep): boolean {
-  return mentionsEvidenceOnlyProvenance(`${step.actionSummary} ${step.intent}`);
+function isDiscoveryEvidenceOnlyStep(step: PlanStep, query: string): boolean {
+  const provenance = `${step.actionSummary} ${step.intent}`;
+  return (
+    mentionsEvidenceOnlyProvenance(provenance) ||
+    isUnnamedFollowOrFocusEvidence(provenance, step.targetRefs, query)
+  );
 }
 
-function isDiscoveryEvidenceOnlyDraft(step: DiscoveredPlanStep): boolean {
-  return mentionsEvidenceOnlyProvenance(
-    `${step.actionSummary} ${step.intent} ${step.expectedOutcome}`,
+function isDiscoveryEvidenceOnlyDraft(
+  step: DiscoveredPlanStep,
+  query: string,
+): boolean {
+  const provenance = `${step.actionSummary} ${step.intent} ${step.expectedOutcome}`;
+  return (
+    mentionsEvidenceOnlyProvenance(provenance) ||
+    isUnnamedFollowOrFocusEvidence(provenance, step.targetRefs, query)
   );
 }
 
@@ -363,7 +387,7 @@ function groupByPhase(
 ): Map<DiscoveredPlanStep["phaseHint"], DiscoveredPlanStep[]> {
   const grouped = new Map<DiscoveredPlanStep["phaseHint"], DiscoveredPlanStep[]>();
   for (const step of draft.steps) {
-    if (isDiscoveryEvidenceOnlyDraft(step)) {
+    if (isDiscoveryEvidenceOnlyDraft(step, input.query)) {
       continue;
     }
     const targetRefs = filterTargetRefs(step.targetRefs, allowlist, input);
@@ -374,9 +398,10 @@ function groupByPhase(
       intent: step.intent.trim(),
       actionSummary: step.actionSummary.trim(),
       targetRefs,
-      ...(write.length > 0 ? { write } : {}),
+      ...(step.write !== undefined ? { write } : {}),
       ...(mustRead.length > 0 ? { mustRead } : {}),
       expectedOutcome: step.expectedOutcome.trim(),
+      ...draftDeclaredVerifyFields(step),
       ...(typeof step.retrySafe === "boolean"
         ? { retrySafe: step.retrySafe }
         : {}),
@@ -412,13 +437,16 @@ function buildTargetAllowlist(input: PlanningParsedInput): string[] {
   // After real discovery reads/surfaces, prompt-extracted targets that were
   // never observed must not stay on the write allowlist (e.g. Next `app/page.jsx`
   // mentioned in a shared prompt while discovery only saw Vite `src/App.jsx`).
+  // Ask-named paths stay, even when discovery missed the read.
+  const namedAskPaths = askNamedAllowlistPaths(input).map(normalizePath);
   const promptTargets = discoveryNonThin
-    ? []
+    ? namedAskPaths
     : [
         ...(input.discoveryBrief?.targets.map((target) => target.value) ?? []),
         ...input.evidence.targets
           .filter((target) => target.explicit)
           .map((target) => target.value),
+        ...namedAskPaths,
       ].map(normalizePath);
 
   const raw = [
@@ -494,10 +522,18 @@ function phaseKind(
   phase: PlanPhase,
 ): DiscoveredPlanStep["phaseHint"] | "discover" {
   const normalized = phase.name.toLowerCase();
-  if (/discover|inspect|research|recon|investigate/.test(normalized)) {
+  if (
+    phase.id === "phase-discover" ||
+    /^(?:discover|inspect|research|recon|investigate)\b/.test(normalized)
+  ) {
     return "discover";
   }
-  return /verify|test|check/.test(normalized) ? "verify" : "change";
+  // Materialized work labels such as "Tests" stay Change. Only the Verify
+  // bucket (id or a name that starts with Verify) drops writes.
+  if (phase.id === "phase-verify" || /^verify\b/.test(normalized)) {
+    return "verify";
+  }
+  return "change";
 }
 
 function isChangeLikePhase(phase: PlanPhase): boolean {

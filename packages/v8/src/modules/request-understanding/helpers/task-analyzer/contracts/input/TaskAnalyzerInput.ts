@@ -21,6 +21,8 @@ const superIntentClarificationOptionSchema = z.object({
   label: z.string(),
   description: z.string(),
   confidence: z.number().min(0).max(1),
+  recommended: z.boolean().optional(),
+  reason: z.string().min(1).optional(),
 });
 
 const superIntentClarificationSchema = z.object({

@@ -83,15 +83,13 @@ export function applyPlanPersistAfterRun(input: {
     return { clearPendingPlan: true };
   }
 
-  const clarifyOrContinue =
-    input.suspensionKind === 'clarification_required' ||
-    input.suspensionKind === 'continue_required';
-  const pendingFromRun = clarifyOrContinue
-    ? undefined
-    : input.resultPlan ??
-      (input.runMode === 'plan'
-        ? synthesizePlanArtifactFromAnswer(input.finalAssistant)
-        : undefined);
+  const pendingFromRun =
+    input.suspensionKind === 'clarification_required'
+      ? undefined
+      : input.resultPlan ??
+        (input.runMode === 'plan'
+          ? synthesizePlanArtifactFromAnswer(input.finalAssistant)
+          : undefined);
 
   if (pendingFromRun) {
     input.setPendingPlan(pendingFromRun);

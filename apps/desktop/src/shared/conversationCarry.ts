@@ -327,7 +327,7 @@ export function enrichAssistantCarryText(options: {
     return answer || '(no answer)';
   }
 
-  if (incomplete) {
+  if (!answer || (incomplete && answer.length < 800)) {
     return `Completed workspace edits (${paths.length} file${paths.length === 1 ? '' : 's'} changed).`;
   }
   return answer;

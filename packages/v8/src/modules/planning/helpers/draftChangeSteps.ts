@@ -82,6 +82,7 @@ export function buildChangeSteps(
   buildEvidence?: PlanningBuildEvidence,
   discoveryBrief?: DiscoveryBrief,
   maxFilesPerBatch?: number,
+  ask?: { query?: string; constraints?: readonly string[] },
 ): PlanStep[] {
   const scope = scopeLabel(targetRefs);
   const shortObjective = clipPhrase(objective, 80);
@@ -92,6 +93,7 @@ export function buildChangeSteps(
   const discoverySteps = buildDiscoveryChangeSteps(
     discoveryBrief,
     evidence.risk,
+    ask,
   );
   const diagnosticSteps = buildDiagnosticChangeSteps(
     buildEvidence,

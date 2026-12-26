@@ -115,6 +115,131 @@ describe("gatesAfterPlan", () => {
     expect(result?.status).toBe("suspended");
     expect(result?.kind).toBe("clarification_required");
     expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
+    expect(Array.isArray(result?.payload?.clarificationOptions)).toBe(true);
+    expect(
+      (result?.payload?.clarificationOptions as unknown[] | undefined)?.length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("grounds an agent hollow card in the ask and discovered files", async () => {
+    const store = StoreManager.create("gap-agent-hollow-grounded");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_quality_failed" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Put profile definitions in config",
+      openQuestions: [
+        "What concrete files, symbols, and verify commands should each improvement cover?",
+      ],
+      contextReviewed: [
+        { kind: "file", ref: "test/shared/config/testConfig.ts" },
+      ],
+      phases: [],
+    });
+    store.setSlice("discoveryBrief", {
+      schemaVersion: 1,
+      objective: "Put profile definitions in config",
+      filesRead: [
+        { path: "wdio.desktop.conf.ts", reason: "desktop conf" },
+        { path: "README.md", reason: "docs" },
+      ],
+      targets: [],
+      proposedChangeSurfaces: [
+        {
+          path: "test/shared/config/testConfig.ts",
+          actionHint: "Change",
+          riskLevel: "medium",
+          evidence: "config surface",
+        },
+      ],
+      discoveredConstraints: [],
+      verificationHints: [],
+      openQuestions: [],
+      confidence: "high",
+    });
+
+    const ctx: StepContext = {
+      input: {
+        message: "Put profile definitions in config",
+        runId: "gap-agent-hollow-grounded",
+      },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.kind).toBe("clarification_required");
+    expect(result?.payload?.clarificationPrompt).toContain(
+      "Put profile definitions in config",
+    );
+    expect(
+      (result?.payload?.clarificationOptions as Array<{ label: string }>).some(
+        (option) => /repair the plan|narrow the scope/i.test(option.label),
+      ),
+    ).toBe(false);
+    expect(
+      (result?.payload?.clarificationOptions as Array<{ id: string }>)[0]?.id,
+    ).toBe("target:test/shared/config/testConfig.ts");
+  });
+
+  it("plan mode scope_fork emits recommended chips from clarifyDraft", async () => {
+    const store = StoreManager.create("gap-scope-fork");
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "drafted",
+      hollowCheck: { ok: true },
+    });
+    store.setSlice("planArtifact", thinPlan());
+    store.setSlice("planStrategy", {
+      schemaVersion: 1,
+      strategy: "clarify",
+      rationale: "Ask forks across scopes.",
+      skipDiscover: false,
+      useBuildEvidence: false,
+    });
+    store.setSlice("clarifyDraft", {
+      schemaVersion: 1,
+      findings: ["Ask forks across scopes — pick A/B/C before Change steps."],
+      scopeOptions: [
+        { id: "focused", label: "A) Focused", detail: "One package" },
+        { id: "broad", label: "B) Broad", detail: "Whole repo" },
+      ],
+    });
+
+    const ctx: StepContext = {
+      input: {
+        message: "improve tests or architecture",
+        runId: "gap-scope-fork",
+      },
+      mode: "plan",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result?.kind).toBe("clarification_required");
+    expect(result?.payload?.clarifyOrigin).toBe("scope_fork");
+    const options = result?.payload?.clarificationOptions as
+      | Array<{ recommended?: boolean }>
+      | undefined;
+    expect(options?.length).toBeGreaterThanOrEqual(2);
+    expect(options?.filter((option) => option.recommended)).toHaveLength(1);
   });
 
   it("unattended agent route=plan keeps hollow-plan clarification for a clean stop", async () => {
@@ -186,6 +311,38 @@ describe("gatesAfterPlan", () => {
     expect(result?.status).toBe("suspended");
     expect(result?.kind).toBe("clarification_required");
     expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
+  });
+
+  it("assumes the recommended repair after the clarify cap", async () => {
+    const store = StoreManager.create("gap-cap-hollow");
+    store.setSlice("clarifySuspendCount", 2);
+    store.setSlice("decision", {
+      route: "plan",
+      planGate: "none",
+      planningDepth: "visible",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_quality_failed" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Thin objective only",
+      phases: [],
+    });
+
+    const ctx: StepContext = {
+      input: { message: "plan notes", runId: "gap-cap-hollow" },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result).toBeUndefined();
+    expect(ctx.input.message).toMatch(/\nClarification:/);
   });
 
   it("plan mode does not offer Build when hollowCheck fails", async () => {

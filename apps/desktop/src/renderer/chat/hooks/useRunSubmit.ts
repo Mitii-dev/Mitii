@@ -1,7 +1,10 @@
 /** Submit a prompt and stream the agent run. */
 
 import { useCallback } from 'react';
-import { type DesktopAgentMode } from '../../../shared/protocol.js';
+import {
+  createPromptId,
+  type DesktopAgentMode,
+} from '../../../shared/protocol.js';
 import {
   type PlanArtifact,
   type PlanStrategyDecision,
@@ -10,7 +13,7 @@ import {
   resolvePlanStrategyHandoff,
 } from '../../../shared/planFormat.js';
 import { applyPlanPersistAfterRun } from './applyPlanPersistAfterRun.js';
-import { postHistory, streamPrompt } from '../../api.js';
+import { postHistory, streamAttach, streamPrompt } from '../../api.js';
 import { deriveLiveTokenBudgetPreview, shouldOfferAskPlanHint } from '@mitii/ui-core';
 import { resolveEffectiveContextWindow } from '../../../shared/contextWindow.js';
 import {
@@ -18,7 +21,11 @@ import {
   collectStructuredCarryFromThread,
 } from '../../../shared/conversationCarry.js';
 import { type DesktopShellSnapshot } from '../../../shared/bridge.js';
-import { isTransientEngineNetworkError } from '../../shell/engineNetwork.js';
+import {
+  createStreamProgress,
+  pingEngineHealth,
+  runStreamWithReconnect,
+} from '../streamReconnect.js';
 import type { useComposerState } from './useComposerState.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
 import type { useChatThreadState } from './useChatThreadState.js';
@@ -59,7 +66,11 @@ export function useRunSubmit(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useRunAbort>,
-    'beginRunAbort' | 'shouldIgnoreRunError' | 'runErrorMessage' | 'clearRunAbort'
+    | 'beginRunAbort'
+    | 'shouldIgnoreRunError'
+    | 'runErrorMessage'
+    | 'clearRunAbort'
+    | 'rememberStreamId'
   > &
   Pick<
     ReturnType<typeof useFeedScroll>,
@@ -125,6 +136,7 @@ export function useRunSubmit(deps: Pick<
     shouldIgnoreRunError,
     runErrorMessage,
     clearRunAbort,
+    rememberStreamId,
     scrollToBottom,
     ensureEngineReadyForPrompt,
     ensureDatabaseAccessReady,
@@ -293,10 +305,20 @@ export function useRunSubmit(deps: Pick<
         },
       });
 
+      const streamId = createPromptId();
+      rememberStreamId(streamId);
+      const streamProgress = createStreamProgress(streamId);
+      const streamOptions = {
+        formatPlanAnswer: runMode === 'plan',
+        persistDesk: carryMode === 'agent',
+        progress: streamProgress,
+        onStreamId: rememberStreamId,
+      };
       const runPromptStream = (snap: DesktopShellSnapshot) =>
         consumeStream(
           streamPrompt({
             baseUrl: snap.engineBaseUrl,
+            id: streamId,
             prompt,
             mode: runMode,
             model: snap.settings.provider.model,
@@ -324,26 +346,31 @@ export function useRunSubmit(deps: Pick<
             ...(snap.authToken ? { token: snap.authToken } : {}),
           }),
           assistantId,
-          {
-            formatPlanAnswer: runMode === 'plan',
-            persistDesk: carryMode === 'agent',
-          },
+          streamOptions,
         );
 
-      let streamResult: Awaited<ReturnType<typeof runPromptStream>>;
-      try {
-        streamResult = await runPromptStream(promptSnapshot);
-      } catch (err) {
-        if (
-          shouldIgnoreRunError(err, signal) ||
-          !isTransientEngineNetworkError(err)
-        ) {
-          throw err;
-        }
-        const retried = await ensureEngineReadyForPrompt();
-        promptSnapshot = retried.snapshot;
-        streamResult = await runPromptStream(promptSnapshot);
-      }
+      const streamResult = await runStreamWithReconnect({
+        signal,
+        progress: streamProgress,
+        start: () => runPromptStream(promptSnapshot),
+        attach: () =>
+          consumeStream(
+            streamAttach({
+              baseUrl: promptSnapshot.engineBaseUrl,
+              id: streamProgress.streamId ?? '',
+              after: streamProgress.lines,
+              signal,
+              ...(promptSnapshot.authToken
+                ? { token: promptSnapshot.authToken }
+                : {}),
+            }),
+            assistantId,
+            streamOptions,
+          ),
+        refreshEngine: async () => {
+          await pingEngineHealth(promptSnapshot.engineBaseUrl);
+        },
+      });
 
       const {
         assistant,

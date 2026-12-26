@@ -51,6 +51,38 @@ describe("runtime shell bridge", () => {
     });
   });
 
+  it("forwards clarification options, context, and one recommended choice", async () => {
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "bridge-clarify-card",
+      status: "suspended",
+      route: "clarify",
+      gateKind: "clarification_required",
+      clarificationPrompt: "What should I fix?",
+      clarifyOrigin: "early_decide",
+      clarificationContext: ["The ask does not name a file."],
+      clarificationOptions: [
+        {
+          id: "outcome:investigate",
+          label: "Investigate first",
+          recommended: true,
+          reason: "No target is named.",
+        },
+        { id: "outcome:act", label: "Make a targeted change" },
+      ],
+      reasonCodes: ["gate_clarify_after_decide", "runtime_start_suspended"],
+    });
+    const result = await handle.result;
+    expect(result.schemaVersion).toBe(1);
+    expect(result.suspension?.clarificationContext).toEqual([
+      "The ask does not name a file.",
+    ]);
+    expect(result.suspension?.clarificationOptions?.[0]).toMatchObject({
+      id: "outcome:investigate",
+      recommended: true,
+    });
+  });
+
   it("forwards taskList progress and nextAction on completed execute", async () => {
     const handle = createAgentRunHandleFromRuntimeResult({
       schemaVersion: 1,

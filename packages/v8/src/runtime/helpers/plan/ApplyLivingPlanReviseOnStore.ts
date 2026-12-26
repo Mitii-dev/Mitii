@@ -70,6 +70,7 @@ export function applyLivingPlanReviseOnPathDeny(input: {
         string,
         {
           targetRefs: readonly string[];
+          write?: readonly string[];
           actionSummary: string;
           expectedOutcome: string;
           verification?: string;
@@ -87,8 +88,14 @@ export function applyLivingPlanReviseOnPathDeny(input: {
         if (!step) return item;
         return {
           ...item,
-          ...(step.targetRefs.length > 0
-            ? { write: step.targetRefs.slice(0, 8) }
+          ...((step.write !== undefined ? step.write : step.targetRefs).length >
+          0
+            ? {
+                write: [...(step.write !== undefined ? step.write : step.targetRefs)].slice(
+                  0,
+                  8,
+                ),
+              }
             : {}),
           actionSummary: step.actionSummary,
           doneWhen: step.expectedOutcome,

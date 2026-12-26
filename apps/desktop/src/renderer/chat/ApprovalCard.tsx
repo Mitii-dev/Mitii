@@ -66,7 +66,10 @@ export function ApprovalCard({
   const isContinue = suspension.kind === 'continue_required';
   const isGrant = suspension.kind === 'grant_expansion_required';
   const approval = suspension.approval;
-  const options = suspension.clarificationOptions ?? [];
+  const options = [...(suspension.clarificationOptions ?? [])].sort(
+    (a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)),
+  );
+  const context = suspension.clarificationContext ?? [];
   const planSteps = suspension.plan?.steps ?? [];
   const savedPlanPath = suspension.savedPlanPath?.trim() || undefined;
   const phaseGroups = useMemo(() => groupPlanSteps(planSteps), [planSteps]);
@@ -174,22 +177,25 @@ export function ApprovalCard({
           ? 'Workspace access expansion'
           : 'Approval required';
 
-  const prompt = isHollowPlan
-    ? 'This plan is not ready to Build. Repair the plan first.'
-    : isClarify
-      ? options.length > 0
-        ? 'Pick a scope below to continue.'
-        : (suspension.clarificationPrompt ??
-          suspension.rationale ??
-          'I need a bit more detail before continuing.')
-      : (isContinue
-          ? suspension.continuePrompt ?? suspension.rationale
-          : suspension.rationale) ??
-        'I need a bit more detail before continuing.';
+  const prompt = isClarify
+    ? (suspension.clarificationPrompt ??
+      suspension.rationale ??
+      'I need a bit more detail before continuing.')
+    : (isContinue
+        ? suspension.continuePrompt ?? suspension.rationale
+        : suspension.rationale) ??
+      'I need a bit more detail before continuing.';
 
   return (
     <div className="approval-card" role="dialog" aria-label={title}>
       <h3>{title}</h3>
+      {isClarify && context.length > 0 ? (
+        <ul className="approval-card__context">
+          {context.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
       {prompt ? <p className="approval-card__prompt">{prompt}</p> : null}
 
       {!isClarify && !isContinue && !isGrant && approval ? (
@@ -232,23 +238,25 @@ export function ApprovalCard({
         </pre>
       ) : null}
 
-      {isClarify && !isHollowPlan && options.length > 0 ? (
+      {isClarify && options.length > 0 ? (
         <div className="approval-options">
           {options.map((option) => (
             <button
               key={option.id}
               type="button"
-              className="btn"
+              className={`btn${option.recommended ? ' btn-primary' : ''}`}
               disabled={busy}
-              onClick={() =>
-                onClarify(
-                  option.description
-                    ? `${option.label} — ${option.description}`
-                    : option.label,
-                )
-              }
+              onClick={() => onClarify(option.id)}
             >
-              {option.label}
+              <span className="approval-option__label">
+                {option.recommended ? 'Recommended · ' : ''}
+                {option.label}
+              </span>
+              {option.description || option.reason ? (
+                <span className="approval-option__desc">
+                  {option.reason ?? option.description}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>

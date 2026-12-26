@@ -13,6 +13,7 @@ import {
   type CampaignStore,
 } from "../campaign/SyncCampaignState";
 import { materializeExecutionDesk } from "./MaterializeExecutionDesk";
+import { isFastPathDesk } from "./SeedFastPathDesk";
 
 function hasOpenWork(taskList: TaskList | undefined): boolean {
   return Boolean(
@@ -64,7 +65,10 @@ export function ensureExecuteDeskFromPlan(input: {
   if (!plan) return [];
 
   const current = input.store.getSlice<TaskList>("taskList");
-  const materialized = materializeExecutionDesk({ plan, current });
+  const materialized = materializeExecutionDesk({
+    plan,
+    current: isFastPathDesk(current) ? undefined : current,
+  });
   const reasonCodes = [...materialized.reasonCodes];
 
   if (materialized.taskList && materialized.taskList.items.length > 0) {

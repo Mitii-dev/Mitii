@@ -1,156 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { PLANNING_SCHEMA_VERSION } from "../../constants";
 import { applyDiscoveredPlanDraft } from "../../helpers/ApplyDiscoveredPlanDraft";
-import type {
-  DiscoveredPlanDraft,
-  PlanArtifact,
-  PlanningParsedInput,
-} from "../../contracts";
-
-function skeletonWithDiscover(): PlanArtifact {
-  return {
-    schemaVersion: PLANNING_SCHEMA_VERSION,
-    objective: "Notes multi-phase plan",
-    assumptions: [],
-    openQuestions: [],
-    contextReviewed: [],
-    constraints: [],
-    dimensions: {
-      scope: "multi_file",
-      risk: "low",
-      clarity: "clear",
-      complexity: "moderate",
-      changeImpact: ["code"],
-    },
-    phases: [
-      {
-        id: "phase-discover",
-        name: "Discover",
-        purpose: "Inspect before changing",
-        dependencies: [],
-        successCriteria: [],
-        steps: [
-          {
-            id: "step-locate",
-            intent: "Inspect current behavior",
-            actionSummary: "Read App.jsx",
-            targetRefs: ["src/App.jsx"],
-            expectedOutcome: "Targets known",
-            riskLevel: "low",
-          },
-        ],
-      },
-      {
-        id: "phase-change",
-        name: "Change",
-        purpose: "Apply changes",
-        dependencies: ["phase-discover"],
-        successCriteria: [],
-        steps: [
-          {
-            id: "step-change-surface-1",
-            intent: "Edit CONTRIBUTING.md CONTRIBUTING.md",
-            actionSummary: "discovery_root_peek",
-            targetRefs: ["CONTRIBUTING.md"],
-            expectedOutcome: "edited",
-            riskLevel: "low",
-          },
-          {
-            id: "step-change-surface-2",
-            intent: "Edit App.jsx",
-            actionSummary: "situation_pack_focus",
-            targetRefs: ["src/App.jsx"],
-            expectedOutcome: "edited",
-            riskLevel: "low",
-          },
-        ],
-      },
-      {
-        id: "phase-verify",
-        name: "Verify",
-        purpose: "Prove it",
-        dependencies: ["phase-change"],
-        successCriteria: [],
-        steps: [
-          {
-            id: "step-verify-1",
-            intent: "Run tests",
-            actionSummary: "pnpm test",
-            targetRefs: ["package.json"],
-            expectedOutcome: "tests pass",
-            riskLevel: "low",
-          },
-        ],
-      },
-    ],
-    risks: [],
-    alternatives: [],
-    verification: { checks: [], manualQa: [], commands: [] },
-    approvalRequired: false,
-    processHintsApplied: [],
-  };
-}
-
-function baseInput(): PlanningParsedInput {
-  return {
-    schemaVersion: PLANNING_SCHEMA_VERSION,
-    query: "Plan notes UI in src/App.jsx with Vitest",
-    mode: "plan",
-    route: "plan",
-    planningDepth: "visible",
-    evidence: {
-      primaryIntent: "feature",
-      secondaryIntents: ["test"],
-      interactionIntent: "plan",
-      scope: "multi_file",
-      complexity: "moderate",
-      risk: "low",
-      clarity: "clear",
-      targets: [{ kind: "file", value: "src/App.jsx", explicit: true }],
-      constraints: [],
-      requestedOutcomes: ["notes plan"],
-      recommendsPlanning: true,
-      recommendsVerification: true,
-      changeImpact: ["code"],
-      taskSize: "medium",
-    },
-    discoveryBrief: {
-      schemaVersion: PLANNING_SCHEMA_VERSION,
-      objective: "Notes plan",
-      filesRead: [
-        { path: "src/App.jsx", reason: "discovery_tool_read" },
-        { path: "CONTRIBUTING.md", reason: "discovery_root_peek" },
-      ],
-      targets: [
-        {
-          kind: "file",
-          value: "src/App.jsx",
-          reason: "focus_path",
-          explicit: true,
-        },
-      ],
-      proposedChangeSurfaces: [
-        {
-          path: "src/App.jsx",
-          actionHint: "Edit",
-          riskLevel: "low",
-          evidence: "discovery_tool_read",
-        },
-        {
-          path: "CONTRIBUTING.md",
-          actionHint: "Edit",
-          riskLevel: "low",
-          evidence: "discovery_root_peek",
-        },
-      ],
-      discoveredConstraints: [],
-      verificationHints: [],
-      openQuestions: [],
-      confidence: "high",
-    },
-  };
-}
+import type { DiscoveredPlanDraft } from "../../contracts";
+import {
+  baseInput,
+  skeletonWithDiscover,
+} from "./applyDiscoveredPlanDraft.fixtures";
 
 describe("applyDiscoveredPlanDraft", () => {
   it("drops Discover and puts Change/Verify draft rows on the right phases", () => {
@@ -250,6 +105,49 @@ describe("applyDiscoveredPlanDraft", () => {
     expect(plan.openQuestions).not.toContain("scripts/ generators unread");
   });
 
+  it("keeps capped discovery peeks off Change write lists", () => {
+    const draft: DiscoveredPlanDraft = {
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Build notes UI shell",
+          actionSummary: "Add textarea and save button in App.jsx",
+          targetRefs: ["src/App.jsx", "CONTRIBUTING.md"],
+          write: ["src/App.jsx", "CONTRIBUTING.md"],
+          expectedOutcome: "UI testids render",
+        },
+        {
+          phaseHint: "verify",
+          intent: "Verify notes UI builds",
+          actionSummary: "Run pnpm build",
+          targetRefs: ["src/App.jsx"],
+          expectedOutcome: "build passes",
+        },
+      ],
+    };
+    const input = baseInput();
+    input.discoveryBrief = {
+      ...input.discoveryBrief!,
+      readiness: {
+        progressPct: 70,
+        status: "capped_incomplete",
+        gaps: ["scripts/ generators unread"],
+      },
+    };
+
+    const plan = applyDiscoveredPlanDraft({
+      skeleton: skeletonWithDiscover(),
+      draft,
+      input,
+    });
+    const change = plan.phases
+      .find((phase) => phase.name === "Change")
+      ?.steps.find((step) => step.intent === "Build notes UI shell");
+    expect(plan.discoveryReadiness?.status).toBe("capped_incomplete");
+    expect(change?.write).toEqual(["src/App.jsx"]);
+    expect(change?.write ?? []).not.toContain("CONTRIBUTING.md");
+  });
+
   it("strips discovery_tool_read junk from Change steps", () => {
     const draft: DiscoveredPlanDraft = {
       steps: [
@@ -335,6 +233,43 @@ describe("applyDiscoveredPlanDraft", () => {
       "pnpm catalog",
     ]);
     expect(plan.findings).toContain("dual-root paths still active");
+  });
+
+  it("does not dump unused discovery hint commands into verification.commands", () => {
+    const draft: DiscoveredPlanDraft = {
+      verificationCommands: ["pnpm test"],
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Build notes UI shell",
+          actionSummary: "Add textarea and save button in App.jsx",
+          targetRefs: ["src/App.jsx"],
+          expectedOutcome: "UI testids render",
+        },
+        {
+          phaseHint: "verify",
+          intent: "Verify notes UI",
+          actionSummary: "Run `pnpm test`",
+          targetRefs: ["src/App.jsx"],
+          expectedOutcome: "Exit 0",
+        },
+      ],
+    };
+    const input = baseInput();
+    input.discoveryBrief = {
+      ...input.discoveryBrief!,
+      verificationHints: [
+        { kind: "test", command: "pnpm test", reason: "declared test" },
+        { kind: "unknown", command: "pnpm start", reason: "runner start" },
+      ],
+    };
+    const plan = applyDiscoveredPlanDraft({
+      skeleton: skeletonWithDiscover(),
+      draft,
+      input,
+    });
+    expect(plan.verification.commands).toEqual(["pnpm test"]);
+    expect(plan.verification.commands).not.toContain("pnpm start");
   });
 
   it("applies rules, outputShape, and outOfScope", () => {
@@ -534,5 +469,94 @@ describe("applyDiscoveredPlanDraft", () => {
     expect(plan.verification.commands.some((cmd) => cmd.includes("cases"))).toBe(
       false,
     );
+  });
+
+  it("copies declared verify command and expected result onto the plan step", () => {
+    const draft: DiscoveredPlanDraft = {
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Build notes UI shell",
+          actionSummary: "Add textarea and save button in App.jsx",
+          targetRefs: ["src/App.jsx"],
+          write: ["src/App.jsx"],
+          expectedOutcome: "UI testids render",
+        },
+        {
+          phaseHint: "verify",
+          intent: "Verify notes UI builds",
+          actionSummary: "Run pnpm build",
+          targetRefs: ["package.json"],
+          expectedOutcome: "build exits 1 until the shell lands",
+          verification: "pnpm build",
+          expectedExit: 1,
+          expectOutput: "notes shell missing",
+        },
+      ],
+    };
+
+    const plan = applyDiscoveredPlanDraft({
+      skeleton: skeletonWithDiscover(),
+      draft,
+      input: baseInput(),
+    });
+    const verify = plan.phases
+      .find((phase) => phase.name === "Verify")
+      ?.steps.find((step) => step.intent === "Verify notes UI builds");
+    expect(verify?.verification).toBe("pnpm build");
+    expect(verify?.expectedExit).toBe(1);
+    expect(verify?.expectOutput).toBe("notes shell missing");
+  });
+
+  it("keeps an unread ask-named README write after discovery", () => {
+    const input = baseInput();
+    input.query = "Update the README smoke notes";
+    input.evidence.targets = [
+      { kind: "folder", value: "scripts", explicit: true },
+    ];
+    input.discoveryBrief = {
+      ...input.discoveryBrief!,
+      filesRead: [{ path: "package.json", reason: "discovery_tool_read" }],
+      targets: [],
+      proposedChangeSurfaces: [
+        {
+          path: "package.json",
+          actionHint: "Inspect",
+          riskLevel: "low",
+          evidence: "discovery_tool_read",
+        },
+      ],
+    };
+    const plan = applyDiscoveredPlanDraft({
+      skeleton: skeletonWithDiscover(),
+      draft: {
+        steps: [
+          {
+            phaseHint: "change",
+            intent: "Update README smoke notes",
+            actionSummary: "Edit README.md",
+            targetRefs: ["README.md"],
+            write: ["README.md"],
+            expectedOutcome: "README names the smoke scripts",
+          },
+          {
+            phaseHint: "change",
+            intent: "Invent a Next page",
+            actionSummary: "Write app/page.jsx",
+            targetRefs: ["app/page.jsx"],
+            write: ["app/page.jsx"],
+            expectedOutcome: "Invented page exists",
+          },
+        ],
+      },
+      input,
+    });
+    const change = plan.phases.find((phase) => phase.name === "Change");
+    const writes = (change?.steps ?? []).flatMap((step) => [
+      ...(step.write ?? []),
+      ...step.targetRefs,
+    ]);
+    expect(writes).toContain("README.md");
+    expect(writes).not.toContain("app/page.jsx");
   });
 });

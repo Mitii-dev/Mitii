@@ -66,6 +66,8 @@ export interface TurnLoopSketch {
     summary?: string;
     reasonCode?: string;
     outputPreview?: string;
+    /** Stdout/stderr excerpt finish verification scores against expectOutput. */
+    outputExcerpt?: string;
     /** Process tool exitCode — authoritative for verify evidence. */
     exitCode?: number;
   }>;

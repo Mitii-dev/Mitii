@@ -22,6 +22,35 @@ describe('extractSuspension', () => {
     });
   });
 
+  it('extracts clarification context and recommended options', () => {
+    const suspension = extractSuspension({
+      status: 'suspended',
+      runId: 'run-clarify',
+      suspension: {
+        kind: 'clarification_required',
+        rationale: 'Need a target',
+        clarificationPrompt: 'What should I fix?',
+        clarificationContext: ['The ask does not name a file.'],
+        clarificationOptions: [
+          {
+            id: 'outcome:investigate',
+            label: 'Investigate first',
+            recommended: true,
+            reason: 'No target is named.',
+          },
+          { id: 'outcome:act', label: 'Make a targeted change' },
+        ],
+      },
+    });
+    expect(suspension?.clarificationContext).toEqual([
+      'The ask does not name a file.',
+    ]);
+    expect(suspension?.clarificationOptions?.[0]).toMatchObject({
+      recommended: true,
+      reason: 'No target is named.',
+    });
+  });
+
   it('extracts plan steps for plan_approval_required', () => {
     const suspension = extractSuspension({
       status: 'suspended',

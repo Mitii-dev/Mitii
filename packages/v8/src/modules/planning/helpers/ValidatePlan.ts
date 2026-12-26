@@ -16,6 +16,9 @@ import {
   isConcretePlanVerification,
 } from "./concretePlanTargets";
 import { enforceEnterprisePlanBars } from "./enforceEnterprisePlanBars";
+import { dropEmptyPlanPhases } from "./dropEmptyPlanPhases";
+import { dropUnsoundPlanVerification } from "./dropUnsoundPlanVerification";
+import { fitPlanPhasesToLimit } from "./fitPlanPhasesToLimit";
 import { PLANNING_WORKING_SET_POLICY } from "../rules";
 
 export interface ValidatePlanResult {
@@ -39,17 +42,18 @@ export function validatePlan(params: {
   const warnings: string[] = [];
   const reasonCodes: PlanningReasonCode[] = ["plan_sections_required"];
 
-  const parsed = planArtifactSchema.safeParse(params.plan);
+  const repaired = dropEmptyPlanPhases(params.plan);
+  const parsed = planArtifactSchema.safeParse(repaired);
   if (!parsed.success) {
     return {
-      plan: params.plan,
+      plan: repaired,
       warnings: ["Plan failed schema validation."],
       reasonCodes: ["plan_blocked_invalid"],
       ok: false,
     };
   }
 
-  let plan = parsed.data;
+  let plan = dropUnsoundPlanVerification(parsed.data, input);
 
   // Discovery already ran (files were read / a DiscoveryBrief exists) — a
   // Discover/Inspect/Explore phase here would mean rediscovering.
@@ -131,9 +135,11 @@ export function validatePlan(params: {
   if (plan.phases.length > DEFAULT_MAX_PLAN_PHASES) {
     plan = {
       ...plan,
-      phases: plan.phases.slice(0, DEFAULT_MAX_PLAN_PHASES),
+      phases: fitPlanPhasesToLimit(plan.phases, DEFAULT_MAX_PLAN_PHASES),
     };
-    warnings.push("Phases were truncated to the plan limit.");
+    warnings.push(
+      "Overflow Change phases were merged so later write sets stay on the plan.",
+    );
   }
 
   plan = {
@@ -187,13 +193,27 @@ export function validatePlan(params: {
     input,
     strategy: params.strategy,
   });
-  plan = enterprise.plan;
+  plan = dropUnsoundPlanVerification(
+    dropEmptyPlanPhases(enterprise.plan),
+    input,
+  );
   warnings.push(...enterprise.warnings);
   reasonCodes.push(...enterprise.reasonCodes);
   if (!enterprise.ok) {
     return {
       plan,
       warnings,
+      reasonCodes: unique([...reasonCodes, "plan_blocked_invalid"]),
+      ok: false,
+    };
+  }
+  if (
+    plan.phases.length === 0 ||
+    plan.phases.some((phase) => phase.steps.length === 0)
+  ) {
+    return {
+      plan,
+      warnings: [...warnings, "Plan lost every step in a required phase."],
       reasonCodes: unique([...reasonCodes, "plan_blocked_invalid"]),
       ok: false,
     };

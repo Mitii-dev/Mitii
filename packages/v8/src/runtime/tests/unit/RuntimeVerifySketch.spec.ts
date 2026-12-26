@@ -71,6 +71,34 @@ describe("runtime verify sketch", () => {
     });
   });
 
+  it("stamps checks_unavailable when a declared command never ran", async () => {
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "vf-missing-declared",
+      status: "completed",
+      route: "agent_execute",
+      verify: {
+        ranVerify: true,
+        invalidated: false,
+        finished: true,
+        runnerStatus: "passed",
+        agentVerifyUnavailable: true,
+      },
+      reasonCodes: ["runtime_start_completed"],
+    });
+    const events = [];
+    for await (const event of handle.events) {
+      events.push(event);
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+    }
+    const completed = events.find((e) => e.type === "verification_completed");
+    expect(completed).toMatchObject({
+      type: "verification_completed",
+      status: "implemented_unverified",
+      reasonCodes: ["checks_unavailable"],
+    });
+  });
+
   it("emits warning when verify was invalidated", async () => {
     const handle = createAgentRunHandleFromRuntimeResult({
       schemaVersion: 1,

@@ -7,9 +7,18 @@ export const CLARIFY_PLAN_SYSTEM = [
   "Do not invent file Change steps, paths, or metrics that discovery did not surface.",
   "Emit at most 2 findings (each ≤160 chars). Humans read chips for detail — keep prose short.",
   "Emit 2–4 mutually exclusive scope options (A/B/C style) with short labels.",
+  "Mark exactly one scope option recommended=true with a one-line grounded reason.",
+  "Do not emit an Other/custom chip; hosts own custom input.",
   "Optionally emit 2–3 first-delivery options (quick wins vs quality gate vs architecture).",
   "Return only JSON matching the provided schema.",
 ].join("\n");
+
+export function clarifyPlanSystemPrompt(skillText?: string): string {
+  const playbook = skillText?.trim();
+  return playbook
+    ? `${CLARIFY_PLAN_SYSTEM}\n\nClarification playbook:\n${playbook}`
+    : CLARIFY_PLAN_SYSTEM;
+}
 
 export function renderClarifyPlanUserPrompt(params: {
   input: PlanningParsedInput;

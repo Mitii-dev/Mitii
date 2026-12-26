@@ -16,7 +16,10 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
-import { assertInsideWorkspace } from './workspacePathGuard.js';
+import {
+  assertInsideWorkspace,
+  toWorkspaceRelativePath,
+} from './workspacePathGuard.js';
 
 const SKIP = new Set([
   '.git',
@@ -62,7 +65,7 @@ async function pathExists(abs: string): Promise<boolean> {
 }
 
 function toRel(workspaceRoot: string, abs: string): string {
-  return relative(workspaceRoot, abs).split(sep).join('/') || basename(abs);
+  return toWorkspaceRelativePath(workspaceRoot, abs);
 }
 
 /** VS Code–style incremental naming: `a.ts` → `a copy.ts` → `a copy 2.ts`. */
@@ -126,18 +129,21 @@ export async function listWorkspaceDir(
     }
     if (SKIP.has(entry.name)) continue;
     const childAbs = join(abs, entry.name);
+    let kind: WorkspaceTreeEntry['kind'] = entry.isDirectory() ? 'dir' : 'file';
     if (entry.isSymbolicLink()) {
       try {
         assertInsideWorkspace(workspaceRoot, childAbs);
+        const info = await stat(childAbs);
+        kind = info.isDirectory() ? 'dir' : 'file';
       } catch {
         continue;
       }
     }
-    const rel = relative(workspaceRoot, childAbs).split(sep).join('/');
+    const rel = toRel(workspaceRoot, childAbs);
     out.push({
       name: entry.name,
       path: rel || entry.name,
-      kind: entry.isDirectory() ? 'dir' : 'file',
+      kind,
     });
   }
   out.sort((a, b) => {
@@ -165,7 +171,7 @@ export async function readWorkspaceFile(
   const truncated = buf.byteLength > maxBytes;
   const slice = truncated ? buf.subarray(0, maxBytes) : buf;
   return {
-    path: relative(workspaceRoot, abs).split(sep).join('/') || basename(abs),
+    path: toRel(workspaceRoot, abs) || relPath.replace(/\\/g, '/'),
     content: slice.toString('utf8'),
     truncated,
     size: info.size,
@@ -188,7 +194,7 @@ export async function writeWorkspaceFile(
   await writeFile(abs, content, 'utf8');
   const next = await stat(abs);
   return {
-    path: relative(workspaceRoot, abs).split(sep).join('/') || basename(abs),
+    path: toRel(workspaceRoot, abs) || relPath.replace(/\\/g, '/'),
     size: next.size,
   };
 }

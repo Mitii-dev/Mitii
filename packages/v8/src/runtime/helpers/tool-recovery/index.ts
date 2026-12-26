@@ -1,4 +1,7 @@
-export { summarizeToolCall } from "./SummarizeToolCall";
+export {
+  summarizeExecutedCommand,
+  summarizeToolCall,
+} from "./SummarizeToolCall";
 export {
   buildRejectedMutationRecoveryMessage,
   allowsTargetedDiscoveryAfterRejectedMutation,

@@ -22,8 +22,9 @@ export function injectDiscoveryStepsIntoChangePhase(
   phases: PlanPhase[],
   discoveryBrief: DiscoveryBrief | undefined,
   risk: PlanStep["riskLevel"],
+  ask?: { query?: string; constraints?: readonly string[] },
 ): PlanPhase[] {
-  const discoverySteps = buildDiscoveryChangeSteps(discoveryBrief, risk);
+  const discoverySteps = buildDiscoveryChangeSteps(discoveryBrief, risk, ask);
   if (discoverySteps.length === 0) {
     return phases;
   }

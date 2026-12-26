@@ -64,6 +64,8 @@ export interface ModelReasoningOptions {
   enabled: boolean;
   effort: ModelReasoningEffort;
   includeInResponse: boolean;
+  /** Reserved thinking tokens when the draft also needs a JSON output cap. */
+  maximumTokens?: number;
 }
 
 export type ModelResponseFormat =

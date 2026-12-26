@@ -2,8 +2,13 @@
 
 import { useCallback } from 'react';
 import { type DesktopShellSnapshot } from '../../../shared/bridge.js';
-import { streamResume } from '../../api.js';
-import { isTransientEngineNetworkError } from '../../shell/engineNetwork.js';
+import { createPromptId } from '../../../shared/protocol.js';
+import { streamAttach, streamResume } from '../../api.js';
+import {
+  createStreamProgress,
+  pingEngineHealth,
+  runStreamWithReconnect,
+} from '../streamReconnect.js';
 import type { useEngineSnapshot } from '../../shell/hooks/useEngineSnapshot.js';
 import type { useChatThreadState } from './useChatThreadState.js';
 import type { useRunAbort } from './useRunAbort.js';
@@ -18,6 +23,7 @@ import {
   extractContinueOffer,
   stripContinueCtaFromAnswer,
 } from '../../../shared/fileChanges.js';
+import { unionFileChanges } from '../../../shared/unionFileChanges.js';
 
 export function useRunResume(deps: Pick<
     ReturnType<typeof useEngineSnapshot>,
@@ -31,7 +37,11 @@ export function useRunResume(deps: Pick<
   > &
   Pick<
     ReturnType<typeof useRunAbort>,
-    'beginRunAbort' | 'shouldIgnoreRunError' | 'runErrorMessage' | 'clearRunAbort'
+    | 'beginRunAbort'
+    | 'shouldIgnoreRunError'
+    | 'runErrorMessage'
+    | 'clearRunAbort'
+    | 'rememberStreamId'
   > &
   Pick<
     ReturnType<typeof useComposerState>,
@@ -78,6 +88,7 @@ export function useRunResume(deps: Pick<
     shouldIgnoreRunError,
     runErrorMessage,
     clearRunAbort,
+    rememberStreamId,
     mode,
     approvalMode,
     dbAccess,
@@ -108,6 +119,7 @@ export function useRunResume(deps: Pick<
       const assistantId = existing?.id ?? `a_${Date.now()}`;
       const priorText = existing?.text ?? '';
       const priorActivity = existing?.activity ?? [];
+      const priorFileChanges = existing?.fileChanges;
 
       if (!existing) {
         setMessages((prev) => [
@@ -133,6 +145,24 @@ export function useRunResume(deps: Pick<
 
       try {
         const ready = await ensureEngineReadyForPrompt();
+        const streamId = createPromptId();
+        rememberStreamId(streamId);
+        const streamProgress = createStreamProgress(streamId);
+        let resumeSnapshot = ready.snapshot;
+        const resumeBody: Record<string, unknown> = {
+          ...body,
+          id: streamId,
+          approvalPreset: approvalMode,
+          ...(mode === 'database' ? { dbAccess } : {}),
+          ...(threadId ? { sessionId: threadId } : {}),
+        };
+        const streamOptions = {
+          persistDesk:
+            mode === 'agent' ||
+            (mode === 'database' && dbAccess === 'readwrite'),
+          progress: streamProgress,
+          onStreamId: rememberStreamId,
+        };
         const runResumeStream = (snap: DesktopShellSnapshot) =>
           consumeStream(
             streamResume({
@@ -140,34 +170,34 @@ export function useRunResume(deps: Pick<
               mode,
               signal,
               ...(snap.authToken ? { token: snap.authToken } : {}),
-              body: {
-                ...body,
-                approvalPreset: approvalMode,
-                ...(mode === 'database' ? { dbAccess } : {}),
-                ...(threadId ? { sessionId: threadId } : {}),
-              },
+              body: resumeBody,
             }),
             assistantId,
-            {
-              persistDesk:
-                mode === 'agent' ||
-                (mode === 'database' && dbAccess === 'readwrite'),
-            },
+            streamOptions,
           );
 
-        let streamResult: Awaited<ReturnType<typeof runResumeStream>>;
-        try {
-          streamResult = await runResumeStream(ready.snapshot);
-        } catch (err) {
-          if (
-            shouldIgnoreRunError(err, signal) ||
-            !isTransientEngineNetworkError(err)
-          ) {
-            throw err;
-          }
-          const retried = await ensureEngineReadyForPrompt();
-          streamResult = await runResumeStream(retried.snapshot);
-        }
+        const streamResult = await runStreamWithReconnect({
+          signal,
+          progress: streamProgress,
+          start: () => runResumeStream(resumeSnapshot),
+          attach: () =>
+            consumeStream(
+              streamAttach({
+                baseUrl: resumeSnapshot.engineBaseUrl,
+                id: streamProgress.streamId ?? '',
+                after: streamProgress.lines,
+                signal,
+                ...(resumeSnapshot.authToken
+                  ? { token: resumeSnapshot.authToken }
+                  : {}),
+              }),
+              assistantId,
+              streamOptions,
+            ),
+          refreshEngine: async () => {
+            await pingEngineHealth(resumeSnapshot.engineBaseUrl);
+          },
+        });
 
         const {
           assistant,
@@ -194,7 +224,7 @@ export function useRunResume(deps: Pick<
             mutatedPaths.length > 0 ||
             beforeDirtyPaths.length > 0,
         });
-        const fileChanges = resolvedChanges
+        const resumeChanges = resolvedChanges
           ? { ...resolvedChanges, runId: assistantId }
           : mutatedPaths.length > 0
             ? {
@@ -210,6 +240,11 @@ export function useRunResume(deps: Pick<
                 totalDeletions: 0,
               }
             : undefined;
+        const fileChanges = unionFileChanges(
+          priorFileChanges,
+          resumeChanges,
+          assistantId,
+        );
         if (
           mutatedPaths.length > 0 ||
           (fileChanges?.totalCount ?? fileChanges?.files.length ?? 0) > 0

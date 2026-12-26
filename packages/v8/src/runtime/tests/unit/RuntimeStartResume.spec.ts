@@ -13,6 +13,11 @@ describe("RuntimePipeline.start / resume", () => {
     });
     expect(result.gateKind).toBe("clarification_required");
     expect(result.status).toBe("suspended");
+    expect(result.clarificationOptions?.length).toBeGreaterThanOrEqual(2);
+    expect(
+      result.clarificationOptions?.filter((option) => option.recommended),
+    ).toHaveLength(1);
+    expect(result.clarificationPrompt).toBeTruthy();
   });
 
   it("completes ask research shell without verify", async () => {
@@ -44,6 +49,26 @@ describe("RuntimePipeline.start / resume", () => {
     });
     expect(result.status).toBe("completed");
     expect(result.route).toBe("plan");
+  });
+
+  it("resume maps a clarification option id through the persisted session", async () => {
+    const runtime = composeRuntime();
+    const started = await runtime.start({
+      start: { message: "fix it" },
+      mode: "agent",
+      runId: "rs-clarify-option-id",
+    });
+    const optionId = started.clarificationOptions?.[0]?.id;
+    expect(optionId).toBeTruthy();
+    const resumed = await runtime.resume({
+      runId: "rs-clarify-option-id",
+      decision: "clarify_answer",
+      clarifyAnswer: optionId,
+      message: "fix it",
+      mode: "agent",
+    });
+    expect(resumed.resumeReenter).toBe("decide");
+    expect(resumed.reasonCodes).toContain("runtime_resume_completed");
   });
 
   it("resume clarify_answer re-drives decide", async () => {

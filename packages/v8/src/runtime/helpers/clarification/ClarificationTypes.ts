@@ -7,12 +7,16 @@ export interface ClarificationOptionPayload {
   id: string;
   label: string;
   description?: string;
+  recommended?: boolean;
+  reason?: string;
 }
 
 export interface ClarificationSessionOption {
   id: string;
   label: string;
   description?: string;
+  recommended?: boolean;
+  reason?: string;
   patch: ClarificationFactPatch;
 }
 
@@ -27,6 +31,7 @@ export interface ClarificationSession {
 
 export interface ClarificationPayload {
   clarificationPrompt: string;
+  clarificationContext?: string[];
   clarificationOptions: ClarificationOptionPayload[];
   clarificationSession?: ClarificationSession;
 }

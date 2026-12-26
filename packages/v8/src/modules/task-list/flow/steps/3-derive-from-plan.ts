@@ -365,6 +365,12 @@ export function buildTaskItem(params: {
           verify: verificationText(params),
         }
       : {}),
+    ...(typeof params.step.expectedExit === "number"
+      ? { expectedExit: params.step.expectedExit }
+      : {}),
+    ...(params.step.expectOutput
+      ? { expectOutput: params.step.expectOutput.slice(0, 300) }
+      : {}),
     ...(params.phaseId ? { phaseId: params.phaseId } : {}),
     settleOn: isVerificationPhaseName(params.phaseName) ? "verify" : "writes",
   };
@@ -386,8 +392,11 @@ function verificationText(params: {
   phaseName: string;
   step: PlanArtifact["phases"][number]["steps"][number];
 }): string {
+  const declared = params.step.verification?.trim();
+  if (declared) {
+    return declared.slice(0, DEFAULT_MAX_TASK_VERIFY_CHARS);
+  }
   const body = (
-    params.step.verification ||
     params.step.expectedOutcome ||
     params.step.actionSummary ||
     "verification"

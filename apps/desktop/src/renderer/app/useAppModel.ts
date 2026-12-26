@@ -46,7 +46,7 @@ export function useAppModel() {
   useWorkspaceBootstrap({ ...g10, ...g1, ...g3, ...g0, ...g4, ...g5 });
   useDatabaseMcpSync({ ...g1, ...g2, ...g5, ...g0 });
   const g13 = useChatPersistence({ ...g0, ...g1, ...g3, ...g5 });
-  const g14 = useRunAbort({ ...g3, ...g2, ...g4 });
+  const g14 = useRunAbort({ ...g3, ...g2, ...g4, ...g1 });
   const g15 = useRunStream({ ...g3, ...g2, ...g0, ...g1 });
   const g16 = useIndexStatus({ ...g4, ...g1 });
   const g17 = useWorkspaceSwitch({ ...g3, ...g1, ...g0, ...g14, ...g10 });

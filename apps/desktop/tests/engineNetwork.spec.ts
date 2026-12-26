@@ -15,6 +15,9 @@ describe('engineNetwork', () => {
         new TypeError('NetworkError when attempting to fetch resource.'),
       ),
     ).toBe(true);
+    expect(isTransientEngineNetworkError(new Error('stream_incomplete'))).toBe(
+      true,
+    );
     expect(isTransientEngineNetworkError(new Error('boom'))).toBe(false);
   });
 

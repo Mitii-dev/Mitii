@@ -5,6 +5,7 @@ import {
   WEBVIEW_TO_HOST_MESSAGE_TYPES,
   ContextUsageNodeSchema,
   PlanViewSchema,
+  SuspensionPayloadSchema,
   parseHostToWebviewMessage,
   parseWebviewToHostMessage,
 } from '../src/index.js';
@@ -259,5 +260,27 @@ describe('shared view schemas', () => {
         steps: [{ id: '1', title: 's', status: 'unknown' }],
       }).success,
     ).toBe(false);
+  });
+
+  it('accepts a clarification card with context and one recommended option', () => {
+    const parsed = SuspensionPayloadSchema.safeParse({
+      runId: 'run-clarify',
+      kind: 'clarification_required',
+      clarificationPrompt: 'What should I fix?',
+      clarificationContext: ['The ask does not name a file.'],
+      clarificationOptions: [
+        {
+          id: 'outcome:investigate',
+          label: 'Investigate first',
+          recommended: true,
+          reason: 'No target is named.',
+        },
+        { id: 'outcome:act', label: 'Make a targeted change' },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.clarificationOptions?.[0]?.recommended).toBe(true);
+    }
   });
 });

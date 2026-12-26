@@ -47,6 +47,8 @@ export type PlanningPipelineDependencies = {
   log?: ModuleLoggerPort;
   /** Keeps generated / ignored workspace output out of step write lists. */
   writeTargets?: PlanningWriteTargetPort;
+  /** Clarification playbook injected into the plan-clarify LLM prompt. */
+  clarificationSkill?: string;
 };
 
 /**
@@ -64,11 +66,13 @@ export class PlanningPipeline {
   private readonly llm: PlanningLlmPort | undefined;
   private readonly log: ModuleLoggerPort;
   private readonly writeTargets: PlanningWriteTargetPort | undefined;
+  private readonly clarificationSkill: string | undefined;
 
   constructor(deps: PlanningPipelineDependencies = {}) {
     this.llm = deps.llm;
     this.log = deps.log ?? noopModuleLogger;
     this.writeTargets = deps.writeTargets;
+    this.clarificationSkill = deps.clarificationSkill;
   }
 
   /**
@@ -221,7 +225,11 @@ export class PlanningPipeline {
     stageStartedMs = Date.now();
     state = {
       ...state,
-      ...(await draftClarifyStep({ state, llm: this.llm })),
+      ...(await draftClarifyStep({
+        state,
+        llm: this.llm,
+        clarificationSkill: this.clarificationSkill,
+      })),
     };
     this.log.stage({
       module: "planning",

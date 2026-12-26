@@ -6,14 +6,14 @@ Bounded readonly discovery before PlanningPipeline (S3A-DISCOVER).
 - Whether/how to run a discovery pass (`shouldRunDiscoveryPass`, `runDiscoveryPass`). Internal planning always surveys; a missing task band is treated as medium, not small.
 - Agent-like multi-turn research (`runDiscoveryModelLoop`) under the discovery budget (Plan mode = 2× Agent)
 - Dig-until-floor policy (`DiscoveryDigPolicy`) — keep researching until evidence floor OR hard stop
-- Root recon when focus paths are empty (`DiscoveryRootPeeks` — list + capped high-value reads)
+- Root recon when focus paths are empty (`DiscoveryRootPeeks` — list + capped high-value reads). When the ask names tests, specs, or tagging, root recon globs observed `*.spec` / `*.test` files so the plan can write every member of that class.
 - Quality floor + sufficiency (`EnforceDiscoveryQualityFloor`, `PlanDiscoveryQuality`)
 - Discovery strategy contract (`applyPlanModeDiscoveryContract`)
 - Scope-phase bounds / clarify draft / next-phase answer formatting
 - Planning follow-up detection + path utils
 - Planning query / path hints / preferred seed paths (`PlanningQuery`, `PlanningPathHints`)
 - Discovery seed-path hygiene (`DiscoverySeedPaths`)
-- Readonly discovery grant surface
+- Readonly discovery grant surface. Medium/large passes, plan live research, and replans after writes read `["."]`; write fences stay on mutation scopes. Small execute discovery keeps the focus grant and may also read files the ask named, including `README.md` when the ask says README.
 
 ## Dig completion (no infinite loop)
 

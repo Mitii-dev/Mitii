@@ -9,6 +9,7 @@ import type {
 } from "../contracts";
 import { assessDraftAntiInvent } from "./draftAntiInvent";
 import { assessPlanGrounding } from "./assessPlanGrounding";
+import { isHollowVerificationCommand } from "./hollowVerificationCommand";
 
 const EVIDENCE_ONLY =
   /discovery_tool_read|discovery_root_peek|discovery_root_glob|situation_pack_surroundings|discovery_model_search/i;
@@ -50,12 +51,28 @@ export function isDiscoveredPlanDraftReady(
     reasonCodes.push("draft_change_missing_targets");
   }
 
+  const declaredVerify = [
+    ...(draft.verificationCommands ?? []),
+    ...verifies.map((step) => step.verification ?? ""),
+  ]
+    .map((command) => command.trim())
+    .filter(Boolean);
   const hasVerifyCommand =
-    (draft.verificationCommands ?? []).some(
-      (command) => command.trim().length > 0,
-    ) || verifies.some((step) => COMMANDISH.test(step.actionSummary));
+    declaredVerify.some((command) => !isHollowVerificationCommand(command)) ||
+    verifies.some(
+      (step) =>
+        COMMANDISH.test(step.actionSummary) &&
+        !isHollowVerificationCommand(step.verification ?? ""),
+    );
   if (verifies.length > 0 && !hasVerifyCommand) {
     reasonCodes.push("draft_verify_missing_commands");
+  }
+  if (
+    verifies.length > 0 &&
+    declaredVerify.length > 0 &&
+    declaredVerify.every((command) => isHollowVerificationCommand(command))
+  ) {
+    reasonCodes.push("draft_verify_hollow_command");
   }
 
   if (input) {

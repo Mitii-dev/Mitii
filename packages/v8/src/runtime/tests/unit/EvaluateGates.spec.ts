@@ -150,7 +150,7 @@ describe("evaluateGates", () => {
     });
     expect(verdict?.reasonCodes).toContain("gate_clarify_evidence_gap");
     expect(String(verdict?.payload?.clarificationPrompt ?? "")).toContain(
-      "Which auth provider should we keep?",
+      "Which missing fact should I use so planning can continue?",
     );
   });
 

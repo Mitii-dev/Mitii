@@ -24,6 +24,8 @@ import {
 import { ensureExecuteDeskFromPlan } from "../../helpers/plan/EnsureExecuteDeskFromPlan";
 import { selectBriefcaseHandoffPeaks } from "../../helpers/handoff";
 import { resolveOrientDepth } from "../../helpers/orient";
+import { resolvePreferredSkillIdsForRun } from "../../helpers/skills/PreferredSkillIds";
+import type { TaskSizeState } from "../../helpers/reliability/RunReliability";
 import { selectedMemoryFactsFromItems } from "../../helpers/memory/SelectedMemoryFacts";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 
@@ -94,6 +96,11 @@ export function enrichContext(
     ...new Set([
       ...(pack?.pins?.skillIds ?? []),
       ...(phasePack?.skillIds ?? []),
+      ...resolvePreferredSkillIdsForRun({
+        taskSize: ctx.store.getSlice<TaskSizeState>("taskSize")?.band,
+        route: decision?.route,
+        planningDepth: decision?.planningDepth,
+      }),
     ]),
   ];
   const skillInstructions =
@@ -238,6 +245,11 @@ export async function enrichContextWithRetrieval(
     ...new Set([
       ...(pack?.pins?.skillIds ?? []),
       ...(phasePack?.skillIds ?? []),
+      ...resolvePreferredSkillIdsForRun({
+        taskSize: ctx.store.getSlice<TaskSizeState>("taskSize")?.band,
+        route: decision?.route,
+        planningDepth: decision?.planningDepth,
+      }),
     ]),
   ];
 

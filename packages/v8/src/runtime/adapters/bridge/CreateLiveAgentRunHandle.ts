@@ -105,6 +105,18 @@ export function createLiveAgentRunHandleFromRuntimeResume(params: {
         eventSink: channel,
         abortSignal: abort.signal,
       });
+      if (abort.signal.aborted && result.status === "completed") {
+        const cancelled = createAgentRunHandleFromRuntimeResult({
+          ...result,
+          status: "cancelled",
+          reasonCodes: [...result.reasonCodes, "runtime_cancelled"],
+        });
+        for await (const event of cancelled.events) {
+          channel.push(event);
+        }
+        channel.end();
+        return cancelled.result;
+      }
       const handle = createAgentRunHandleFromRuntimeResult(result, {
         skipPhases: LIVE_SKIP,
       });
@@ -114,6 +126,16 @@ export function createLiveAgentRunHandleFromRuntimeResume(params: {
       channel.end();
       return handle.result;
     } catch (error) {
+      if (abort.signal.aborted) {
+        channel.end();
+        const cancelled = createAgentRunHandleFromRuntimeResult({
+          schemaVersion: 1,
+          runId: params.resume.runId,
+          status: "cancelled",
+          reasonCodes: ["runtime_cancelled"],
+        });
+        return cancelled.result;
+      }
       channel.fail(error instanceof Error ? error : new Error(String(error)));
       throw error;
     }

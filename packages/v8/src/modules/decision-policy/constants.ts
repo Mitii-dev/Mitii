@@ -64,6 +64,9 @@ export const APPROVAL_MODES = [
   "every_mutation",
 ] as const;
 
+/** Most exact argv lists one tool grant may carry as user-approved commands. */
+export const MAX_APPROVED_COMMANDS = 8;
+
 export const VERIFICATION_EVIDENCE_KINDS = [
   "diagnostics",
   "tests",

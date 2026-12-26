@@ -15,7 +15,7 @@ export function validatePlanStep(
 
   if (!validated.ok) {
     return {
-      drafted: state.drafted,
+      drafted: validated.plan,
       draftWarnings: [...state.draftWarnings, ...validated.warnings],
       draftReasonCodes: [...state.draftReasonCodes, ...validated.reasonCodes],
       blocked: true,

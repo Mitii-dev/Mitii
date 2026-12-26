@@ -23,7 +23,8 @@ Live inventory for one run visit (§11.10). **Not** the Briefcase.
 
 Non-user checkpoint (`suspensionKind: "heartbeat"`). Defaults ON for
 `agent`+`execute` / plan discovery; OFF for ask/clarify/answer. Host may set
-`heartbeat: false`. Resume = continue loop — no decision payload.
+`heartbeat: false`. Cancel also saves a heartbeat so Continue can restore the
+live desk. Resume = continue loop — no decision payload.
 
 ## API
 

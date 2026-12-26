@@ -1,4 +1,8 @@
-import type { TaskList } from "../../../modules/task-list";
+import type { PlanArtifact } from "../../../modules/planning";
+import {
+  resolveActivePlanPhaseId,
+  type TaskList,
+} from "../../../modules/task-list";
 
 export interface FinishTaskCampaignResult {
   complete: boolean;
@@ -26,18 +30,48 @@ export function finishTaskCampaign(
 }
 
 /** Blocked work stays incomplete. Allocation pause stays suspended. Open required work stays partial. */
+export function planCampaignWorkRemains(input: {
+  plan?: PlanArtifact;
+  taskList?: TaskList;
+  completedStepIds?: readonly string[];
+}): boolean {
+  if (!input.plan?.phases.length) return false;
+  const done = new Set(
+    [
+      ...(input.completedStepIds ?? []),
+      ...(input.taskList?.items ?? [])
+        .filter((item) => item.status === "done" || item.status === "skipped")
+        .map((item) => item.sourceRef?.trim() || item.id),
+    ].filter((id) => id.length > 0),
+  );
+  return Boolean(
+    resolveActivePlanPhaseId(input.plan, { completedStepIds: [...done] }),
+  );
+}
+
 export function resolveCampaignFinishStatus(input: {
   cancelling: boolean;
   suspendContinue: boolean;
   blockedRunner: boolean;
   taskList?: TaskList;
   phaseStatus?: string;
+  plan?: PlanArtifact;
+  completedStepIds?: readonly string[];
 }): "completed" | "cancelled" | "failed" | "suspended" | "partially_completed" {
   if (input.cancelling) return "cancelled";
   if (input.suspendContinue || input.phaseStatus === "paused") return "suspended";
   if (input.blockedRunner) return "failed";
   if (finishTaskCampaign(input.taskList).blocked) return "suspended";
   if (finishTaskCampaign(input.taskList).reasonCode === "campaign_finish_open") {
+    return "partially_completed";
+  }
+  if (
+    planCampaignWorkRemains({
+      plan: input.plan,
+      taskList: input.taskList,
+      completedStepIds: input.completedStepIds,
+    })
+  ) {
     return "partially_completed";
   }
   return "completed";

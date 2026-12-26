@@ -3,6 +3,7 @@ import {
   impactReportsFromImports,
   type DiscoveryBrief,
   type PlanningInput,
+  type PlanningSkillHint,
 } from "../../../modules/planning";
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
@@ -27,6 +28,8 @@ export function buildPlanningInputFromRuntime(params: {
   skipDiscover?: boolean;
   /** Runtime size slice wins over a defaulted officer band. */
   runtimeTaskSize?: "small" | "medium" | "large";
+  /** Catalog bodies loaded before the draft. Id-only pins stay unused. */
+  skills?: readonly PlanningSkillHint[];
 }): PlanningInput {
   const { pack, assessment, decision, mode } = params;
   const query = pack?.request?.text ?? pack?.requestText ?? "";
@@ -79,10 +82,13 @@ export function buildPlanningInputFromRuntime(params: {
       changeImpact: [],
     },
     knownPathHints: focus.slice(0, 16),
-    skills: (pack?.pins?.skillIds ?? []).map((id) => ({
-      id,
-      content: id,
-    })),
+    skills:
+      params.skills && params.skills.length > 0
+        ? [...params.skills]
+        : (pack?.pins?.skillIds ?? []).map((id) => ({
+            id,
+            content: id,
+          })),
     ...(params.discoveryBrief
       ? { discoveryBrief: params.discoveryBrief }
       : {}),

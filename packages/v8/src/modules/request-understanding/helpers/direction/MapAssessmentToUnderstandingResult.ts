@@ -47,14 +47,7 @@ export function mapAssessmentToUnderstandingResult(
       confidenceMargin: needsClarify ? 0.1 : 0.4,
       recommendsClarification: needsClarify,
       clarification: needsClarify
-        ? {
-            question:
-              assessment.clarificationQuestions?.[0]?.question ??
-              assessment.userQuestions?.[0] ??
-              "What should I focus on?",
-            options: [],
-            slotKind: "intent",
-          }
+        ? mapAssessmentClarification(assessment)
         : undefined,
       diagnostics: {
         ruleSource: "llm",
@@ -71,4 +64,36 @@ export function mapAssessmentToUnderstandingResult(
     },
     taskAnalysis,
   });
+}
+
+const SLOT_KINDS = new Set([
+  "interaction",
+  "target",
+  "scope",
+  "outcome",
+  "intent",
+]);
+
+function mapAssessmentClarification(assessment: TaskDirectionAssessment) {
+  const first = assessment.clarificationQuestions?.[0];
+  const slotKind =
+    first?.slotKind && SLOT_KINDS.has(first.slotKind)
+      ? (first.slotKind as "interaction" | "target" | "scope" | "outcome" | "intent")
+      : "intent";
+  const options = (first?.options ?? []).map((option) => ({
+    id: option.id,
+    label: option.label,
+    description: option.description?.trim() || option.label,
+    confidence: option.recommended ? 1 : 0.5,
+    ...(option.recommended ? { recommended: true } : {}),
+    ...(option.reason?.trim() ? { reason: option.reason.trim() } : {}),
+  }));
+  return {
+    question:
+      first?.question ??
+      assessment.userQuestions?.[0] ??
+      "What should I focus on?",
+    options,
+    slotKind,
+  };
 }

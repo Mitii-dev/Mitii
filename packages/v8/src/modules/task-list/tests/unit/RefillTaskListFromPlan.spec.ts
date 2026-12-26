@@ -103,4 +103,81 @@ describe("refillTaskListFromPlan", () => {
       refilled.taskList?.items.map((item) => item.sourceRef),
     ).toContain("step-fix-diagnostic-10");
   });
+
+  it("refills a plan desk after detailing rewrites step ids", () => {
+    const outlined = planWithSteps(1);
+    outlined.phases = [
+      {
+        id: "phase-1",
+        name: "Profile Config",
+        purpose: "Phase 1",
+        steps: [
+          {
+            id: "phase-1-draft-1",
+            intent: "Outline — Phase 1 — Profile Config",
+            targetRefs: ["test/shared/config/runProfiles.ts"],
+            actionSummary: "Apply outline work in runProfiles.ts",
+            expectedOutcome: "Phase files updated",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: [],
+        successCriteria: [],
+      },
+      {
+        id: "phase-2",
+        name: "Profile CLI",
+        purpose: "Phase 2",
+        steps: [
+          {
+            id: "phase-2-draft-1",
+            intent: "Outline — Phase 2 — Profile CLI",
+            targetRefs: ["package.json"],
+            actionSummary: "Apply outline work in package.json",
+            expectedOutcome: "Phase files updated",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: [],
+        successCriteria: [],
+      },
+    ];
+    const derived = pipeline.deriveFromPlan(outlined);
+    const detailed: PlanArtifact = {
+      ...outlined,
+      phases: outlined.phases.map((phase) =>
+        phase.id === "phase-1"
+          ? {
+              ...phase,
+              steps: [
+                {
+                  id: "phase-1_detail_1",
+                  intent: "Create the run profile registry",
+                  targetRefs: ["test/shared/config/runProfiles.ts"],
+                  actionSummary: "Add runProfiles.ts",
+                  expectedOutcome: "Profiles are registered",
+                  riskLevel: "low" as const,
+                },
+              ],
+            }
+          : phase,
+      ),
+    };
+    const drained = {
+      ...derived.taskList!,
+      items: derived.taskList!.items.map((item) => ({
+        ...item,
+        status: "done" as const,
+      })),
+    };
+
+    const refilled = pipeline.refillFromPlan(drained, detailed, undefined, [
+      "phase-1-draft-1",
+    ]);
+    expect(refilled.reasonCodes).toContain("task_list_refilled");
+    expect(refilled.taskList?.items.map((item) => item.sourceRef)).toContain(
+      "phase-1_detail_1",
+    );
+  });
 });
+

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  LARGE_PLANNING_SKILL_ID,
-  MEDIUM_PLANNING_SKILL_ID,
+  PLANNING_VISIBLE_SKILL_ID,
   resolvePreferredSkillIdsForRun,
   selectSkillsForEnrichment,
 } from "../../../helpers/skills";
@@ -21,14 +20,29 @@ import {
 describe("skills helpers", () => {
   it("prefers band planning skills for plan/execute", () => {
     expect(
-      resolvePreferredSkillIdsForRun({ taskSize: "medium", route: "execute" }),
-    ).toEqual([MEDIUM_PLANNING_SKILL_ID]);
+      resolvePreferredSkillIdsForRun({
+        taskSize: "medium",
+        route: "execute",
+        planningDepth: "visible",
+      }),
+    ).toEqual([PLANNING_VISIBLE_SKILL_ID]);
     expect(
-      resolvePreferredSkillIdsForRun({ taskSize: "small", route: "execute" }),
-    ).toEqual([]);
+      resolvePreferredSkillIdsForRun({
+        taskSize: "small",
+        route: "execute",
+        planningDepth: "none",
+      }),
+    ).toEqual(["agent-fast-track"]);
     expect(
-      resolvePreferredSkillIdsForRun({ taskSize: "large", route: "execute" }),
-    ).toEqual([LARGE_PLANNING_SKILL_ID]);
+      resolvePreferredSkillIdsForRun({
+        taskSize: "medium",
+        route: "execute",
+        planningDepth: "internal",
+      }),
+    ).toEqual(["agent-internal-planning"]);
+    expect(
+      resolvePreferredSkillIdsForRun({ taskSize: "large", route: "plan" }),
+    ).toEqual([PLANNING_VISIBLE_SKILL_ID]);
   });
 
   it("skips enrichment when skills port is absent", async () => {

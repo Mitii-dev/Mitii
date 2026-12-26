@@ -229,6 +229,18 @@ export const modelRequestSchema =
           ),
         includeInResponse:
           z.boolean(),
+        maximumTokens:
+          z.number()
+            .int()
+            .min(
+              MODEL_GATEWAY_LIMITS
+                .MINIMUM_OUTPUT_TOKENS,
+            )
+            .max(
+              MODEL_GATEWAY_LIMITS
+                .MAXIMUM_OUTPUT_TOKENS,
+            )
+            .optional(),
       }).strict()
         .optional(),
     responseFormat:

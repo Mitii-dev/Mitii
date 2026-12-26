@@ -36,7 +36,10 @@ Follows [`packages/v8/ARCHITECTURE.md`](../../packages/v8/ARCHITECTURE.md):
 | Route | Behavior |
 |---|---|
 | `GET /health` | `{ ok, protocol, version, mode, workspaceRoot }` |
-| `POST /v1/prompt` | Body `{ prompt, mode?, id? }` → NDJSON `ready` / `event` / `result` / `error` |
+| `POST /v1/prompt` | Body `{ prompt, mode?, id? }` → NDJSON `ready` / `event` / `result` / `error`. A dropped renderer does not cancel the run. |
+| `POST /v1/attach` | Body `{ id, after? }` → NDJSON replay from `after`, then live lines until the run ends |
+| `POST /v1/cancel` | Body `{ id }` → cancels the live run (Stop) |
+| `POST /v1/resume` | Body `{ runId, …decision }` → NDJSON stream for a suspended run |
 | `GET /v1/git/status` | Working tree snapshot (`staged` / `changes` / `untracked`) |
 | `GET /v1/git/branches` | Local branch list + current |
 | `POST /v1/git/stage` · `/unstage` · `/discard` · `/commit` · `/checkout` | Safe argv-only mutations (Agent Working Tree UI) |
@@ -49,6 +52,9 @@ stable `workspaceId` and keeps its own `.mitii/` artifacts (index, embeddings,
 memory, chat history, repo intelligence). API keys use Electron `safeStorage`
 under the same userData directory. CLI-compatible
 `<workspace>/.mitii/config.json` and `mcp.json` are still written for other tools.
+Explorer reads stay under the repo, except the `.mitii` sidecar: when `.mitii` is
+a link to root storage, plan files and other sidecar artifacts still open as
+`.mitii/...`. Other symlinks that leave the workspace stay blocked.
 
 ## Quick start
 

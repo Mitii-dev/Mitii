@@ -73,6 +73,21 @@ describe("plan grounding support", () => {
     expect(records[0]?.fields.runId).toBe("frontend-todo-form-react");
   });
 
+  it("skips lockfiles and type-annotation values", () => {
+    expect(
+      sampleRecordValues([
+        {
+          path: "package-lock.json",
+          excerpt: '{ "name": "billde", "lockfileVersion": 3, "packages": {} }',
+        },
+        {
+          path: "config/profiles.ts",
+          excerpt: "export type Profile = { name: string; id: string };",
+        },
+      ]),
+    ).toEqual([]);
+  });
+
   it("grounds invented output examples and keeps data excerpts", () => {
     const grounded = groundOutputShape(
       '{ "id": "todo-board", "title": "Todo board", "starter": "next-js" }',
@@ -137,6 +152,7 @@ describe("plan grounding support", () => {
       cleanVerificationCommands([
         "pnpm test passes",
         "pnpm catalog",
+        "npm run",
         "not a command",
       ]),
     ).toEqual(["pnpm test", "pnpm catalog"]);
@@ -284,8 +300,8 @@ describe("plan grounding support", () => {
         openQuestions: [],
         confidence: "medium",
         observedFacts: ["Inventory cases/legacy: 2 entries (js, python)"],
-      }).findings,
-    ).toContain("Inventory cases/legacy: 2 entries (js, python)");
+      }).findings ?? [],
+    ).not.toContain("Inventory cases/legacy: 2 entries (js, python)");
   });
 
   it("keeps findings on repository evidence and drops mutating commands", () => {
@@ -297,7 +313,17 @@ describe("plan grounding support", () => {
         ],
         ["Layout still mixes active and legacy cases"],
       )[0],
-    ).toContain("frontend-todo-form-react");
+    ).toBe("Layout still mixes active and legacy cases");
+    expect(
+      preferEvidenceFindings(
+        [
+          "package-lock.json name=billde",
+          "config/profiles.ts name=string;",
+          "Inventory cases/legacy: 2 entries (js, python)",
+        ],
+        ["Keep the current runner"],
+      ),
+    ).toEqual(["Keep the current runner"]);
     expect(
       filterPlanVerificationCommands(
         ["pnpm cases", "pnpm bench", "pnpm case:new", "pnpm case:new --open", "pnpm cases --open"],

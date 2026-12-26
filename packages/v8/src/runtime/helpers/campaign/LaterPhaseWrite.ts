@@ -3,6 +3,7 @@ interface PhaseWriteSource {
   steps?: ReadonlyArray<{
     targetRefs?: readonly string[];
     likelyModify?: readonly string[];
+    write?: readonly string[];
   }>;
 }
 
@@ -25,10 +26,18 @@ function matchesTarget(path: string, target: string): boolean {
   );
 }
 
+/**
+ * Write ownership for a phase. `write` is the settlement list; `targetRefs`
+ * are grounding/read paths and must not lock a file the active step owns.
+ * Older artifacts without `write` still fall back to targetRefs/likelyModify.
+ */
 function phasePaths(phase: PhaseWriteSource | undefined): string[] {
   const paths: string[] = [];
   for (const step of phase?.steps ?? []) {
-    for (const ref of [...(step.targetRefs ?? []), ...(step.likelyModify ?? [])]) {
+    const refs = Array.isArray(step.write)
+      ? step.write
+      : [...(step.targetRefs ?? []), ...(step.likelyModify ?? [])];
+    for (const ref of refs) {
       const trimmed = ref.trim();
       if (trimmed && isPathRef(trimmed)) paths.push(trimmed);
     }

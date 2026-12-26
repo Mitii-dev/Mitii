@@ -3,6 +3,7 @@ import {
   clarifyStrategyAfterFailedDiscoveryDraft,
   isGenericDiscoverySkeletonPlan,
   requiresNonSkeletonDiscoveryDraft,
+  shouldKeepGroundedSkeletonAfterFailedDraft,
 } from "../../helpers/discoveryDraftQuality";
 import { askNeedsPlanScopeFork } from "../../helpers/askNeedsPlanScopeFork";
 import { hasResolvedPlanScopeChoice } from "../../helpers/planScopeChoice";
@@ -66,6 +67,23 @@ export function enforceDiscoveryQualityStep(
     draftReasonCodes.push("plan_discovery_draft_required_clarify");
     draftWarnings.push(
       "Rejected hollow discovery skeleton for Plan; drafted clarifying open questions instead.",
+    );
+  } else if (
+    requireModelDraft &&
+    (!state.draftedFromDiscovery || isGenericDiscoverySkeletonPlan(drafted)) &&
+    !scopeAlreadyChosen &&
+    !needsScopeFork &&
+    shouldKeepGroundedSkeletonAfterFailedDraft({
+      input: state.parsed,
+      needsScopeFork,
+      scopeAlreadyChosen,
+    })
+  ) {
+    // Clear single-outcome asks keep discovery Change surfaces. A failed or
+    // truncated model draft is an internal recovery problem, not a user pause.
+    draftReasonCodes.push("plan_discovery_kept_grounded_skeleton");
+    draftWarnings.push(
+      "Kept discovery-grounded Change steps after the model draft failed.",
     );
   } else if (
     requireModelDraft &&

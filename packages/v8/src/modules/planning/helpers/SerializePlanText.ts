@@ -148,10 +148,19 @@ export function serializePlanText(plan: PlanArtifact): string {
       lines.push("");
       lines.push(step.actionSummary);
       lines.push("");
-      if (!verifyPhase && step.targetRefs.length > 0) {
-        lines.push(
-          `- **Files:** ${step.targetRefs.slice(0, 12).join(", ")}`,
-        );
+      if (!verifyPhase) {
+        const write = step.write;
+        if (write && write.length > 0) {
+          lines.push(`- **Write:** ${write.slice(0, 12).join(", ")}`);
+        }
+        const writeSet = new Set(write ?? []);
+        const files =
+          write !== undefined
+            ? step.targetRefs.filter((path) => !writeSet.has(path))
+            : step.targetRefs;
+        if (files.length > 0) {
+          lines.push(`- **Files:** ${files.slice(0, 12).join(", ")}`);
+        }
       }
       if (step.mustRead && step.mustRead.length > 0) {
         lines.push(`- **Read:** ${step.mustRead.join(", ")}`);

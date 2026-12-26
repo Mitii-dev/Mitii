@@ -1,6 +1,12 @@
 export { shouldRunPlanPipeline } from "./ShouldRunPlanPipeline";
 export { rejectHollowPlan } from "./RejectHollowPlan";
 export { buildPlanningInputFromRuntime } from "./BuildPlanningInputFromRuntime";
+export {
+  loadPlanningSkillHint,
+  resolvePlanningSkillId,
+  AGENT_INTERNAL_PLANNING_SKILL_ID,
+  PLANNING_VISIBLE_SKILL_ID,
+} from "./LoadPlanningSkill";
 export { steerPlanArtifact } from "./SteerPlanArtifact";
 export type {
   SteerPlanPatch,
@@ -41,6 +47,8 @@ export {
   reconcileExecutionDeskOnFinish,
 } from "./MaterializeExecutionDesk";
 export { ensureExecuteDeskFromPlan } from "./EnsureExecuteDeskFromPlan";
+export { ensureActivePhaseDetail } from "./EnsureActivePhaseDetail";
+export { rematerializePlanDesk } from "./RematerializePlanDesk";
 export type {
   MaterializeExecutionDeskInput,
   MaterializeExecutionDeskResult,

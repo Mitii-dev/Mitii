@@ -191,6 +191,9 @@ describe("getPhase", () => {
       "Entry lives under packages/cases",
       "sample {\"id\":1,\"name\":\"row\"}",
       "{\"raw\":true}",
+      "package-lock.json name=billde",
+      "config/profiles.ts name=string;",
+      "config/profiles.ts sample: name=string;",
     ];
     const pack = getPhase({
       plan,
@@ -378,6 +381,20 @@ describe("getPhase", () => {
     ).toBe("Verify");
     expect(brief).toContain("Previous outcomes:");
     expect(brief).toContain("Progress: change-1:done");
+  });
+
+  it("labels execute-pack writes from step.write", () => {
+    const plan = multiPhasePlan();
+    plan.phases[0]!.steps[0] = {
+      ...plan.phases[0]!.steps[0]!,
+      write: ["packages/cases/src/index.ts"],
+      targetRefs: ["packages/cases/src/index.ts", "packages/cases/README.md"],
+    };
+    const text = serializePlanExecutionPack(getPhase({ plan, n: 1 })!);
+    expect(text).toContain("write: packages/cases/src/index.ts");
+    expect(text).not.toContain(
+      "write: packages/cases/src/index.ts, packages/cases/README.md",
+    );
   });
 
   it("serializes active phase body without later phase step dumps", () => {

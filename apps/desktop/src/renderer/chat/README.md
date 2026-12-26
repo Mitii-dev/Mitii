@@ -11,6 +11,8 @@ Composer, post-run review strip, chronological activity timeline, markdown, ment
 
 Stream paints update immediately as events arrive; typing reveal is local presentation only. `prefers-reduced-motion` skips typing/caret motion.
 
+If the renderer loses the NDJSON fetch mid-run (for example a Chromium network-service restart), the engine keeps the run and the chat reattaches via `/v1/attach` until the run ends or the reconnect window expires. A stream that closes without a `result` line is treated as a drop. Stop posts `/v1/cancel`.
+
 Not an activity-bar side — layout toggles (Chat / Code) live in `shell/AppTopbar.tsx` via `shell/hooks/useShellActions.ts`. Wire contract: `shared/protocol.ts` (`mitii-desktop/v1` prompt stream).
 
 ## Command output and feed scrolling

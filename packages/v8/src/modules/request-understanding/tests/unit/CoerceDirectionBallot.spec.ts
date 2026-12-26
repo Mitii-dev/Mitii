@@ -25,4 +25,20 @@ describe("coerceDirectionBallot", () => {
     expect(ballot.primaryTaskIntent).toBe("refactor");
     expect(ballot.interactionIntent).toBe("act");
   });
+
+  it("coerces string clarification questions into card objects", () => {
+    const coerced = coerceDirectionBallot({
+      clarificationQuestions: ["Which file should I change?"],
+    });
+    const ballot = taskDirectionAssessmentSchema.parse({
+      schemaVersion: 1,
+      primaryTaskIntent: "unclear",
+      clarityConfidence: "low",
+      ...(coerced as object),
+    });
+    expect(ballot.clarificationQuestions[0]?.question).toBe(
+      "Which file should I change?",
+    );
+    expect(ballot.clarificationQuestions[0]?.options).toEqual([]);
+  });
 });

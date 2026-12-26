@@ -216,3 +216,16 @@ export function summarizeToolCall(
   }
 }
 
+/** Prefer the argv the command tool actually executed. */
+export function summarizeExecutedCommand(
+  toolName: string,
+  output: unknown,
+): string | undefined {
+  if (toolName !== "run_command" && toolName !== "run_readonly_command") {
+    return undefined;
+  }
+  const record = asRecord(output);
+  const argv = safeStringArray(record?.argv);
+  return argv ? `argv=${formatArgv(argv)}` : undefined;
+}
+

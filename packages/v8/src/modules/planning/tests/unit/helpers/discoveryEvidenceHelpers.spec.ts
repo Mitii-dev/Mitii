@@ -221,6 +221,29 @@ describe("discovery evidence helpers", () => {
     });
     expect(commands).toContain("pnpm --dir src test");
 
+    const npmCommands = preferDeclaredVerificationCommands([], {
+      schemaVersion: PLANNING_SCHEMA_VERSION,
+      objective: "Add tests",
+      filesRead: [
+        {
+          path: "package.json",
+          reason: "discovery_tool_read",
+          excerpt: `{ "scripts": { "desktop:test": "wdio" } }`,
+        },
+        { path: "package-lock.json", reason: "discovery_root_peek" },
+      ],
+      targets: [],
+      proposedChangeSurfaces: [],
+      discoveredConstraints: [],
+      verificationHints: [],
+      openQuestions: [],
+      confidence: "medium",
+    });
+    expect(npmCommands).toContain("npm run desktop:test");
+    expect(npmCommands.some((command) => command.startsWith("pnpm "))).toBe(
+      false,
+    );
+
     const revised = reviseGroundedDimensions(samplePlan(), {
       discoveryBrief: {
         confidence: "high",

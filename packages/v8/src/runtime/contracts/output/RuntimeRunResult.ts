@@ -13,6 +13,8 @@ export const runtimeToolInvocationSketchSchema = z
     summary: z.string().min(1).max(500).optional(),
     reasonCode: z.string().min(1).max(80).optional(),
     outputPreview: z.string().max(1_000).optional(),
+    /** Stdout/stderr excerpt used to score declared expectOutput at finish. */
+    outputExcerpt: z.string().max(4_000).optional(),
     /** Process tool exitCode — authoritative for verify evidence. */
     exitCode: z.number().int().optional(),
   })
@@ -50,8 +52,10 @@ export const runtimeVerifySketchSchema = z
       .optional(),
     reasonCodes: z.array(z.string().min(1)).max(24).optional(),
     checksRun: z.array(z.string().min(1)).max(32).optional(),
-    /** Agent test commands whose latest exit is still non-zero. */
+    /** Agent verify commands whose latest recorded result missed the expectation. */
     agentVerifyFailed: z.boolean().optional(),
+    /** Declared plan verify commands that never ran. */
+    agentVerifyUnavailable: z.boolean().optional(),
   })
   .strict();
 
@@ -233,6 +237,22 @@ export const runtimeRunResultSchema = z
     clarificationPrompt: z.string().min(1).max(2_000).optional(),
     /** Why clarification_required fired (hollow_plan, scope_fork, …). */
     clarifyOrigin: z.string().min(1).max(64).optional(),
+    /** 1–2 findings shown above the clarification question. */
+    clarificationContext: z.array(z.string().min(1).max(240)).max(2).optional(),
+    clarificationOptions: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1),
+            label: z.string().min(1),
+            description: z.string().min(1).optional(),
+            recommended: z.boolean().optional(),
+            reason: z.string().min(1).optional(),
+          })
+          .strict(),
+      )
+      .max(8)
+      .optional(),
     /** True when applyGate / mutation path persisted a RuntimeGateCheckpoint. */
     checkpointSaved: z.boolean().optional(),
     /** True when resume hydrated Store slices from a prior snapshot. */

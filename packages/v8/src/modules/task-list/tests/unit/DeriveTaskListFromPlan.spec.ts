@@ -269,6 +269,40 @@ describe("deriveTaskListFromPlan", () => {
     ).toBe("Check: Widget behavior is covered");
   });
 
+  it("derives a raw verify command and expected result from the plan step", () => {
+    const plan = planWithSteps(1);
+    plan.phases = [
+      {
+        id: "phase-verify",
+        name: "Verify",
+        purpose: "Check",
+        steps: [
+          {
+            id: "verify-widget",
+            intent: "Verify widget behavior",
+            targetRefs: ["src/widget.test.ts"],
+            actionSummary: "Run the focused test",
+            expectedOutcome: "Widget behavior is covered",
+            verification: "pnpm test",
+            expectedExit: 1,
+            expectOutput: "widget pending",
+            riskLevel: "low",
+          },
+        ],
+        dependencies: [],
+        successCriteria: [],
+      },
+    ];
+
+    const result = new TaskListPipeline().deriveFromPlan(plan);
+    const row = result.taskList?.items.find(
+      (item) => item.sourceRef === "verify-widget",
+    );
+    expect(row?.verify).toBe("pnpm test");
+    expect(row?.expectedExit).toBe(1);
+    expect(row?.expectOutput).toBe("widget pending");
+  });
+
   it("starts a named multi-phase plan on phase 1 and keeps that phase's verification", () => {
     const plan = planWithSteps(1);
     plan.phases = [

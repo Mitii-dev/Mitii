@@ -6,10 +6,11 @@ import type { PlanFlowState } from "../types";
 export async function draftClarifyStep(params: {
   state: PlanFlowState;
   llm?: PlanningLlmPort;
+  clarificationSkill?: string;
 }): Promise<
   Pick<PlanFlowState, "clarifyDraft" | "draftWarnings" | "draftReasonCodes">
 > {
-  const { state, llm } = params;
+  const { state, llm, clarificationSkill } = params;
   const draftWarnings = [...state.draftWarnings];
   const draftReasonCodes = [...state.draftReasonCodes];
 
@@ -26,6 +27,7 @@ export async function draftClarifyStep(params: {
     input: state.parsed,
     discoveryBrief: clarifyInput.discoveryBrief,
     llm,
+    clarificationSkill,
   });
 
   if (clarified.ok && clarified.source === "model") {

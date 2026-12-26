@@ -8,11 +8,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   assertInsideWorkspace,
   clearWorkspaceRootCache,
+  toWorkspaceRelativePath,
 } from '../src/engine/explorer/workspacePathGuard.js';
 import {
   LIST_DIR_SOFT_MAX,
   listWorkspaceDir,
   listWorkspaceDirTruncated,
+  readWorkspaceFile,
 } from '../src/engine/explorer/workspaceFs.js';
 
 describe('assertInsideWorkspace', () => {
@@ -51,6 +53,26 @@ describe('assertInsideWorkspace', () => {
       'new.ts',
     );
   });
+
+  it('allows the .mitii sidecar symlink and keeps its workspace-relative path', async () => {
+    root = mkdtempSync(join(tmpdir(), 'mitii-ws-'));
+    const sidecar = mkdtempSync(join(tmpdir(), 'mitii-sidecar-'));
+    mkdirSync(join(sidecar, 'plans'));
+    writeFileSync(join(sidecar, 'plans', 'run.md'), '# Plan ready\n');
+    symlinkSync(sidecar, join(root, '.mitii'), 'dir');
+
+    expect(
+      assertInsideWorkspace(root, join(root, '.mitii', 'plans', 'run.md')),
+    ).toContain('run.md');
+    expect(
+      toWorkspaceRelativePath(root, join(sidecar, 'plans', 'run.md')),
+    ).toBe('.mitii/plans/run.md');
+
+    const file = await readWorkspaceFile(root, '.mitii/plans/run.md');
+    expect(file.path).toBe('.mitii/plans/run.md');
+    expect(file.content).toContain('Plan ready');
+    rmSync(sidecar, { recursive: true, force: true });
+  });
 });
 
 describe('listWorkspaceDir soft max', () => {
@@ -87,5 +109,28 @@ describe('listWorkspaceDir soft max', () => {
     const entries = await listWorkspaceDir(root, '');
     expect(entries.map((e) => e.name).sort()).toEqual(['ok.ts']);
     rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('lists the .mitii sidecar directory and its plan files', async () => {
+    root = mkdtempSync(join(tmpdir(), 'mitii-ws-'));
+    writeFileSync(join(root, 'ok.ts'), 'x');
+    const sidecar = mkdtempSync(join(tmpdir(), 'mitii-sidecar-'));
+    mkdirSync(join(sidecar, 'plans'));
+    writeFileSync(join(sidecar, 'plans', 'run.md'), '# Plan ready\n');
+    symlinkSync(sidecar, join(root, '.mitii'), 'dir');
+
+    const rootEntries = await listWorkspaceDir(root, '');
+    expect(rootEntries).toEqual(
+      expect.arrayContaining([
+        { name: '.mitii', path: '.mitii', kind: 'dir' },
+        { name: 'ok.ts', path: 'ok.ts', kind: 'file' },
+      ]),
+    );
+
+    const planEntries = await listWorkspaceDir(root, '.mitii/plans');
+    expect(planEntries).toEqual([
+      { name: 'run.md', path: '.mitii/plans/run.md', kind: 'file' },
+    ]);
+    rmSync(sidecar, { recursive: true, force: true });
   });
 });

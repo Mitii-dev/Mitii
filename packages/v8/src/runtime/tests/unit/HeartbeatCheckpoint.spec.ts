@@ -61,6 +61,16 @@ describe("S11-HEART heartbeat checkpoints", () => {
         mutationBatchSucceeded: false,
       }).save,
     ).toBe(false);
+
+    expect(
+      shouldSaveHeartbeatCheckpoint({
+        policy,
+        turnCount: 1,
+        turnsSinceLastHeartbeat: 1,
+        mutationBatchSucceeded: false,
+        force: true,
+      }),
+    ).toEqual({ save: true, reasonCodes: ["heartbeat_due_cancel"] });
   });
 
   it("maybeSaveHeartbeatCheckpoint persists and hydrates", async () => {

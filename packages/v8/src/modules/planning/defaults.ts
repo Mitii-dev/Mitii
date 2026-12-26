@@ -7,8 +7,8 @@ export const DEFAULT_PLANNING_BUDGET_TOKENS = 1_200;
 /** Characters-per-token estimate when no estimator is injected. */
 export const DEFAULT_PLAN_CHARACTERS_PER_TOKEN = 4;
 
-/** Maximum phases retained after compaction. */
-export const DEFAULT_MAX_PLAN_PHASES = 6;
+/** Maximum phases retained after compaction. Matches the artifact schema cap. */
+export const DEFAULT_MAX_PLAN_PHASES = 12;
 
 /** Maximum steps per phase retained after compaction / validation. */
 export const DEFAULT_MAX_STEPS_PER_PHASE = 16;

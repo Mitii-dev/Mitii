@@ -42,6 +42,7 @@ import {
   joinAssistantDelta,
 } from '../../../shared/extract-run-text.js';
 import { extractTurnTokens, isToolCompleted } from '../turnTokens.js';
+import { type StreamProgress } from '../streamReconnect.js';
 
 export function useRunStream(deps: Pick<
     ReturnType<typeof useChatThreadState>,
@@ -91,6 +92,9 @@ export function useRunStream(deps: Pick<
         formatPlanAnswer?: boolean;
         /** Only agent carry may refresh the sticky campaign desk. */
         persistDesk?: boolean;
+        /** Live counters so a dropped stream can reattach without losing paint. */
+        progress?: StreamProgress;
+        onStreamId?: (id: string) => void;
       },
     ): Promise<{
       assistant: string;
@@ -107,9 +111,11 @@ export function useRunStream(deps: Pick<
       pendingCount?: number;
       status?: string;
     }> => {
-      let assistant = '';
+      let assistant = options?.progress?.assistant ?? '';
       let narrationBreak = false;
-      let activity: DesktopActivityItem[] = [];
+      let activity: DesktopActivityItem[] = [
+        ...(options?.progress?.activity ?? []),
+      ];
       let nextSuspension: DesktopSuspension | null = null;
       let resultPlan: PlanArtifact | undefined;
       let resultPlanStrategy: PlanStrategyDecision | undefined;
@@ -118,6 +124,7 @@ export function useRunStream(deps: Pick<
       let resultNextActionPrompt: string | undefined;
       let resultPendingCount: number | undefined;
       let resultStatus: string | undefined;
+      let sawResult = false;
       const mutated = new Set<string>();
       let processMutation = false;
       let usage: TokenUsageState = { ...tokenUsageRef.current, live: true };
@@ -137,6 +144,10 @@ export function useRunStream(deps: Pick<
         activity: DesktopActivityItem[];
         streaming: boolean;
       }) => {
+        if (options?.progress) {
+          options.progress.assistant = snapshot.text;
+          options.progress.activity = snapshot.activity;
+        }
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -152,6 +163,14 @@ export function useRunStream(deps: Pick<
       };
 
       for await (const line of lines) {
+        if (options?.progress) {
+          options.progress.started = true;
+          options.progress.lines += 1;
+          if (line.op === 'ready') {
+            options.progress.streamId = line.id;
+            options.onStreamId?.(line.id);
+          }
+        }
         if (line.op === 'error') {
           paintAssistant({
             text: assistant,
@@ -277,6 +296,7 @@ export function useRunStream(deps: Pick<
           });
         }
         if (line.op === 'result') {
+          sawResult = true;
           assistant = finalizeAssistantText(assistant, line);
           const rawSavedPath: unknown =
             line.result && typeof line.result === 'object'
@@ -366,6 +386,10 @@ export function useRunStream(deps: Pick<
           });
           pushUsage({ ...usage, live: false });
         }
+      }
+
+      if (!sawResult) {
+        throw new Error('stream_incomplete');
       }
 
       return {

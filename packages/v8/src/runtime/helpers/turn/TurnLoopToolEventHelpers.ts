@@ -1,4 +1,5 @@
 import type { TurnLoopSketch } from "../../flow/steps/10-TurnLoop";
+import { commandVerifyExcerpt } from "../task/CommandVerifyExcerpt";
 
 export function recordToolSummary(
   rows: NonNullable<TurnLoopSketch["toolSummaries"]>,
@@ -7,6 +8,7 @@ export function recordToolSummary(
     summary?: string;
     reasonCode?: string;
     outputPreview?: string;
+    outputExcerpt?: string;
     exitCode?: number;
   },
 ): void {
@@ -15,6 +17,7 @@ export function recordToolSummary(
     if (patch.summary) existing.summary = patch.summary;
     if (patch.reasonCode) existing.reasonCode = patch.reasonCode;
     if (patch.outputPreview) existing.outputPreview = patch.outputPreview;
+    if (patch.outputExcerpt) existing.outputExcerpt = patch.outputExcerpt;
     if (typeof patch.exitCode === "number") existing.exitCode = patch.exitCode;
     return;
   }
@@ -23,8 +26,14 @@ export function recordToolSummary(
     ...(patch.summary ? { summary: patch.summary } : {}),
     ...(patch.reasonCode ? { reasonCode: patch.reasonCode } : {}),
     ...(patch.outputPreview ? { outputPreview: patch.outputPreview } : {}),
+    ...(patch.outputExcerpt ? { outputExcerpt: patch.outputExcerpt } : {}),
     ...(typeof patch.exitCode === "number" ? { exitCode: patch.exitCode } : {}),
   });
+}
+
+/** Verify excerpt for the finish journal; compact preview stays UI-only. */
+export function processVerifyExcerpt(output: unknown): string | undefined {
+  return commandVerifyExcerpt(output);
 }
 
 /**

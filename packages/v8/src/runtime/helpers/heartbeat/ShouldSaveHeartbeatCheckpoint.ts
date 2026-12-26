@@ -14,6 +14,8 @@ export interface ShouldSaveHeartbeatCheckpointInput {
   mutationBatchSucceeded?: boolean;
   /** Host disabled at runtime. */
   heartbeatEnabled?: boolean;
+  /** Persist the live desk even when the turn interval is not due. */
+  force?: boolean;
 }
 
 export interface ShouldSaveHeartbeatCheckpointResult {
@@ -28,6 +30,13 @@ export function shouldSaveHeartbeatCheckpoint(
     return {
       save: false,
       reasonCodes: ["heartbeat_skip_disabled"],
+    };
+  }
+
+  if (input.force) {
+    return {
+      save: true,
+      reasonCodes: ["heartbeat_due_cancel"],
     };
   }
 

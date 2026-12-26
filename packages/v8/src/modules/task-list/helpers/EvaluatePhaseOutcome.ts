@@ -10,7 +10,11 @@ import {
 } from "./MutationEvidence";
 import { normalizeTaskPath, taskPathsMatch } from "./SerializeTaskBrief";
 import { taskNeedsVerifyEvidence } from "./BindTaskEvidence";
-import { commandLineSatisfies, normalizeCommandLine } from "./VerifyEvidence";
+import {
+  commandLineSatisfies,
+  normalizeCommandLine,
+  verifyRunMeetsExpectation,
+} from "./VerifyEvidence";
 
 export interface RecordedCommandRun {
   /** Command line as executed (argv joined or raw command string). */
@@ -32,6 +36,8 @@ export interface RecordedCommandRun {
    * refusal line). Distinguishes "cannot be verified here" from "failed".
    */
   environmentDenied?: string;
+  /** Short stdout/stderr excerpt used to check a declared expectOutput. */
+  outputExcerpt?: string;
 }
 
 export interface EvaluatePhaseOutcomeInput {
@@ -114,7 +120,6 @@ export function evaluatePhaseOutcome(
   }
 
   if (taskNeedsVerifyEvidence(item)) {
-    const passing = input.commandRuns.filter((run) => run.exitCode === 0);
     const claimed = claim.verifiedBy
       ? normalizeCommandLine(claim.verifiedBy)
       : undefined;
@@ -124,7 +129,19 @@ export function evaluatePhaseOutcome(
           (item.verify !== undefined && commandLineSatisfies(line, item.verify)) ||
           (claimed !== undefined && normalizeCommandLine(line) === claimed),
       );
-    if (passing.some(isVerifyRun)) {
+    const matched = input.commandRuns.filter(isVerifyRun);
+    if (
+      matched.some(
+        (run) =>
+          run.environmentDenied === undefined &&
+          verifyRunMeetsExpectation({
+            exitCode: run.exitCode,
+            outputExcerpt: run.outputExcerpt,
+            expectedExit: item.expectedExit,
+            expectOutput: item.expectOutput,
+          }),
+      )
+    ) {
       return {
         accepted: true,
         reasonCode: "outcome_accepted",

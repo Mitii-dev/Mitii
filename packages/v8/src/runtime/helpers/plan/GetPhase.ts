@@ -50,6 +50,7 @@ export const planExecutionPackSchema = z
               intent: z.string(),
               actionSummary: z.string(),
               targetRefs: z.array(z.string()),
+              write: z.array(z.string()).max(16).optional(),
               mustRead: z.array(z.string()).max(8).optional(),
               symbols: z.array(z.string()).max(8).optional(),
               expectedOutcome: z.string(),
@@ -295,6 +296,7 @@ function compactStep(step: PlanStep) {
     intent: step.intent,
     actionSummary: step.actionSummary,
     targetRefs: [...step.targetRefs],
+    ...(step.write !== undefined ? { write: [...step.write] } : {}),
     ...(step.mustRead && step.mustRead.length > 0
       ? { mustRead: [...step.mustRead] }
       : {}),
@@ -321,6 +323,15 @@ function compactFindings(findings: readonly string[] | undefined): string[] {
     .filter((finding) => {
       if (!finding) return false;
       if (/^sample\b/i.test(finding)) return false;
+      if (/\bsample:\s/i.test(finding)) return false;
+      if (
+        /(?:^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|composer\.lock|Cargo\.lock)\b/i.test(
+          finding,
+        )
+      ) {
+        return false;
+      }
+      if (/^[^\s]+\s+(?:id|runId|name|slug|key)=/.test(finding)) return false;
       if (finding.includes("\n")) return false;
       if (/^\s*[\[{]/.test(finding)) return false;
       return true;

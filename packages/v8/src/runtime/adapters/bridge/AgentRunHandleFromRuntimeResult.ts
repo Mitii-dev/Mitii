@@ -71,6 +71,14 @@ export function createAgentRunHandleFromRuntimeResult(
             runtime.clarifyOrigin
               ? { clarifyOrigin: runtime.clarifyOrigin }
               : {}),
+            ...(suspensionKind === "clarification_required" &&
+            runtime.clarificationContext?.length
+              ? { clarificationContext: [...runtime.clarificationContext] }
+              : {}),
+            ...(suspensionKind === "clarification_required" &&
+            runtime.clarificationOptions?.length
+              ? { clarificationOptions: [...runtime.clarificationOptions] }
+              : {}),
             ...(suspensionKind === "plan_approval_required" && planArtifact
               ? { plan: planArtifact }
               : {}),

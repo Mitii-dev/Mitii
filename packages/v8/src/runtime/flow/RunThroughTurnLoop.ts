@@ -18,6 +18,8 @@ import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
 import { decisionProgressFields } from "../helpers/reliability/DecisionProgressFields";
 import { applyTaskSizeBudgetToStore } from "../helpers/reliability/ApplyTaskSizeBudget";
+import { ensureExecuteDeskFromPlan } from "../helpers/plan/EnsureExecuteDeskFromPlan";
+import { ensureActivePhaseDetail } from "../helpers/plan/EnsureActivePhaseDetail";
 import { seedFastPathDesk } from "../helpers/plan/SeedFastPathDesk";
 import { narrowExecuteToPlanTargets } from "../helpers/replate/NarrowExecuteToPlanTargets";
 import type { PlanArtifact } from "../../modules/planning";
@@ -118,13 +120,22 @@ export async function runThroughTurnLoop(input: {
   };
 
   applyTaskSizeBudgetToStore(throughPlan.store);
+  const approvedPlan = throughPlan.store.getSlice<PlanArtifact>("planArtifact");
   const seeded = seedFastPathDesk({
     planningDepth: decision?.planningDepth,
     route: decision?.route,
     current: throughPlan.store.getSlice<TaskList>("taskList"),
     catalog: input.start.catalog,
+    planArtifact: approvedPlan,
   });
   if (seeded.taskList) throughPlan.store.setSlice("taskList", seeded.taskList);
+  if (decision?.route === "execute" && approvedPlan) {
+    ensureExecuteDeskFromPlan({
+      store: throughPlan.store,
+      route: "execute",
+    });
+    await ensureActivePhaseDetail(ctx);
+  }
   if (decision?.planningDepth === "internal") {
     const plan = throughPlan.store.getSlice<PlanArtifact>("planArtifact");
     if (plan && decision) {

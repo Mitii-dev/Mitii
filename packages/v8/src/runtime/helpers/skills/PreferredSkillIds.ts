@@ -8,15 +8,20 @@ import {
   type PlanBand,
   type ResolvePlanBandInput,
 } from "../plan/ResolvePlanBand";
+import {
+  AGENT_INTERNAL_PLANNING_SKILL_ID,
+  PLANNING_VISIBLE_SKILL_ID,
+} from "../plan/LoadPlanningSkill";
 
-export const MEDIUM_PLANNING_SKILL_ID = "medium-planning" as const;
-export const LARGE_PLANNING_SKILL_ID = "planning-and-task-breakdown" as const;
+export { PLANNING_VISIBLE_SKILL_ID };
+export const AGENT_FAST_TRACK_SKILL_ID = "agent-fast-track" as const;
+export { AGENT_INTERNAL_PLANNING_SKILL_ID };
 
 const PREFERRED_ROUTES = new Set(["plan", "execute"]);
 
 /**
- * Prefer band skills for plan/execute.
- * normal → none; medium → medium-planning; big/very_big → L planning skill.
+ * Prefer planning-visible for medium/large plan or visible execute.
+ * Agent internal uses agent-internal-planning. Fast track uses agent-fast-track.
  */
 export function resolvePreferredSkillIdsForRun(params: {
   taskSize?: string;
@@ -24,12 +29,19 @@ export function resolvePreferredSkillIdsForRun(params: {
   scope?: string;
   complexity?: string;
   primaryIntent?: string;
+  planningDepth?: string;
   /** When set, skips re-deriving from taskSize. */
   band?: PlanBand;
 }): string[] {
   const route = params.route?.trim();
   if (route && !PREFERRED_ROUTES.has(route)) {
     return [];
+  }
+  if (route === "execute" && params.planningDepth === "none") {
+    return [AGENT_FAST_TRACK_SKILL_ID];
+  }
+  if (route === "execute" && params.planningDepth === "internal") {
+    return [AGENT_INTERNAL_PLANNING_SKILL_ID];
   }
   const band =
     params.band ??
@@ -39,7 +51,8 @@ export function resolvePreferredSkillIdsForRun(params: {
       complexity: params.complexity,
       primaryIntent: params.primaryIntent,
     } satisfies ResolvePlanBandInput);
-  if (band === "medium") return [MEDIUM_PLANNING_SKILL_ID];
-  if (band === "big" || band === "very_big") return [LARGE_PLANNING_SKILL_ID];
+  if (band === "medium" || band === "big" || band === "very_big") {
+    return [PLANNING_VISIBLE_SKILL_ID];
+  }
   return [];
 }

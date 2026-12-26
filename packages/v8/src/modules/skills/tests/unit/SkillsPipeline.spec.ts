@@ -547,9 +547,6 @@ describe("SkillsPipeline", () => {
     expect(result.instructions.map((block) => block.id)).toEqual([
       "safety-always",
     ]);
-    expect(result.instructions.map((block) => block.id)).not.toContain(
-      "ask-concise",
-    );
   });
 
   it("reports not_found omissions for missing required skills", async () => {

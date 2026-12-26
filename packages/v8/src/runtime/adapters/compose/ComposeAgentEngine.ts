@@ -105,6 +105,7 @@ export function composeAgentEngine(
         : undefined,
     },
     ...hostDeps,
+    ...(options.skillsCatalog ? { skillsCatalog: options.skillsCatalog } : {}),
   });
 
   const restoreSurface: RuntimeShellEngineSurface = {

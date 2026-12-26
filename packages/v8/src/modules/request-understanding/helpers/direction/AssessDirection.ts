@@ -185,6 +185,42 @@ export function assessDirection(
     clarityConfidence: askUserSuggested ? "low" : "medium",
     askUserSuggested,
     askUser: askUserSuggested,
+    ...(askUserSuggested
+      ? {
+          clarificationQuestions: [
+            {
+              question: "What should I do with this request?",
+              context: [
+                "The ask is too thin to pick a safe next step without guessing.",
+              ],
+              slotKind: "outcome",
+              blocking: true,
+              options: [
+                {
+                  id: "outcome:investigate",
+                  label: "Investigate first",
+                  description:
+                    "Look up the missing target, failure, or constraint before changing anything.",
+                  recommended: true,
+                  reason: "The ask does not name a file, error, or outcome.",
+                },
+                {
+                  id: "outcome:act",
+                  label: "Make a targeted change",
+                  description:
+                    "Apply a focused edit once the intended outcome is confirmed.",
+                },
+                {
+                  id: "outcome:explain",
+                  label: "Explain the options",
+                  description:
+                    "Describe possible next steps without changing the workspace.",
+                },
+              ],
+            },
+          ],
+        }
+      : {}),
     assumptionsMade,
     skillsAndMcp: {
       matchedSkillIds: input.attachedSkills.map((s) => s.id),

@@ -221,6 +221,16 @@
   line-height: 1.35;
 }
 
+.clarify-option--recommended {
+  border-color: color-mix(in srgb, var(--mitii-accent, #3b82f6) 55%, var(--mitii-border));
+}
+
+.approval-card__context {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  color: var(--mitii-muted);
+}
+
 .card-actions {
   display: flex;
   flex-wrap: wrap;

@@ -41,6 +41,7 @@ import { settleDeniedMutationOnResume } from "../helpers/turn/SettleDeniedMutati
 import type { StoreSnapshot } from "../helpers/store/StoreSnapshot";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 import { executeRuntimeStart } from "./ExecuteRuntimeStart";
+import { resolveClarificationAnswer } from "../helpers/clarification";
 
 /**
  * Runtime resume — maps host decision → reenter plan, then re-runs start shell.
@@ -143,8 +144,27 @@ export async function executeRuntimeResume(
   }
   const priorMessage =
     input.message?.trim() || carry?.message?.trim() || "";
-  const clarifyAnswer = parsed.clarifyAnswer?.trim();
+  const clarifyAnswerRaw = parsed.clarifyAnswer?.trim();
   const guidance = parsed.guidance?.trim();
+
+  // Host mode wins when the UI switches plan/ask/agent on resume.
+  const mode = input.mode ?? carry?.mode ?? "agent";
+  let hydrateSnapshot =
+    deniedSnapshot ?? readStoreSnapshotFromCheckpoint(priorCheckpoint);
+  const clarifySession = hydrateSnapshot?.slices.clarificationSession as
+    | import("../helpers/clarification").ClarificationSession
+    | undefined;
+  const resolvedPatch = clarifyAnswerRaw
+    ? resolveClarificationAnswer(clarifyAnswerRaw, clarifySession)
+    : undefined;
+  const clarifyAnswer =
+    resolvedPatch?.label?.trim() ||
+    clarifySession?.options.find(
+      (option) =>
+        option.id === clarifyAnswerRaw ||
+        option.label.toLowerCase() === clarifyAnswerRaw?.toLowerCase(),
+    )?.label ||
+    clarifyAnswerRaw;
   // Keep the original ask when clarifying — alone, the answer is too thin to
   // re-route / re-plan. Format matches hasResolvedClarification ("\nClarification:").
   const message = clarifyAnswer
@@ -156,11 +176,6 @@ export async function executeRuntimeResume(
   if (!message) {
     throw new Error("runtime_resume_missing_message");
   }
-
-  // Host mode wins when the UI switches plan/ask/agent on resume.
-  const mode = input.mode ?? carry?.mode ?? "agent";
-  let hydrateSnapshot =
-    deniedSnapshot ?? readStoreSnapshotFromCheckpoint(priorCheckpoint);
   const replateCodes: string[] = [];
   const steerCodes: string[] = [];
 

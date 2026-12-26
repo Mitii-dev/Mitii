@@ -1,10 +1,13 @@
 import {
+  commandLineSatisfies,
   evaluatePhaseOutcome,
   mergeMutationEvidence,
   mutationsFromChangedPaths,
   phaseOutcomeClaimSchema,
   type PhaseOutcomeClaim,
   type PhaseOutcomeReasonCode,
+  type RecordedCommandRun,
+  type TaskItem,
   type TaskList,
 } from "../../../modules/task-list";
 import type { TaskHandoffNote } from "../../contracts/handoff/TaskHandoffNote";
@@ -150,7 +153,7 @@ export function recordPhaseOutcome(input: {
         ...(verdict.remainingPaths.length > 0
           ? { remainingPaths: verdict.remainingPaths }
           : {}),
-        next: rejectionGuidance(verdict.reasonCode),
+        next: rejectionGuidance(verdict.reasonCode, active, evidence.commands ?? []),
       },
     });
   }
@@ -230,7 +233,11 @@ const ACCEPTED_NEXT_STEP =
 const ACCEPTED_FINAL_STEP =
   "Recorded. Write the final answer about what the user asked for and what changed, not about phase bookkeeping.";
 
-function rejectionGuidance(code: PhaseOutcomeReasonCode): string {
+function rejectionGuidance(
+  code: PhaseOutcomeReasonCode,
+  item?: TaskItem,
+  commands: readonly RecordedCommandRun[] = [],
+): string {
   switch (code) {
     case "outcome_rejected_writes_open":
       return "Edit the remaining paths, or list each one in `unchanged` with a reason after inspecting it, then call record_phase_outcome again.";
@@ -239,7 +246,7 @@ function rejectionGuidance(code: PhaseOutcomeReasonCode): string {
     case "outcome_rejected_unchanged_out_of_scope":
       return "`unchanged` may only list this phase's declared write targets.";
     case "outcome_rejected_verify_missing":
-      return "Run the verification command, then pass its exact command line in `verifiedBy`.";
+      return verifyMissingGuidance(item, commands);
     case "outcome_rejected_verify_timed_out":
       return "The verification command did not exit within the time limit; running the same line again will stop at the same limit. Run a narrower form that finishes (a subset of the tests, or a longer `timeoutSec` if the tool allows), or report outcome `blocked` with the partial output it produced.";
     case "outcome_rejected_environment_limited":
@@ -251,4 +258,37 @@ function rejectionGuidance(code: PhaseOutcomeReasonCode): string {
     default:
       return "Continue the active phase.";
   }
+}
+
+function verifyMissingGuidance(
+  item: TaskItem | undefined,
+  commands: readonly RecordedCommandRun[],
+): string {
+  const declared = item?.verify?.trim();
+  if (!declared) {
+    return "Run the verification command, then pass its exact command line in `verifiedBy`.";
+  }
+  const matched = commands.filter((run) =>
+    [run.commandLine, run.programLine]
+      .filter((line): line is string => Boolean(line))
+      .some((line) => commandLineSatisfies(line, declared)),
+  );
+  const expected = [
+    `exit ${item?.expectedExit ?? 0}`,
+    item?.expectOutput ? `output containing ${JSON.stringify(item.expectOutput)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  if (matched.length === 0) {
+    return `Run the declared verification command \`${declared}\` (${expected}), then pass its exact command line in \`verifiedBy\`.`;
+  }
+  const last = matched[matched.length - 1]!;
+  const excerpt = (last.outputExcerpt ?? "").trim().slice(0, 180);
+  return [
+    `The declared command \`${declared}\` ran, but it did not meet ${expected}.`,
+    excerpt ? `Last recorded output: ${excerpt}` : "",
+    "Fix the command output or the implementation, rerun that same command, then report again. Do not search engine files or paths outside the workspace.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

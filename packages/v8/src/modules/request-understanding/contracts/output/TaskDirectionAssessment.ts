@@ -76,8 +76,23 @@ export const taskDirectionAssessmentSchema = z
         z
           .object({
             question: z.string().min(1),
+            context: z.array(z.string().min(1).max(200)).max(2).default([]),
             slotKind: z.string().optional(),
             blocking: z.boolean().default(true),
+            options: z
+              .array(
+                z
+                  .object({
+                    id: z.string().min(1).max(200),
+                    label: z.string().min(1).max(200),
+                    description: z.string().min(1).max(500).optional(),
+                    recommended: z.boolean().optional(),
+                    reason: z.string().min(1).max(240).optional(),
+                  })
+                  .strict(),
+              )
+              .max(4)
+              .default([]),
           })
           .strict(),
       )

@@ -1,6 +1,7 @@
 export {
-  MEDIUM_PLANNING_SKILL_ID,
-  LARGE_PLANNING_SKILL_ID,
+  PLANNING_VISIBLE_SKILL_ID,
+  AGENT_FAST_TRACK_SKILL_ID,
+  AGENT_INTERNAL_PLANNING_SKILL_ID,
   resolvePreferredSkillIdsForRun,
 } from "./PreferredSkillIds";
 export { buildSkillsReadyEvent } from "./SkillsReadyEvent";

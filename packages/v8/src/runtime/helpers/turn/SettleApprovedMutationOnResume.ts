@@ -15,8 +15,23 @@ import {
 import { createToolOutputRelay } from "../events/ToolOutputRelay";
 import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import { applyTaskSettleToStore } from "../task/ApplyTaskSettleToStore";
-import { formatToolMessageContent } from "./TurnLoopToolEventHelpers";
+import {
+  formatToolMessageContent,
+  previewToolOutput,
+} from "./TurnLoopToolEventHelpers";
 import { WORKSPACE_EPOCH_SLICE } from "./SettleToolCallWithCache";
+import {
+  pushRuntimeToolCompletedEvent,
+  pushRuntimeToolStartedEvent,
+} from "../events/PushRuntimeModelEvents";
+import {
+  summarizeExecutedCommand,
+  summarizeToolCall,
+} from "../tool-recovery";
+import {
+  APPROVED_COMMANDS_SLICE,
+  rememberApprovedArgv,
+} from "../../tools/RememberApprovedCommands";
 
 export type PendingMutation = {
   toolId?: string;
@@ -80,6 +95,16 @@ export async function settleApprovedMutationOnResume(input: {
     runId: input.runId ?? "",
     callId: pending.invocationId,
   });
+  const summary =
+    summarizeToolCall(pending.toolId, pending.args) ?? summarizePending(pending);
+  if (input.eventSink && input.runId) {
+    pushRuntimeToolStartedEvent(input.eventSink, {
+      runId: input.runId,
+      callId: pending.invocationId,
+      toolName: pending.toolId,
+      ...(summary ? { summary } : {}),
+    });
+  }
   const executed = await input.tools.execute({
     toolId: pending.toolId,
     args: pending.args ?? {},
@@ -89,6 +114,26 @@ export async function settleApprovedMutationOnResume(input: {
     onOutput: input.runId ? outputRelay.onOutput : undefined,
   });
   outputRelay.flush();
+  const loggedSummary =
+    summarizeExecutedCommand(pending.toolId, executed.output) ?? summary;
+  const outputPreview = previewToolOutput(
+    executed.output,
+    executed.reasonCode,
+    executed.ok,
+  );
+  if (input.eventSink && input.runId) {
+    pushRuntimeToolCompletedEvent(input.eventSink, {
+      runId: input.runId,
+      callId: pending.invocationId,
+      toolName: pending.toolId,
+      status: executed.ok ? "succeeded" : "failed",
+      ...(loggedSummary ? { summary: loggedSummary } : {}),
+      ...(executed.reasonCode
+        ? { reasonCode: executed.reasonCode.slice(0, 80) }
+        : {}),
+      ...(outputPreview ? { outputPreview } : {}),
+    });
+  }
 
   reasonCodes.push(
     executed.ok
@@ -119,6 +164,12 @@ export async function settleApprovedMutationOnResume(input: {
     pendingMutationApproval: undefined,
     mutationSettledOnResume: true,
     turnLoopMessages: messages,
+    [APPROVED_COMMANDS_SLICE]: rememberApprovedArgv(
+      input.snapshot?.slices[APPROVED_COMMANDS_SLICE] as
+        | ReadonlyArray<readonly string[]>
+        | undefined,
+      approvedArgv,
+    ),
   };
 
   // The approved write ran outside the turn loop — record it as evidence so the

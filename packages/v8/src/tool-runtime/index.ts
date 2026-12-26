@@ -216,3 +216,7 @@ export {
 } from "./mutationBatch";
 
 export { innermostCommandArgv } from "./shellWrapper";
+export {
+  canonicalizeHostProjectStoreRelativePath,
+  resolveHostProjectStoreRootSync,
+} from "./hostProjectStore";

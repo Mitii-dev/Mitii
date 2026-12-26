@@ -103,6 +103,55 @@ describe("isDiscoveredPlanDraftReady", () => {
     expect(ready.reasonCodes).toContain("draft_missing_verify");
   });
 
+  it("accepts a Verify step that declares the command on verification", () => {
+    const ready = isDiscoveredPlanDraftReady({
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Edit loader",
+          actionSummary: "Update path join",
+          targetRefs: ["packages/runner/src/loader.js"],
+          expectedOutcome: "Paths fixed",
+        },
+        {
+          phaseHint: "verify",
+          intent: "Check catalog",
+          actionSummary: "Run the focused catalog test",
+          targetRefs: ["package.json"],
+          expectedOutcome: "Catalog validates",
+          verification: "pnpm case:validate",
+        },
+      ],
+    });
+    expect(ready.ok).toBe(true);
+    expect(ready.reasonCodes).toContain("draft_ready");
+  });
+
+  it("rejects a Verify command that only lists package scripts", () => {
+    const ready = isDiscoveredPlanDraftReady({
+      verificationCommands: ["npm run"],
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Edit loader",
+          actionSummary: "Update path join",
+          targetRefs: ["packages/runner/src/loader.js"],
+          expectedOutcome: "Paths fixed",
+        },
+        {
+          phaseHint: "verify",
+          intent: "List scripts",
+          actionSummary: "Run the script listing",
+          targetRefs: ["package.json"],
+          expectedOutcome: "Scripts listed",
+          verification: "npm run",
+        },
+      ],
+    });
+    expect(ready.ok).toBe(false);
+    expect(ready.reasonCodes).toContain("draft_verify_hollow_command");
+  });
+
   it("rejects Verify without a real command", () => {
     const ready = isDiscoveredPlanDraftReady({
       steps: [

@@ -36,6 +36,8 @@ export function buildPhases(params: {
   discoveryBrief?: DiscoveryBrief;
   maxFilesPerBatch?: number;
   clarify?: boolean;
+  query?: string;
+  constraints?: readonly string[];
 }): PlanPhase[] {
   const {
     evidence,
@@ -118,6 +120,7 @@ export function buildPhases(params: {
       ),
       discoveryBrief,
       evidence.risk,
+      { query: params.query ?? objective, constraints: params.constraints },
     );
   }
 
@@ -156,6 +159,7 @@ export function buildPhases(params: {
       buildEvidence,
       discoveryBrief,
       params.maxFilesPerBatch,
+      { query: params.query ?? objective, constraints: params.constraints },
     ),
   });
 

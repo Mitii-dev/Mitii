@@ -1,10 +1,12 @@
 /**
  * Keep every explorer FS path inside the workspace, including through symlinks.
- * Root realpath is cached; missing targets check an existing ancestor instead.
+ * The workspace `.mitii` sidecar may live outside the repo; other outside
+ * symlinks stay blocked. Root realpath is cached; missing targets check an
+ * existing ancestor instead.
  */
 
 import { realpathSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
 const rootRealCache = new Map<string, string>();
 
@@ -34,8 +36,53 @@ export function clearWorkspaceRootCache(): void {
   rootRealCache.clear();
 }
 
+/** Real path of `<workspace>/.mitii` when that sidecar exists. */
+export function resolveWorkspaceMitiiSidecar(
+  workspaceRoot: string,
+): string | null {
+  const root = resolveWorkspaceRoot(workspaceRoot);
+  try {
+    return realpathSync(join(root, '.mitii'));
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedRealPath(root: string, real: string): boolean {
+  if (isInside(root, real)) return true;
+  const sidecar = resolveWorkspaceMitiiSidecar(root);
+  return Boolean(sidecar && isInside(sidecar, real));
+}
+
 /**
- * Resolve `abs` and prove it stays under the workspace.
+ * Map an absolute explorer path back to a workspace-relative path.
+ * Sidecar files keep the `.mitii/...` prefix even when `.mitii` is a symlink.
+ */
+export function toWorkspaceRelativePath(
+  workspaceRoot: string,
+  abs: string,
+): string {
+  const root = resolveWorkspaceRoot(workspaceRoot);
+  const target = resolve(abs);
+  let real = target;
+  try {
+    real = realpathSync(target);
+  } catch {
+    /* missing targets keep the lexical path */
+  }
+  if (real === root || isInside(root, real)) {
+    return relative(root, real).split(sep).join('/') || basename(real);
+  }
+  const sidecar = resolveWorkspaceMitiiSidecar(root);
+  if (sidecar && (real === sidecar || isInside(sidecar, real))) {
+    const rest = relative(sidecar, real).split(sep).join('/');
+    return rest ? `.mitii/${rest}` : '.mitii';
+  }
+  return relative(root, target).split(sep).join('/') || basename(target);
+}
+
+/**
+ * Resolve `abs` and prove it stays under the workspace or the `.mitii` sidecar.
  * Existing paths are realpath'd; new paths are rebuilt under a safe parent.
  */
 export function assertInsideWorkspace(
@@ -47,7 +94,7 @@ export function assertInsideWorkspace(
 
   try {
     const real = realpathSync(target);
-    if (!isInside(root, real)) throw new Error('path_outside_workspace');
+    if (!isAllowedRealPath(root, real)) throw new Error('path_outside_workspace');
     return real;
   } catch (err) {
     if (err instanceof Error && err.message === 'path_outside_workspace') {
@@ -62,7 +109,7 @@ export function assertInsideWorkspace(
   for (;;) {
     try {
       const parentReal = realpathSync(parent);
-      if (!isInside(root, parentReal)) {
+      if (!isAllowedRealPath(root, parentReal)) {
         throw new Error('path_outside_workspace');
       }
       const rest = relative(parent, target);
@@ -70,7 +117,7 @@ export function assertInsideWorkspace(
         throw new Error('path_outside_workspace');
       }
       const rebuilt = join(parentReal, rest);
-      if (!isInside(root, rebuilt)) {
+      if (!isAllowedRealPath(root, rebuilt)) {
         throw new Error('path_outside_workspace');
       }
       return rebuilt;

@@ -31,11 +31,13 @@ import { planReviewCheckpointFields } from "../plan/PlanReviewCheckpointFields";
 import { hasOpenExecutionChecklist } from "../task/HydrateStartTaskList";
 import { applyFinishDeskPolicy } from "../task/ApplyFinishDeskPolicy";
 import { isVerifyRepairDesk, shouldSealVerifyRepairDesk } from "../task/SealVerifyRepairDesk";
+import { resolveFinishAgentEvidence } from "../task/ResolveFinishAgentEvidence";
 import {
-  agentTestChecksFailed,
-  extractAgentVerifyEvidence,
-} from "../task/SummarizeAgentVerifyEvidence";
+  finishAgentVerifyFlags,
+  scoreFinishVerifyEvidence,
+} from "../task/ScoreFinishVerifyEvidence";
 import { assembleFinishRunSummary } from "./AssembleFinishRunSummary";
+import { sliceClarificationResultFields } from "../clarification";
 
 type UsageSketch = ReturnType<typeof buildRuntimeUsageSketch>;
 export async function assembleRuntimeStartResult(input: {
@@ -65,15 +67,7 @@ export async function assembleRuntimeStartResult(input: {
   const runId = through.store.getStore().runId;
 
   if (through.gate?.status === "suspended") {
-    const earlyPayload = through.gate.payload ?? {};
-    const earlyClarifyPrompt =
-      typeof earlyPayload.clarificationPrompt === "string"
-        ? earlyPayload.clarificationPrompt
-        : undefined;
-    const earlyClarifyOrigin =
-      typeof earlyPayload.clarifyOrigin === "string"
-        ? earlyPayload.clarifyOrigin
-        : undefined;
+    const clarify = sliceClarificationResultFields(through.gate.payload);
     return runtimeRunResultSchema.parse({
       schemaVersion: 1,
       runId,
@@ -85,8 +79,7 @@ export async function assembleRuntimeStartResult(input: {
       gateKind: through.gate.kind,
       checkpointSaved: through.gate.checkpointSaved,
       storeHydrated,
-      ...(earlyClarifyPrompt ? { clarificationPrompt: earlyClarifyPrompt } : {}),
-      ...(earlyClarifyOrigin ? { clarifyOrigin: earlyClarifyOrigin } : {}),
+      ...clarify,
       usage: usageSketch.usage,
       toolInvocations: usageSketch.toolInvocations,
       mcpServerIds: parity.mcpServerIds,
@@ -113,15 +106,7 @@ export async function assembleRuntimeStartResult(input: {
       planArtifact,
       setSlice: (key, value) => through.store.setSlice(key, value),
     });
-    const gatePayload = through.planGate.payload ?? {};
-    const clarificationPrompt =
-      typeof gatePayload.clarificationPrompt === "string"
-        ? gatePayload.clarificationPrompt
-        : undefined;
-    const clarifyOrigin =
-      typeof gatePayload.clarifyOrigin === "string"
-        ? gatePayload.clarifyOrigin
-        : undefined;
+    const clarify = sliceClarificationResultFields(through.planGate.payload);
     const checkpointSaved = await saveRuntimeGateCheckpoint(deps, {
       runId,
       requestId: start.runId ?? runId,
@@ -130,8 +115,7 @@ export async function assembleRuntimeStartResult(input: {
       payload: {
         planFingerprint,
         ...(planArtifact ? { plan: planArtifact } : {}),
-        ...(clarificationPrompt ? { clarificationPrompt } : {}),
-        ...(clarifyOrigin ? { clarifyOrigin } : {}),
+        ...clarify,
       },
       storeSnapshot: through.store.snapshot(),
       liveStore: through.store,
@@ -164,8 +148,7 @@ export async function assembleRuntimeStartResult(input: {
       planFingerprint,
       ...(planArtifact ? { plan: planArtifact } : {}),
       ...planProgressFields,
-      ...(clarificationPrompt ? { clarificationPrompt } : {}),
-      ...(clarifyOrigin ? { clarifyOrigin } : {}),
+      ...clarify,
       ...(planAnswer ? { answer: planAnswer } : {}),
       usage: usageSketch.usage,
       toolInvocations: usageSketch.toolInvocations,
@@ -374,9 +357,16 @@ export async function assembleRuntimeStartResult(input: {
         ...(verify.outcome?.checksRun?.length
           ? { checksRun: [...verify.outcome.checksRun].slice(0, 16) }
           : {}),
-        ...(agentTestChecksFailed(usageSketch.toolInvocations)
-          ? { agentVerifyFailed: true }
-          : {}),
+        ...finishAgentVerifyFlags(
+          scoreFinishVerifyEvidence({
+            journal: usageSketch.toolInvocations,
+            plan: through.store.getSlice<PlanArtifact>("planArtifact"),
+            changedFiles:
+              through.store.getSlice<string[]>("changedFiles") ??
+              through.store.getSlice<string[]>("mutatedPaths") ??
+              [],
+          }),
+        ),
       }
     : undefined;
 
@@ -386,6 +376,8 @@ export async function assembleRuntimeStartResult(input: {
     blockedRunner: runnerStatus === "blocked",
     taskList: through.store.getSlice("taskList"),
     phaseStatus: through.store.getSlice<string>("phaseStatus"),
+    plan: through.store.getSlice<PlanArtifact>("planArtifact"),
+    completedStepIds: through.store.getSlice<string[]>("completedPlanStepIds"),
   });
 
   const changedFiles =
@@ -393,15 +385,11 @@ export async function assembleRuntimeStartResult(input: {
     through.store.getSlice<string[]>("mutatedPaths") ??
     [];
   const editsLanded = Array.isArray(changedFiles) && changedFiles.length > 0;
-  const agentEvidence = extractAgentVerifyEvidence(
-    usageSketch.toolInvocations.map((item) => ({
-      toolId: item.toolId,
-      status: item.status,
-      ...(item.outputPreview ? { outputPreview: item.outputPreview } : {}),
-      ...(item.summary ? { summary: item.summary } : {}),
-      ...(typeof item.exitCode === "number" ? { exitCode: item.exitCode } : {}),
-    })),
-  );
+  const agentEvidence = resolveFinishAgentEvidence({
+    journal: usageSketch.toolInvocations,
+    plan: through.store.getSlice<PlanArtifact>("planArtifact"),
+    changedFiles,
+  });
   const evidenceWantsRepair = shouldSealVerifyRepairDesk({
     ...(agentEvidence ? { agentEvidence } : {}),
     ...(runnerStatus ? { runnerStatus } : {}),
@@ -474,6 +462,8 @@ export async function assembleRuntimeStartResult(input: {
     blockedRunner: runnerStatus === "blocked",
     taskList: through.store.getSlice("taskList"),
     phaseStatus: through.store.getSlice<string>("phaseStatus"),
+    plan: through.store.getSlice<PlanArtifact>("planArtifact"),
+    completedStepIds: through.store.getSlice<string[]>("completedPlanStepIds"),
   });
   const openAfter =
     hasOpenExecutionChecklist(through.store.getSlice<TaskList>("taskList"));

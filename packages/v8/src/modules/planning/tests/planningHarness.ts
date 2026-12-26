@@ -25,6 +25,7 @@ export function fakeLlm(
     | {
         content: string;
         finishReason?: "stop" | "length";
+        reasoning?: string;
       }
   )[],
 ): LlmPort {
@@ -40,6 +41,11 @@ export function fakeLlm(
         typeof response === "string"
           ? ("stop" as const)
           : response.finishReason ?? ("stop" as const);
+      const reasoning =
+        typeof response === "string" ? undefined : response.reasoning;
+      if (reasoning) {
+        yield { type: "reasoning_delta" as const, reasoning };
+      }
       yield { type: "content_delta" as const, content };
       yield { type: "completed" as const, finishReason };
     },

@@ -159,10 +159,14 @@ export function formatOpenChecklistLeftoverAnswer(
     options?.verifyNote?.trim() ||
     "Not confirmed this turn — run a selective test before claiming green";
   const verifyFailed = /^failed\b/i.test(verify);
-  const changed = (options?.changedFiles ?? [])
+  const changedAll = (options?.changedFiles ?? [])
     .map((path) => path.replace(/\\/g, "/").trim())
-    .filter((path) => path.length > 0)
-    .slice(0, 6);
+    .filter((path) => path.length > 0);
+  const changed = changedAll.slice(0, 12);
+  const changedMore =
+    changedAll.length > changed.length
+      ? ` and ${changedAll.length - changed.length} more`
+      : "";
 
   const repairing = isVerifyRepairDesk(taskList);
   const continueCta = repairing
@@ -179,7 +183,9 @@ export function formatOpenChecklistLeftoverAnswer(
       : `Next we still have **${nextWork}** to implement.`,
     "",
     `Verified: ${verify}`,
-    ...(changed.length > 0 ? [`Changed: ${changed.join(", ")}`] : []),
+    ...(changed.length > 0
+      ? [`Changed: ${changed.join(", ")}${changedMore}`]
+      : []),
     "",
     continueCta,
   ];

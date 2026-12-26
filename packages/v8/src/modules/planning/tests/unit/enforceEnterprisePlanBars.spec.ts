@@ -336,4 +336,71 @@ describe("renderSkillPlanningOutline", () => {
     expect(outline).toContain("Split ownership by package");
     expect(outline).not.toContain("Long essay");
   });
+
+  it("injects the visible planning spec without other depths or playbook", () => {
+    const outline = renderSkillPlanningOutline(
+      baseInput({
+        evidence: {
+          primaryIntent: "feature",
+          secondaryIntents: [],
+          interactionIntent: "plan",
+          scope: "package",
+          complexity: "moderate",
+          risk: "medium",
+          clarity: "clear",
+          taskSize: "medium",
+          targets: [{ kind: "folder", value: "src/auth", explicit: true }],
+          constraints: [],
+          requestedOutcomes: [],
+          recommendsPlanning: true,
+          recommendsVerification: true,
+          changeImpact: ["code"],
+        },
+        skills: [
+          {
+            id: "planning-visible",
+            name: "planning-visible",
+            content: [
+              "# Planning",
+              "",
+              "## Artifact",
+              "- findings, rules, write, mustRead",
+              "",
+              "## Small",
+              "- one write set only",
+              "",
+              "## Medium",
+              "- findings first across a few files",
+              "",
+              "## Large",
+              "- named phases and risks",
+              "",
+              "# Playbook",
+              "- Long essay that must not appear",
+            ].join("\n"),
+          },
+        ],
+      }),
+    );
+    expect(outline).toContain("findings, rules, write, mustRead");
+    expect(outline).toContain("findings first across a few files");
+    expect(outline).not.toContain("one write set only");
+    expect(outline).not.toContain("named phases and risks");
+    expect(outline).not.toContain("Long essay");
+  });
+
+  it("rejects a Change step that names a created file but leaves write empty", () => {
+    const plan = enterprisePlan();
+    plan.phases[0]!.steps[0] = {
+      ...plan.phases[0]!.steps[0]!,
+      actionSummary: "Create scripts/runProfile.ts for the profile CLI",
+      write: [],
+    };
+    const result = enforceEnterprisePlanBars({
+      plan,
+      input: baseInput(),
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reasonCodes).toContain("plan_enterprise_empty_write");
+  });
 });

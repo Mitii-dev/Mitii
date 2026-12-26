@@ -130,7 +130,10 @@ export type {
 } from "./helpers/EvaluatePhaseOutcome";
 export {
   commandLineSatisfies,
+  expectedVerifyExit,
+  isHollowPackageManagerCommand,
   normalizeCommandLine,
+  verifyRunMeetsExpectation,
 } from "./helpers/VerifyEvidence";
 
 export {

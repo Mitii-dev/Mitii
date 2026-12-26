@@ -1,4 +1,5 @@
 import type { LlmPort } from "../../modules/model-gateway";
+import type { SkillsCatalogPort } from "../../modules/skills";
 import type { RuntimeSessionStorePort } from "../helpers/checkpoint/RuntimeSessionCarry";
 import type { RuntimeEventSink } from "../helpers/events/RuntimeEventChannel";
 import type { GateCheckpointStorePort } from "../helpers/gates/types";
@@ -39,6 +40,12 @@ export interface RuntimeDependencies {
    * Enrich retrieval ports (skills / memory / repo) — modules own pipelines.
    */
   enrich?: RuntimeEnrichRetrievalPorts;
+  /**
+   * Skills catalog used to load the clarification playbook at officer /
+   * plan-clarify time. Clarify routes skip enrich, so this is not retrieved
+   * through SkillsPipeline.select.
+   */
+  skillsCatalog?: SkillsCatalogPort;
   /**
    * Prompt-construction port (S11-BRIEF) — modules own packing; turn loop
    * uses buildBriefcaseViaPC when set.

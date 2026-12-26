@@ -7,6 +7,7 @@ import {
   mergeMutationEvidence,
   mutationEvidencePaths,
   taskNeedsVerifyEvidence,
+  verifyRunMeetsExpectation,
   type TaskList,
 } from "../../../modules/task-list";
 import type { TaskHandoffNote } from "../../contracts/handoff/TaskHandoffNote";
@@ -24,6 +25,7 @@ import {
 import { detectEnvironmentDenial } from "./EnvironmentDenial";
 import { extractChangedPathsFromToolArgs } from "./ExtractChangedPathsFromToolArgs";
 import { extractMutationEvidenceFromToolArgs } from "./ExtractMutationEvidenceFromToolArgs";
+import { commandVerifyExcerpt } from "./CommandVerifyExcerpt";
 
 const COMMAND_TOOLS = new Set(["run_command", "run_readonly_command"]);
 
@@ -153,6 +155,8 @@ type CommandRun = {
   commandLine: string;
   programLine?: string;
   exitCode: number | null;
+  outputExcerpt?: string;
+  environmentDenied?: string;
 };
 
 /** Record every finished command so verification claims can be checked. */
@@ -174,6 +178,7 @@ function recordCommandRun(input: {
   const programLine = programLineFrom(input.args, input.output, commandLine);
   const environmentDenied =
     exitCode !== 0 ? detectEnvironmentDenial(input.output) : undefined;
+  const outputExcerpt = commandVerifyExcerpt(input.output);
   const prior =
     input.store.getSlice<ActiveTaskEvidence>("activeTaskEvidence") ?? {};
   input.store.setSlice("activeTaskEvidence", {
@@ -186,10 +191,17 @@ function recordCommandRun(input: {
         exitCode,
         ...(input.mayChangeWorkspace ? { mayChangeWorkspace: true } : {}),
         ...(environmentDenied ? { environmentDenied } : {}),
+        ...(outputExcerpt ? { outputExcerpt } : {}),
       },
     ].slice(-MAX_RECORDED_COMMAND_RUNS),
   });
-  return { commandLine, ...(programLine ? { programLine } : {}), exitCode };
+  return {
+    commandLine,
+    ...(programLine ? { programLine } : {}),
+    exitCode,
+    ...(outputExcerpt ? { outputExcerpt } : {}),
+    ...(environmentDenied ? { environmentDenied } : {}),
+  };
 }
 
 /** The program an interpreter wrapper runs, when it differs from the line. */
@@ -222,13 +234,23 @@ function settleActiveVerifyFromCommand(
   },
   run: CommandRun | undefined,
 ): string[] | undefined {
-  if (!run || run.exitCode !== 0) return undefined;
+  if (!run || run.environmentDenied) return undefined;
   const taskList = input.store.getSlice<TaskList>("taskList");
   const active = taskList?.items.find((item) => item.status === "active");
   if (!taskList || !active || !taskNeedsVerifyEvidence(active)) return undefined;
   const verify = active.verify;
   const lines = run.programLine ? [run.commandLine, run.programLine] : [run.commandLine];
   if (!verify || !lines.some((line) => commandLineSatisfies(line, verify))) {
+    return undefined;
+  }
+  if (
+    !verifyRunMeetsExpectation({
+      exitCode: run.exitCode,
+      outputExcerpt: run.outputExcerpt,
+      expectedExit: active.expectedExit,
+      expectOutput: active.expectOutput,
+    })
+  ) {
     return undefined;
   }
 
@@ -245,20 +267,28 @@ function settleActiveVerifyFromCommand(
 }
 
 function commandLineFrom(args: unknown, output: unknown): string | undefined {
-  for (const source of [args, output]) {
-    if (!source || typeof source !== "object") continue;
-    const record = source as { argv?: unknown; command?: unknown };
-    if (Array.isArray(record.argv)) {
-      const parts = record.argv.filter(
-        (part): part is string => typeof part === "string",
-      );
-      if (parts.length > 0) return parts.join(" ");
-    }
-    if (typeof record.command === "string" && record.command.trim()) {
-      return record.command.trim();
-    }
-  }
-  return undefined;
+  return (
+    argvLine(output) ??
+    argvLine(args) ??
+    commandString(args) ??
+    commandString(output)
+  );
+}
+
+function argvLine(source: unknown): string | undefined {
+  if (!source || typeof source !== "object") return undefined;
+  const argv = (source as { argv?: unknown }).argv;
+  if (!Array.isArray(argv)) return undefined;
+  const parts = argv.filter((part): part is string => typeof part === "string");
+  return parts.length > 0 ? parts.join(" ") : undefined;
+}
+
+function commandString(source: unknown): string | undefined {
+  if (!source || typeof source !== "object") return undefined;
+  const command = (source as { command?: unknown }).command;
+  return typeof command === "string" && command.trim()
+    ? command.trim()
+    : undefined;
 }
 
 /** `null` = the run produced no exit status (stopped at its time limit). */

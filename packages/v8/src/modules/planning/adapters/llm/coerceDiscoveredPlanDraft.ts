@@ -132,6 +132,19 @@ function coerceStep(raw: unknown): Record<string, unknown> | undefined {
     asString(step.rationale) ??
     actionSummary;
   const targetRefs = asStringArray(step.targetRefs).slice(0, 16);
+  const write = Array.isArray(step.write)
+    ? asStringArray(step.write).slice(0, 16)
+    : undefined;
+  const mustRead = asStringArray(step.mustRead).slice(0, 8);
+  const verification = asString(step.verification);
+  const expectedExit =
+    typeof step.expectedExit === "number" &&
+    Number.isInteger(step.expectedExit) &&
+    step.expectedExit >= 0 &&
+    step.expectedExit <= 255
+      ? step.expectedExit
+      : undefined;
+  const expectOutput = asString(step.expectOutput);
 
   if (!intent || !actionSummary || !expectedOutcome) {
     return undefined;
@@ -141,7 +154,12 @@ function coerceStep(raw: unknown): Record<string, unknown> | undefined {
     intent: intent.slice(0, 1_000),
     actionSummary: actionSummary.slice(0, 4_000),
     targetRefs,
+    ...(write !== undefined ? { write } : {}),
+    ...(mustRead.length > 0 ? { mustRead } : {}),
     expectedOutcome: expectedOutcome.slice(0, 2_000),
+    ...(verification ? { verification: verification.slice(0, 1_000) } : {}),
+    ...(expectedExit !== undefined ? { expectedExit } : {}),
+    ...(expectOutput ? { expectOutput: expectOutput.slice(0, 300) } : {}),
   };
 }
 

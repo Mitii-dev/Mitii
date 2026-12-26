@@ -11,7 +11,7 @@
  *   - per-workspace: full settings
  */
 
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, session } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,8 +36,18 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const runtime = createMainRuntime(join(__dirname, '..'));
+let bootInFlight: Promise<void> | null = null;
 
 async function boot(): Promise<void> {
+  if (bootInFlight) return bootInFlight;
+  if (runtime.mainWindow && !runtime.mainWindow.isDestroyed()) return;
+  bootInFlight = bootOnce().finally(() => {
+    bootInFlight = null;
+  });
+  return bootInFlight;
+}
+
+async function bootOnce(): Promise<void> {
   runtime.userDataPath = app.getPath('userData');
   runtime.store = createDesktopStoreClient({
     userDataPath: runtime.userDataPath,
@@ -84,6 +94,9 @@ async function shutdown(): Promise<void> {
 
 // Apply custom app-data path before any userData-dependent APIs.
 applyAppDataRedirectBeforeReady();
+// Local UI talks to a loopback engine; Chromium disk cache has been crashing
+// the network service and dropping live NDJSON run streams.
+app.commandLine.appendSwitch('disable-http-cache');
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -98,6 +111,9 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    void session.defaultSession.clearCache().catch(() => {
+      /* corrupt Cache_Data should not block boot */
+    });
     void boot().catch((error) => {
       const message = errorMessage(error);
       console.error(`[mitii-desktop] boot failed: ${message}`);

@@ -221,4 +221,19 @@ describe("summarizeAgentVerifyEvidence", () => {
       ]),
     ).toBe(true);
   });
+
+  it("counts a failed typecheck command as a failed verify check", () => {
+    expect(
+      agentTestChecksFailed([
+        {
+          toolId: "run_command",
+          status: "succeeded",
+          outputPreview: JSON.stringify({
+            argv: ["pnpm", "typecheck"],
+            exitCode: 1,
+          }),
+        },
+      ]),
+    ).toBe(true);
+  });
 });

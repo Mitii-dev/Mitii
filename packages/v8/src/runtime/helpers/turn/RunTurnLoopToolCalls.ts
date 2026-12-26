@@ -14,9 +14,13 @@ import {
   extractProcessExitCode,
   formatToolMessageContent,
   previewToolOutput,
+  processVerifyExcerpt,
   recordToolSummary,
 } from "./TurnLoopToolEventHelpers";
-import { summarizeToolCall } from "../tool-recovery";
+import {
+  summarizeExecutedCommand,
+  summarizeToolCall,
+} from "../tool-recovery";
 import {
   pushRuntimeToolCompletedEvent,
   pushRuntimeToolStartedEvent,
@@ -28,8 +32,8 @@ import type {
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
 import type { RuntimeDependencies } from "../../ports/RuntimeDependencies";
-import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
-import { checkToolAgainstGrant } from "../../tools/CheckToolAgainstGrant";
+import { checkToolAgainstGrant, type GrantSurface } from "../../tools/CheckToolAgainstGrant";
+import { withRememberedApprovedCommands } from "../../tools/RememberApprovedCommands";
 import { createToolOutputRelay } from "../events/ToolOutputRelay";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
 import {
@@ -41,7 +45,11 @@ import {
   ensureWorkspaceRootBaseline,
   recordNewWorkspaceRootEntries,
 } from "./ObserveWorkspaceRoot";
-import { targetsRunCreatedPath } from "./RunCreatedPaths";
+import {
+  ensureRunStartedAt,
+  recordBornThisRunDeleteTarget,
+  targetsRunCreatedPath,
+} from "./RunCreatedPaths";
 import { interceptRuntimeControlTool } from "./InterceptRuntimeControlTool";
 import { isGrantDenyReason } from "../../tools/GrantDenyReasons";
 import { laterPhaseWritePath } from "../campaign/LaterPhaseWrite";
@@ -99,10 +107,12 @@ export async function runTurnLoopToolCalls(
 ): Promise<RunTurnLoopToolCallsResult> {
   let journal = input.journal;
   const messages = input.messages;
-  const { denials, reasonCodes, toolSummaries, grant, runId, sink } = input;
+  const { denials, reasonCodes, toolSummaries, runId, sink } = input;
+  const grant = withRememberedApprovedCommands(input.grant, input.store.getSlice("approvedCommands"));
   let gate: TurnLoopHubGate | undefined;
   let usedMutationTool = false;
   let liveToolEvents = false;
+  ensureRunStartedAt(input.store);
 
   for (const call of input.toolCalls) {
     const effect = classifyToolEffect(call.toolId);
@@ -302,6 +312,14 @@ export async function runTurnLoopToolCalls(
       continue;
     }
 
+    if (input.workspaceRoot) {
+      recordBornThisRunDeleteTarget(
+        input.store,
+        input.workspaceRoot,
+        call.toolId,
+        call.args,
+      );
+    }
     const ownScratchDelete = targetsRunCreatedPath(
       input.store,
       call.toolId,
@@ -327,6 +345,7 @@ export async function runTurnLoopToolCalls(
         needsExternalSideEffectApproval: effect === "external",
         enableExtendedGates: input.enableExtendedGates,
         commandRisk: commandCall?.risk,
+        commandArgv: commandCall?.argv,
       }),
       {
         toolId: call.toolId,
@@ -530,11 +549,15 @@ export async function runTurnLoopToolCalls(
       : (cached?.ok ?? settled.status === "succeeded");
     const failReason = settled.denial ?? cached?.reasonCode;
     const outputPreview = previewToolOutput(cached?.output, failReason, toolOk);
+    const outputExcerpt = processVerifyExcerpt(cached?.output);
     const processExitCode = extractProcessExitCode(cached?.output);
+    const loggedSummary =
+      summarizeExecutedCommand(call.toolId, cached?.output) ?? summary;
     recordToolSummary(toolSummaries, invocationId, {
-      summary,
+      summary: loggedSummary,
       ...(failReason ? { reasonCode: failReason.slice(0, 80) } : {}),
       ...(outputPreview ? { outputPreview } : {}),
+      ...(outputExcerpt ? { outputExcerpt } : {}),
       ...(typeof processExitCode === "number"
         ? { exitCode: processExitCode }
         : {}),
@@ -545,7 +568,7 @@ export async function runTurnLoopToolCalls(
         callId: invocationId,
         toolName: call.toolId,
         status: toolOk ? "succeeded" : "failed",
-        ...(summary ? { summary } : {}),
+        ...(loggedSummary ? { summary: loggedSummary } : {}),
         ...(failReason ? { reasonCode: failReason.slice(0, 80) } : {}),
         ...(outputPreview ? { outputPreview } : {}),
       });

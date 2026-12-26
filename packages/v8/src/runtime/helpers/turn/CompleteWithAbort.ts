@@ -13,6 +13,8 @@ export function completeWithAbort<T>(
   }
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => {
+      // Provider abort can reject after the run already settled cancel.
+      void work.catch(() => undefined);
       reject(abortError());
     };
     signal.addEventListener("abort", onAbort, { once: true });
@@ -27,6 +29,16 @@ export function completeWithAbort<T>(
       },
     );
   });
+}
+
+export function isRunAbortError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const named = error as { name?: unknown; message?: unknown };
+  return (
+    named.name === "AbortError" ||
+    (typeof named.message === "string" &&
+      /^(aborted|abort)$/i.test(named.message.trim()))
+  );
 }
 
 function abortError(): Error {

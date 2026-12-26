@@ -39,6 +39,7 @@ export function evaluateAfterToolGate(input: {
   policyExceptionRequested?: boolean;
   /** Risk class of the program run, when the call is a command. */
   commandRisk?: CommandRisk;
+  commandArgv?: readonly string[];
 }): GateVerdict | undefined {
   const needsExpansion =
     input.denyReason != null && EXPANSION_REASONS.has(input.denyReason);
@@ -50,6 +51,7 @@ export function evaluateAfterToolGate(input: {
       toolId: input.toolId,
       runCreatedTarget: input.runCreatedTarget,
       commandRisk: input.commandRisk,
+      commandArgv: input.commandArgv,
     });
 
   if (

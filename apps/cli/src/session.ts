@@ -18,6 +18,10 @@ import {
 } from '@mitii/host';
 
 import { formatTaskList } from './runReport.js';
+import {
+  formatClarificationPrompt,
+  resolveClarificationCliAnswer,
+} from './clarificationPrompt.js';
 
 /** Keep --json payloads parseable; nested tool dumps can otherwise balloon. */
 export const CLI_JSON_MAX_STRING_CHARS = 8_000;
@@ -287,25 +291,24 @@ async function resolveSuspension(
   if (!suspension) return 'stop';
 
   if (suspension.kind === 'clarification_required') {
-    const promptText =
-      suspension.clarificationPrompt ??
-      suspension.rationale ??
-      'Clarification required';
+    const promptText = formatClarificationPrompt(suspension);
     const unattended =
       options.start.origin === 'automation' || options.start.origin === 'api';
     if (!options.autoClarify && unattended) {
       options.io.writeStderr(
-        `[mitii] unattended run stopped: clarification required (${promptText})\n`,
+        `[mitii] unattended run stopped: clarification required (${
+          suspension.clarificationPrompt ?? suspension.rationale ?? 'clarification'
+        })\n`,
       );
       return 'stop';
     }
-    const answer =
-      options.autoClarify ??
-      (await options.io.prompt(`${promptText}\n> `));
-    if (!answer.trim()) {
+    const rawAnswer =
+      options.autoClarify ?? (await options.io.prompt(promptText));
+    if (!rawAnswer.trim()) {
       options.io.writeStderr('[mitii] clarification cancelled\n');
       return 'cancel';
     }
+    const answer = resolveClarificationCliAnswer(rawAnswer, suspension);
     const resume = buildResumeInput(result, {
       kind: 'clarification',
       answer,

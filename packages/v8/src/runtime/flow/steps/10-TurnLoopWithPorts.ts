@@ -9,8 +9,11 @@ import {
   resolveBudgetHardWall,
 } from "../../helpers/turn";
 import { applyTurnLoopMutationResume } from "../../helpers/turn/ApplyTurnLoopMutationResume";
-import { completeWithAbort } from "../../helpers/turn/CompleteWithAbort";
-import { outputLimitField } from "../../helpers/turn/TurnOutputLimit";
+import {
+  completeWithAbort,
+  isRunAbortError,
+} from "../../helpers/turn/CompleteWithAbort";
+import { nextLastTurn, outputLimitField, reasoningBurnNote, type LastTurnOutput } from "../../helpers/turn/TurnOutputLimit";
 import {
   resolveMaxPortTurns,
   resolvePlanCampaignTurns,
@@ -118,6 +121,7 @@ export async function turnLoopWithPorts(
   const runId = ctx.store.getStore().runId;
   const toolCache = getOrCreateToolCallCache(ctx.store);
 
+  await ensureActivePhaseDetail(ctx);
   const planArtifact = ctx.store.getSlice<PlanArtifact>("planArtifact");
   let packed = buildTurnPack({ ctx, deps, grant, decision });
 
@@ -130,7 +134,7 @@ export async function turnLoopWithPorts(
   let modelCallCount = 0;
   let loopIterations = 0;
   let usageTotals: RuntimeModelUsage = {};
-  let lastInputTokens: number | undefined;
+  let lastTurn: LastTurnOutput = {};
   let liveModelEvents = false;
   let liveContentDeltas = false;
   let liveToolEvents = false;
@@ -189,7 +193,8 @@ export async function turnLoopWithPorts(
     let softNudged = false;
     let packedPhaseId = currentPackedPhaseId(ctx.store);
     const effectiveMaxTurns = writeCapable ? maxTurns + 1 : maxTurns;
-    for (let turn = 0; turn < effectiveMaxTurns; turn++) {
+    try {
+      for (let turn = 0; turn < effectiveMaxTurns; turn++) {
       if (ctx.store.isCancelling() || gate) break;
       if (ctx.abortSignal?.aborted || ctx.store.isCancelling()) break;
 
@@ -245,7 +250,7 @@ export async function turnLoopWithPorts(
             messages,
             tools: turnTools,
             systemPrefix: packed.systemPrefix,
-            ...outputLimitField(packed.promptBudget, lastInputTokens),
+            ...outputLimitField(packed.promptBudget, lastTurn),
           },
           {
             abortSignal: ctx.abortSignal,
@@ -293,7 +298,7 @@ export async function turnLoopWithPorts(
       reasonCodes.push(...response.reasonCodes);
       assistantText = response.text;
       usageTotals = mergeRuntimeModelUsage(usageTotals, response.usage);
-      lastInputTokens = response.usage?.inputTokens ?? lastInputTokens;
+      lastTurn = nextLastTurn(lastTurn, response);
 
       if (sink) {
         liveModelEvents = true;
@@ -341,7 +346,7 @@ export async function turnLoopWithPorts(
           assistantText: response.text,
         });
         if (reminder) {
-          messages.push(...reminder);
+          messages.push(...reminder, ...reasoningBurnNote(lastTurn));
           reasonCodes.push("turn_loop_open_task_reminder");
           assistantText = "";
           continue;
@@ -532,6 +537,10 @@ export async function turnLoopWithPorts(
       assistantText = forced.assistantText;
       if (forced.liveModelEvents) liveModelEvents = true;
       if (forced.liveContentDeltas) liveContentDeltas = true;
+    }
+    } catch (error) {
+      if (!(ctx.abortSignal?.aborted || isRunAbortError(error))) throw error;
+      reasonCodes.push("turn_loop_cancelled");
     }
   }
 

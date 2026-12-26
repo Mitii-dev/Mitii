@@ -32,5 +32,7 @@ describe('parseEngineArgs', () => {
     const help = formatEngineHelp();
     expect(help).toContain('GET  /health');
     expect(help).toContain('POST /v1/prompt');
+    expect(help).toContain('POST /v1/attach');
+    expect(help).toContain('POST /v1/cancel');
   });
 });

@@ -1,3 +1,4 @@
+import type { PlanArtifact } from "../../../modules/planning";
 import type { TaskList } from "../../../modules/task-list";
 import {
   resolveCampaignFinishStatus,
@@ -13,6 +14,8 @@ export function settleCampaignFinishStatus(input: {
   blockedRunner: boolean;
   taskList?: TaskList;
   phaseStatus?: string;
+  plan?: PlanArtifact;
+  completedStepIds?: readonly string[];
 }): FinishStatus {
   if (
     input.finishStatus !== "completed" &&
@@ -26,5 +29,7 @@ export function settleCampaignFinishStatus(input: {
     blockedRunner: input.blockedRunner,
     taskList: input.taskList,
     phaseStatus: input.phaseStatus,
+    plan: input.plan,
+    completedStepIds: input.completedStepIds,
   });
 }

@@ -9,9 +9,9 @@ These are **bundled defaults** under `packages/sdk/skills/`. Edit them in place.
 | Skill | Conflict group | Primary intents |
 |---|---|---|
 | `spec-driven-development` | define | feature, scaffold, migrate, question |
-| `planning-default` | planning | plan (S default Discover/Change/Verify) |
-| `medium-planning` | planning | feature, bugfix, … (medium bounded plan; priority 200) |
-| `planning-and-task-breakdown` | planning | feature, bugfix, … (plan-heavy L) |
+| `planning-visible` | planning | plan / visible execute (Artifact + small/medium/large depth) |
+| `agent-internal-planning` | planning | execute internal compact plan |
+| `agent-fast-track` | — | execute named-file Change then declared Verify |
 | `incremental-implementation` | build | feature, refactor, migrate, scaffold |
 | `test-driven-development` | verify | test, bugfix, feature, refactor |
 | `debugging-and-error-recovery` | debug | bugfix, diagnose, trace |
@@ -51,7 +51,7 @@ Or drop a same-`name` file here (wins over bundled):
 
 ## Replace the whole pack
 
-1. Delete the eight folders listed above (leave `safety-always`, `ask-concise`, `bugfix-localize`, `planning-default` unless you intend to change those too)
+1. Delete the eight folders listed above (leave `safety-always`, `ask-concise`, `bugfix-localize`, `planning-visible` unless you intend to change those too)
 2. Copy new `<skill-id>/SKILL.md` trees into `packages/sdk/skills/`
 3. Keep Mitii frontmatter (`intents`, `routes`, `when`, `instruction`, `# Planning`)
 

@@ -104,8 +104,7 @@ describe("shouldSuspendForEvidenceGap (D17)", () => {
         "Which migration outcome is in scope this turn?",
       ],
     });
-    expect(prompt).toContain("Discovery could not finish");
-    expect(prompt).toContain("Which migration outcome is in scope this turn?");
+    expect(prompt).toContain("Which missing fact should I use so planning can continue?");
     expect(prompt).not.toContain("cases/ layout unread");
   });
 

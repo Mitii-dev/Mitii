@@ -10,7 +10,7 @@ import type {
 } from "../../contracts";
 import { planClarifyDraftSchema } from "../../contracts";
 import {
-  CLARIFY_PLAN_SYSTEM,
+  clarifyPlanSystemPrompt,
   renderClarifyPlanUserPrompt,
 } from "./clarifyPlanPrompt";
 import {
@@ -32,6 +32,7 @@ export async function draftClarifyFromDiscovery(params: {
   input: PlanningParsedInput;
   discoveryBrief?: DiscoveryBrief;
   llm?: LlmPort;
+  clarificationSkill?: string;
 }): Promise<DraftClarifyFromDiscoveryResult> {
   const fallback = buildFallbackClarifyDraft(
     params.input,
@@ -45,7 +46,10 @@ export async function draftClarifyFromDiscovery(params: {
       params.llm.capabilities.supportsStructuredOutput === true;
     const request = modelRequestSchema.parse({
       messages: [
-        { role: "system", content: CLARIFY_PLAN_SYSTEM },
+        {
+          role: "system",
+          content: clarifyPlanSystemPrompt(params.clarificationSkill),
+        },
         {
           role: "user",
           content: renderClarifyPlanUserPrompt({
@@ -103,12 +107,18 @@ export function buildFallbackClarifyDraft(
   return planClarifyDraftSchema.parse({
     schemaVersion: 1,
     findings,
-    scopeOptions: PLAN_SCOPE_ORDER.map((id) => {
+    scopeOptions: PLAN_SCOPE_ORDER.map((id, index) => {
       const def = PLAN_SCOPE_DEFS[id];
       return {
         id: def.optionId,
         label: `${def.letter}) ${def.label}`,
         detail: def.detail,
+        ...(index === 0
+          ? {
+              recommended: true,
+              reason: "Narrowest grounded scope until a wider change is named.",
+            }
+          : {}),
       };
     }),
     deliveryOptions: [
@@ -190,6 +200,8 @@ const CLARIFY_PLAN_JSON_SCHEMA = {
           id: { type: "string", minLength: 1, maxLength: 80 },
           label: { type: "string", minLength: 1, maxLength: 200 },
           detail: { type: "string", minLength: 1, maxLength: 500 },
+          recommended: { type: "boolean" },
+          reason: { type: "string", minLength: 1, maxLength: 240 },
         },
       },
     },
@@ -204,6 +216,8 @@ const CLARIFY_PLAN_JSON_SCHEMA = {
           id: { type: "string", minLength: 1, maxLength: 80 },
           label: { type: "string", minLength: 1, maxLength: 200 },
           detail: { type: "string", minLength: 1, maxLength: 500 },
+          recommended: { type: "boolean" },
+          reason: { type: "string", minLength: 1, maxLength: 240 },
         },
       },
     },

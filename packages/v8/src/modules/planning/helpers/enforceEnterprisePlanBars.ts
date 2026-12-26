@@ -79,6 +79,14 @@ export function enforceEnterprisePlanBars(params: {
     }
   }
 
+  const writes = enforceChangeWriteLists(plan);
+  plan = writes.plan;
+  warnings.push(...writes.warnings);
+  reasonCodes.push(...writes.reasonCodes);
+  if (!writes.ok) {
+    return { plan, warnings, reasonCodes, ok: false };
+  }
+
   const decision = enforceDecisionComplete({
     plan,
     input: params.input,
@@ -376,6 +384,38 @@ function isObservedRef(ref: string, observed: Set<string>): boolean {
     }
   }
   return false;
+}
+
+const ACTION_FILE_PATH =
+  /(?:^|[\s"'`(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,16}|[\w.-]+\.\w{1,16})(?=$|[\s"'`),.:;])/g;
+
+/** Change steps that name a created/edited file must declare that path in write. */
+function enforceChangeWriteLists(plan: PlanArtifact): {
+  plan: PlanArtifact;
+  warnings: string[];
+  reasonCodes: PlanningReasonCode[];
+  ok: boolean;
+} {
+  for (const phase of plan.phases) {
+    if (!changeLikePhaseName(phase.name)) continue;
+    for (const step of phase.steps) {
+      if (step.write === undefined || step.write.length > 0) continue;
+      const named = [...step.actionSummary.matchAll(ACTION_FILE_PATH)].map(
+        (match) => match[1] ?? "",
+      );
+      if (named.some((path) => looksLikeFilePath(path))) {
+        return {
+          plan,
+          warnings: [
+            `Change step "${step.intent}" names a file to create or edit but leaves write empty.`,
+          ],
+          reasonCodes: ["plan_enterprise_empty_write"],
+          ok: false,
+        };
+      }
+    }
+  }
+  return { plan, warnings: [], reasonCodes: [], ok: true };
 }
 
 function immediateParent(path: string): string | undefined {

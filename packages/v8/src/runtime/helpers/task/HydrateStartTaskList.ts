@@ -2,8 +2,14 @@
  * Load host-carried campaign checklist into the store before decide/plan.
  */
 
-import type { TaskList } from "../../../modules/task-list";
+import type { PlanArtifact } from "../../../modules/planning";
+import {
+  commandLineSatisfies,
+  type TaskList,
+} from "../../../modules/task-list";
 import type { RuntimeStartInput } from "../../contracts/input/RuntimeStartInput";
+import { collectDeclaredVerifyCommands } from "./ScoreFinishVerifyEvidence";
+import { isVerifyRepairDesk, REPAIR_FIX_ID } from "./SealVerifyRepairDesk";
 import { shouldCarryCampaignDesk } from "./ShouldCarryCampaignDesk";
 
 function isExecutionChecklist(list: TaskList | undefined): boolean {
@@ -110,6 +116,14 @@ export function hydrateStartTaskList(input: {
     }
   }
   input.store.setSlice("phaseBlocker", undefined);
+  const hydratedDesk = input.store.getSlice<TaskList>("taskList");
+  const plan =
+    input.store.getSlice<PlanArtifact>("planArtifact") ??
+    input.start.approvedPlan;
+  if (dropUndeclaredVerifyRepair(hydratedDesk, plan)) {
+    input.store.setSlice("taskList", undefined);
+    reasonCodes.push("tasklist_dropped_undeclared_verify_repair");
+  }
   const live = input.store.getSlice<TaskList>("taskList");
   const reopened = reopenBlockedPhase(live);
   if (reopened && reopened !== live) {
@@ -128,4 +142,28 @@ export function hydrateStartTaskList(input: {
   }
 
   return { hydrated: reasonCodes.length > 0, reasonCodes };
+}
+
+function dropUndeclaredVerifyRepair(
+  list: TaskList | undefined,
+  plan: PlanArtifact | undefined,
+): boolean {
+  if (!plan || !isVerifyRepairDesk(list)) return false;
+  const command = repairDeskCommand(list);
+  if (!command) return false;
+  const declared = collectDeclaredVerifyCommands(plan);
+  if (declared.length === 0) return false;
+  return !declared.some(
+    (item) =>
+      commandLineSatisfies(command, item.command) ||
+      commandLineSatisfies(item.command, command),
+  );
+}
+
+function repairDeskCommand(list: TaskList | undefined): string | undefined {
+  const fix = list?.items.find((item) => item.id === REPAIR_FIX_ID);
+  const fromDetail = /Command:\s*([^—\n]+)/.exec(fix?.detail ?? "");
+  if (fromDetail?.[1]?.trim()) return fromDetail[1].trim();
+  const fromTitle = /Verification failed ·\s*(.+)$/.exec(fix?.title ?? "");
+  return fromTitle?.[1]?.trim();
 }

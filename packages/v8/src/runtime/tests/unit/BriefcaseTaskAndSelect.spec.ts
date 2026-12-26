@@ -137,6 +137,36 @@ describe("S11-BRIEF / S11-TASK / S12-SELECT / S10-POLICY-MAP", () => {
     );
   });
 
+  it("auto-settles a verify row when the recorded exit matches the declared expectedExit", () => {
+    const store = StoreManager.create("settle-verify-expected-exit");
+    store.setSlice("taskList", {
+      schemaVersion: 1,
+      source: "plan",
+      purpose: "execution",
+      items: [
+        {
+          id: "phase-verify-draft-1",
+          title: "Confirm the failing baseline",
+          status: "active",
+          sourceRef: "phase-verify-draft-1",
+          settleOn: "verify",
+          verify: "pnpm test",
+          expectedExit: 1,
+        },
+      ],
+    });
+    const codes = applyTaskSettleToStore({
+      store,
+      args: { argv: ["pnpm", "test"] },
+      effect: "external",
+      status: "succeeded",
+      toolId: "run_command",
+      output: { exitCode: 1, argv: ["pnpm", "test"], stdout: "1 failed\n" },
+    });
+    expect(codes).toContain("task_settle_advanced");
+    expect(store.getSlice<TaskList>("taskList")?.items[0]?.status).toBe("done");
+  });
+
   it("keeps a verify row open when the passing command is not the declared one", () => {
     const store = StoreManager.create("settle-verify-suite");
     store.setSlice("taskList", {

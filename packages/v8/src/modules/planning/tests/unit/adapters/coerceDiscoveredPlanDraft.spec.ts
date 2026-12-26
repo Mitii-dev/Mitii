@@ -191,6 +191,46 @@ describe("coerceDiscoveredPlanDraft", () => {
     expect(draft?.outOfScope).toEqual(["Starter layout"]);
   });
 
+  it("keeps write and mustRead lists from the draft step", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      steps: [
+        {
+          phaseHint: "change",
+          intent: "Update README",
+          actionSummary: "Document the public command",
+          targetRefs: ["README.md", "src/pages/NavigationPage.ts"],
+          write: ["README.md"],
+          mustRead: ["src/pages/NavigationPage.ts"],
+          expectedOutcome: "README names the command",
+        },
+      ],
+    });
+    expect(draft?.steps[0]?.write).toEqual(["README.md"]);
+    expect(draft?.steps[0]?.mustRead).toEqual(["src/pages/NavigationPage.ts"]);
+  });
+
+  it("keeps declared verify command and expected result fields", () => {
+    const draft = coerceDiscoveredPlanDraft({
+      steps: [
+        {
+          phaseHint: "verify",
+          intent: "Run the focused test",
+          actionSummary: "pnpm test",
+          targetRefs: ["src/widget.test.ts"],
+          expectedOutcome: "Covered",
+          verification: "pnpm test",
+          expectedExit: 1,
+          expectOutput: "widget pending",
+        },
+      ],
+    });
+    expect(draft?.steps[0]).toMatchObject({
+      verification: "pnpm test",
+      expectedExit: 1,
+      expectOutput: "widget pending",
+    });
+  });
+
   it("returns undefined when steps cannot be coerced", () => {
     expect(coerceDiscoveredPlanDraft({ steps: [{ foo: 1 }] })).toBeUndefined();
   });

@@ -4,7 +4,6 @@ import { extractIdentityFields } from "./extractIdentityFields";
 import { extractPackageScripts } from "./extractPackageScripts";
 import { extractRecordFields } from "./extractRecordFields";
 import { listObservedTests } from "./listObservedTests";
-import { bindIdentityValues } from "./bindIdentityValues";
 import { sampleRecordValues } from "./sampleRecordValues";
 import { inventoryObservedCorpus } from "./inventoryObservedCorpus";
 import { extractImportPaths } from "./extractImportPaths";
@@ -25,9 +24,6 @@ export function collectObservedFacts(params: {
     if (text && !facts.includes(text) && facts.length < 40) facts.push(text);
   };
 
-  for (const identity of bindIdentityValues(params.filesRead).slice(0, 8)) {
-    push(`${identity.path} ${identity.field}=${identity.value}`);
-  }
   for (const record of sampleRecordValues(params.filesRead).slice(0, 8)) {
     const pairs = Object.entries(record.fields)
       .slice(0, 8)
@@ -92,8 +88,8 @@ export function collectObservedFacts(params: {
     listings: params.listings,
     searchHits: params.searchHits,
   });
-  if (tests.length > 0) {
-    push(`Observed tests: ${tests.join(", ")}`);
+  for (const test of tests) {
+    push(`Observed test: ${test}`);
   }
   for (const listing of params.listings ?? []) {
     if (listing.entries.length === 0) continue;

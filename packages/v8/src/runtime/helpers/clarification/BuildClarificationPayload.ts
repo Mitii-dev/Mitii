@@ -5,6 +5,7 @@ import type {
   ClarificationPayload,
   ClarificationSessionOption,
 } from "./ClarificationTypes";
+import { normalizeClarificationPayload } from "./NormalizeClarificationPayload";
 
 export function buildClarificationPayload(
   understanding: RequestUnderstandingResult,
@@ -37,7 +38,7 @@ export function buildClarificationPayload(
         };
       },
     );
-    return {
+    return normalizeClarificationPayload({
       clarificationPrompt: truncatePrompt(fromIntent.question),
       clarificationOptions: toUiOptions(sessionOptions),
       clarificationSession: {
@@ -45,7 +46,7 @@ export function buildClarificationPayload(
         slotKind: fromIntent.slotKind ?? "intent",
         options: sessionOptions,
       },
-    };
+    });
   }
 
   const alternatives = understanding.intent.classification.alternatives ?? [];
@@ -61,7 +62,7 @@ export function buildClarificationPayload(
           patch: parseClarificationOptionId(id, humanizeIntent(alt.intent)),
         };
       });
-    return {
+    return normalizeClarificationPayload({
       clarificationPrompt: truncatePrompt(
         fromIntent?.question ?? "What outcome do you want from this request?",
       ),
@@ -72,7 +73,7 @@ export function buildClarificationPayload(
         slotKind: "intent",
         options: sessionOptions,
       },
-    };
+    });
   }
 
   const unclearEvidence = understanding.taskAnalysis.signals
@@ -91,10 +92,10 @@ export function buildClarificationPayload(
       : null) ||
     "I need a bit more detail before continuing. What should I do?";
 
-  return {
+  return normalizeClarificationPayload({
     clarificationPrompt: truncatePrompt(prompt),
     clarificationOptions: [],
-  };
+  });
 }
 
 /**
@@ -130,7 +131,7 @@ function buildFromAmbiguousSlots(
         description: option.description,
         patch: parseClarificationOptionId(option.id, option.label),
       }));
-    return {
+    return normalizeClarificationPayload({
       clarificationPrompt: truncatePrompt(
         understanding.intent.clarification.question,
       ),
@@ -140,7 +141,7 @@ function buildFromAmbiguousSlots(
         slotKind: understanding.intent.clarification.slotKind,
         options: sessionOptions,
       },
-    };
+    });
   }
 
   const slots =
@@ -157,7 +158,7 @@ function buildFromAmbiguousSlots(
       patch: parseClarificationOptionId(option.id, option.label),
     }),
   );
-  return {
+  return normalizeClarificationPayload({
     clarificationPrompt: truncatePrompt(preferred.question),
     clarificationOptions: toUiOptions(sessionOptions),
     clarificationSession: {
@@ -165,7 +166,7 @@ function buildFromAmbiguousSlots(
       slotKind: preferred.kind,
       options: sessionOptions,
     },
-  };
+  });
 }
 
 function truncatePrompt(text: string, maxChars = 480): string {

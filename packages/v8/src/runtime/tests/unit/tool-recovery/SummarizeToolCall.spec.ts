@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { summarizeToolCall } from "../../../helpers/tool-recovery";
+import {
+  summarizeExecutedCommand,
+  summarizeToolCall,
+} from "../../../helpers/tool-recovery";
 
 describe("summarizeToolCall", () => {
   it("summarizes read_file with path and line range", () => {
@@ -21,5 +24,15 @@ describe("summarizeToolCall", () => {
 
   it("returns empty summary for empty read_file args", () => {
     expect(summarizeToolCall("read_file", {})).toBe("");
+  });
+});
+
+describe("summarizeExecutedCommand", () => {
+  it("logs the executed argv array", () => {
+    expect(
+      summarizeExecutedCommand("run_readonly_command", {
+        argv: ["pnpm", "test"],
+      }),
+    ).toBe('argv="pnpm test"');
   });
 });

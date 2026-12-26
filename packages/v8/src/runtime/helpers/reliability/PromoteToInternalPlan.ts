@@ -5,10 +5,12 @@
 
 import { executeMutatePlate } from "../../../modules/decision-policy";
 import type { PlanArtifact } from "../../../modules/planning";
+import type { TaskList } from "../../../modules/task-list";
 import type { RuntimeDecisionSketch } from "../../flow/steps/5-Decide";
 import { planPipeline } from "../../flow/steps/7-PlanPipeline";
 import { gatesAfterPlan } from "../../flow/steps/8-GatesAfterPlan";
 import type { StepContext } from "../../flow/steps/StepContext";
+import { isFastPathDesk } from "../plan/SeedFastPathDesk";
 import { materializeExecutionDesk } from "../plan/MaterializeExecutionDesk";
 import { narrowExecuteToPlanTargets } from "../replate/NarrowExecuteToPlanTargets";
 import {
@@ -56,6 +58,7 @@ export async function promoteToInternalPlan(
   if (!prior) {
     return { ok: false, reasonCodes: ["promotion_missing_decision"] };
   }
+  const existingPlan = ctx.store.getSlice<PlanArtifact>("planArtifact");
   const decision: RuntimeDecisionSketch = {
     ...prior,
     plateId: executeMutatePlate.id,
@@ -63,9 +66,31 @@ export async function promoteToInternalPlan(
     planGate: "none",
     route: "execute",
     grantProfile: executeMutatePlate.grantProfile,
-    reasonCodes: [...prior.reasonCodes, "promoted_to_internal_plan"],
+    reasonCodes: [
+      ...prior.reasonCodes,
+      "promoted_to_internal_plan",
+      ...(existingPlan ? ["promotion_kept_approved_plan"] : []),
+    ],
   };
   ctx.store.setSlice("decision", decision);
+
+  if (existingPlan) {
+    const narrowed = narrowExecuteToPlanTargets({
+      decision,
+      plan: existingPlan,
+    });
+    ctx.store.setSlice("decision", narrowed.decision);
+    reasonCodes.push(...narrowed.reasonCodes, "promotion_kept_approved_plan");
+    const currentDesk = ctx.store.getSlice<TaskList>("taskList");
+    const desk = materializeExecutionDesk({
+      plan: existingPlan,
+      current: isFastPathDesk(currentDesk) ? undefined : currentDesk,
+    });
+    if (desk.taskList) ctx.store.setSlice("taskList", desk.taskList);
+    reasonCodes.push(...desk.reasonCodes);
+    return { ok: true, reasonCodes };
+  }
+
   ctx.store.setSlice("planArtifact", undefined);
 
   const plan = await planPipeline(ctx);

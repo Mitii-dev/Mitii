@@ -1,5 +1,6 @@
 import type { PlanExecutionPack } from "./GetPhase";
 import { resolvePlanBriefPath } from "./ResolvePlanBriefPath";
+import { phaseWorkingMethodLines } from "./PhaseWorkingMethod";
 
 /** Prompt-safe pack text: active phase body full; other phases titles only. */
 export function serializePlanExecutionPack(
@@ -74,8 +75,10 @@ export function serializePlanExecutionPack(
     lines.push(
       `${index + 1}. ${step.intent}: ${step.actionSummary}`,
     );
-    if (step.targetRefs.length > 0) {
-      lines.push(`   write: ${step.targetRefs.join(", ")}`);
+    const write =
+      step.write !== undefined ? step.write : step.targetRefs;
+    if (write.length > 0) {
+      lines.push(`   write: ${write.join(", ")}`);
     }
     if (step.mustRead && step.mustRead.length > 0) {
       lines.push(`   read: ${step.mustRead.join(", ")}`);
@@ -108,6 +111,7 @@ export function serializePlanExecutionPack(
   if (pack.helpers.length > 0) {
     lines.push(`Helpers: ${pack.helpers.join("; ")}`);
   }
+  lines.push(...phaseWorkingMethodLines(pack));
   return lines.join("\n");
 }
 

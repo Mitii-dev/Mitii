@@ -60,7 +60,7 @@ export function requireClarificationAfterPlan(
       kind: "clarification_required",
       payload: {
         clarifyOrigin: "hollow_plan",
-        clarificationPrompt: "Plan needed before building.",
+        clarificationPrompt: "How should I repair this plan before building?",
       },
       reasonCodes: ["gate_clarify_hollow_plan"],
     };

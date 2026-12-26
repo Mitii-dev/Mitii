@@ -6,6 +6,7 @@ import {
   isGenericDiscoverySkeletonPlan,
   looksLikeMultiItemPlanningQuery,
   requiresNonSkeletonDiscoveryDraft,
+  shouldKeepGroundedSkeletonAfterFailedDraft,
 } from "../../../helpers/discoveryDraftQuality";
 
 function planInput(
@@ -237,5 +238,54 @@ describe("isGenericDiscoverySkeletonPlan", () => {
       processHintsApplied: [],
     };
     expect(isGenericDiscoverySkeletonPlan(plan)).toBe(false);
+  });
+
+  it("keeps discovery surfaces for a clear single-outcome ask after a failed draft", () => {
+    expect(
+      shouldKeepGroundedSkeletonAfterFailedDraft({
+        input: planInput({
+          evidence: {
+            ...planInput().evidence,
+            clarity: "clear",
+            requestedOutcomes: [
+              "Put profile definitions in config so adding a new one does not mean editing WDIO conf",
+            ],
+          },
+          discoveryBrief: {
+            schemaVersion: 1,
+            objective: "Put profile definitions in config",
+            filesRead: [
+              { path: "wdio.desktop.conf.ts", reason: "current profile wiring" },
+              { path: "test/shared/config/testConfig.ts", reason: "config surface" },
+            ],
+            targets: [],
+            proposedChangeSurfaces: [
+              {
+                path: "test/shared/config/testConfig.ts",
+                actionHint: "Change",
+                riskLevel: "medium",
+                evidence: "profiles currently live in WDIO conf",
+              },
+            ],
+            discoveredConstraints: [],
+            verificationHints: [],
+            openQuestions: [],
+            confidence: "high",
+          },
+        }),
+        needsScopeFork: false,
+        scopeAlreadyChosen: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("does not keep a grounded skeleton for a true scope fork", () => {
+    expect(
+      shouldKeepGroundedSkeletonAfterFailedDraft({
+        input: planInput(),
+        needsScopeFork: true,
+        scopeAlreadyChosen: false,
+      }),
+    ).toBe(false);
   });
 });

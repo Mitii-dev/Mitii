@@ -32,7 +32,7 @@ export const planStepSchema = z
     intent: z.string().min(1).max(1_000),
     /**
      * Scope / grounding paths (display + discovery). Not settlement.
-     * Settlement uses `write` (or targetRefs minus mustRead when write omitted).
+     * Settlement uses `write`. Omitted write still falls back to targetRefs.
      */
     targetRefs: z.array(z.string().min(1).max(500)).max(32).default([]),
     /**
@@ -43,6 +43,10 @@ export const planStepSchema = z
     actionSummary: z.string().min(1).max(4_000),
     expectedOutcome: z.string().min(1).max(2_000),
     verification: z.string().min(1).max(1_000).optional(),
+    /** Expected process exit for the declared verify command. Omitted means 0. */
+    expectedExit: z.number().int().min(0).max(255).optional(),
+    /** Required substring in recorded stdout/stderr for the verify command. */
+    expectOutput: z.string().min(1).max(300).optional(),
     riskLevel: planStepRiskLevelSchema.default("low"),
     /**
      * D24 / G4 — step is safe to re-run on resume / re-Build without double-applying.

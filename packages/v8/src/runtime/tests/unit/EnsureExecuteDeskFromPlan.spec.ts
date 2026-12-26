@@ -165,6 +165,41 @@ describe("ensureExecuteDeskFromPlan", () => {
     ).toBe(true);
   });
 
+  it("replaces a fast-path desk with the approved plan phases", () => {
+    const store = StoreManager.create("execute-desk-fast");
+    store.setSlice("planArtifact", plan);
+    store.setSlice("taskList", {
+      schemaVersion: TASK_LIST_SCHEMA_VERSION,
+      source: "agent",
+      purpose: "execution",
+      title: "Fast path",
+      items: [
+        {
+          id: "fast_change",
+          title: "Change",
+          status: "active",
+          settleOn: "writes",
+        },
+        {
+          id: "fast_verify",
+          title: "Verify",
+          status: "pending",
+          settleOn: "verify",
+        },
+      ],
+    });
+
+    ensureExecuteDeskFromPlan({ store, route: "execute" });
+
+    const taskList = store.getSlice<{
+      items: Array<{ id: string; phaseId?: string }>;
+    }>("taskList");
+    expect(taskList?.items.some((item) => item.id === "fast_change")).toBe(
+      false,
+    );
+    expect(taskList?.items[0]?.phaseId).toBe("phase-1");
+  });
+
   it("does not materialize a desk outside execute", () => {
     const store = StoreManager.create("execute-desk-3");
     store.setSlice("planArtifact", plan);

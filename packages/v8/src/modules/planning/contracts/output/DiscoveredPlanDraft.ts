@@ -17,6 +17,10 @@ export const discoveredPlanStepSchema = z
     /** Read-only context for the step — never settlement writes. */
     mustRead: z.array(z.string().min(1).max(500)).max(8).optional(),
     expectedOutcome: z.string().min(1).max(2_000),
+    /** Declared verify command for Verify steps. */
+    verification: z.string().min(1).max(1_000).optional(),
+    expectedExit: z.number().int().min(0).max(255).optional(),
+    expectOutput: z.string().min(1).max(300).optional(),
     /** Optional — true when re-running this step is safe (D24). */
     retrySafe: z.boolean().optional(),
   })

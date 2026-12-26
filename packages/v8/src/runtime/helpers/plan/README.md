@@ -22,7 +22,7 @@ Agent runs that seal to `route=plan` draft with the Plan-mode budget, wait for h
 
 ## Memory and handoff
 
-Plan mode recalls typed plan facts and repository-context notes before drafting. After the plan is stored, compact typed facts are written through the memory commit port. Execute packs carry findings, rules, mustRead, symbols, likelyModify, affected, verification, retrySafe, previous notes, and the saved plan file path for the active phase. Build resume stores that path when the host has already written the plan file. A soft living revise refreshes the active phase brief.
+Plan mode recalls typed plan facts and repository-context notes before drafting. After the plan is stored, compact typed facts are written through the memory commit port. Execute packs carry findings, rules, mustRead, symbols, likelyModify, affected, verification, retrySafe, previous notes, and the saved plan file path for the active phase. Each pack ends with a short working method built from the phase's own write and read lists: read those files in one batched call, do not re-open the plan file the pack already carries, and run the phase check once after the edits rather than after every patch. Build resume stores that path when the host has already written the plan file. A soft living revise refreshes the active phase brief.
 
 ## Non-responsibilities
 

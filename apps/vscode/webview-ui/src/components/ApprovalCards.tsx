@@ -1,4 +1,4 @@
-import type { ClarificationOptionView, SuspensionPayload } from '../protocol';
+import type { SuspensionPayload } from '../protocol';
 
 interface ApprovalCardsProps {
   suspension: SuspensionPayload;
@@ -30,12 +30,6 @@ function shortClarifyText(text: string | undefined, max = 480): string | undefin
   }
   if (cleaned.length > max) return `${cleaned.slice(0, max - 1)}…`;
   return cleaned;
-}
-
-function optionAnswer(option: ClarificationOptionView): string {
-  return option.description
-    ? `${option.label} — ${option.description}`
-    : option.label;
 }
 
 function extractField(text: string | undefined, label: string): string | undefined {
@@ -131,15 +125,16 @@ export function ApprovalCards({
   const isContinue = suspension.kind === 'continue_required';
   const isGrantExpansion = suspension.kind === 'grant_expansion_required';
   const approval = suspension.approval;
-  const options = suspension.clarificationOptions ?? [];
+  const options = [...(suspension.clarificationOptions ?? [])].sort(
+    (a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)),
+  );
+  const context = suspension.clarificationContext ?? [];
   const planText = suspension.planText;
   const commandText = approvalCommandText(approval);
   const argumentsText = approvalArgumentsText(approval);
   const grantPaths = suspension.grantExpansion?.extraPaths ?? [];
 
-  const prompt = isHollowPlan
-    ? 'This plan is not ready to Build. Repair the plan first.'
-    : shortClarifyText(
+  const prompt = shortClarifyText(
         isContinue
           ? suspension.continuePrompt ?? suspension.rationale
           : suspension.clarificationPrompt,
@@ -201,6 +196,13 @@ export function ApprovalCards({
   return (
     <div className="card approval-card">
       <h3>{title}</h3>
+      {isClarify && context.length > 0 ? (
+        <ul className="approval-card__context">
+          {context.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
       <p className="approval-card__prompt">{prompt}</p>
       {!isClarify && !isPlan && !isContinue && !isGrantExpansion && approval ? (
         <div className="approval-meta">
@@ -254,13 +256,16 @@ export function ApprovalCards({
                 <button
                   key={option.id}
                   type="button"
-                  className="clarify-option"
-                  onClick={() => onSubmitClarify(optionAnswer(option))}
+                  className={`clarify-option${option.recommended ? ' clarify-option--recommended' : ''}`}
+                  onClick={() => onSubmitClarify(option.id)}
                 >
-                  <span className="clarify-option__label">{option.label}</span>
-                  {option.description ? (
+                  <span className="clarify-option__label">
+                    {option.recommended ? 'Recommended · ' : ''}
+                    {option.label}
+                  </span>
+                  {option.reason || option.description ? (
                     <span className="clarify-option__desc">
-                      {option.description}
+                      {option.reason ?? option.description}
                     </span>
                   ) : null}
                 </button>

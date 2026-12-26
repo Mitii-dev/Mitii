@@ -33,6 +33,10 @@ import {
   markMessageCacheBreakpoint,
 } from "../helpers/anthropicWire";
 import { ModelCapabilityResolver } from "../ModelCapabilityResolver";
+import {
+  anthropicThinkingBudget,
+  requestedOutputTokens,
+} from "../helpers/draftOutputBudget";
 
 export interface AnthropicLlmPortConfig {
   model: string;
@@ -199,8 +203,10 @@ export class AnthropicLlmPort implements LlmPort {
     stream: boolean,
   ): Record<string, unknown> {
     const { system, messages } = mapAnthropicMessages(request.messages);
+    const requested =
+      requestedOutputTokens(request) || this.capabilities.maximumOutputTokens;
     const maxTokens = Math.min(
-      request.maximumOutputTokens ?? this.capabilities.maximumOutputTokens,
+      requested,
       this.capabilities.maximumOutputTokens,
     );
     const caching = this.capabilities.supportsPromptCaching;
@@ -247,10 +253,13 @@ export class AnthropicLlmPort implements LlmPort {
     if (request.reasoning?.enabled && request.reasoning.effort !== "none") {
       const budget =
         ANTHROPIC_DEFAULTS.REASONING_BUDGET_TOKENS[request.reasoning.effort];
-      const thinkingBudget = Math.min(budget, Math.max(1, maxTokens - 1));
       body.thinking = {
         type: "enabled",
-        budget_tokens: thinkingBudget,
+        budget_tokens: anthropicThinkingBudget({
+          request,
+          maxTokens,
+          effortBudget: budget,
+        }),
       };
     }
 

@@ -1,5 +1,8 @@
 import type { ToolRuntimePipeline } from "../../../tool-runtime";
-import { TOOL_RUNTIME_SCHEMA_VERSION } from "../../../tool-runtime";
+import {
+  TOOL_RUNTIME_SCHEMA_VERSION,
+  ToolRuntimeError,
+} from "../../../tool-runtime";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
 import { checkToolAgainstGrant } from "../../tools/CheckToolAgainstGrant";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
@@ -42,17 +45,30 @@ export function executeViaToolRuntime(params: {
         ...grantSurfaceToToolGrant(input.grant),
         approvalMode: "never" as const,
       };
-      const result = await pipeline.execute(
-        {
-          schemaVersion: TOOL_RUNTIME_SCHEMA_VERSION,
-          callId: input.invocationId,
-          toolName: input.toolId,
-          arguments: input.args ?? {},
-          grant,
-          workspaceRoot,
-        },
-        { signal: input.signal, onOutput: input.onOutput },
-      );
+      let result: Awaited<ReturnType<ToolRuntimePipeline["execute"]>>;
+      try {
+        result = await pipeline.execute(
+          {
+            schemaVersion: TOOL_RUNTIME_SCHEMA_VERSION,
+            callId: input.invocationId,
+            toolName: input.toolId,
+            arguments: input.args ?? {},
+            grant,
+            workspaceRoot,
+          },
+          { signal: input.signal, onOutput: input.onOutput },
+        );
+      } catch (error) {
+        // A malformed invocation is one failed tool call, not a dead run.
+        if (!(error instanceof ToolRuntimeError)) throw error;
+        const cause =
+          typeof error.details?.cause === "string" ? error.details.cause : "";
+        return {
+          ok: false,
+          reasonCode: error.code,
+          warnings: [`${error.message} ${cause}`.trim().slice(0, 600)],
+        };
+      }
 
       const ok = result.status === "succeeded";
       const warnings = (result.warnings ?? [])

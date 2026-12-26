@@ -29,6 +29,10 @@ import {
   parseReasoningEffortRejection,
 } from "../helpers/reasoningEffort";
 import {
+  PLAN_DRAFT_OUTPUT_ALLOWANCE,
+  requestedOutputTokens,
+} from "../helpers/draftOutputBudget";
+import {
   formatOpenAiMessage,
   mapOpenAiFinishReason,
   mapOpenAiUsage,
@@ -313,14 +317,14 @@ export class OpenAiCompatibleLlmPort implements LlmPort {
    *
    * An explicit provider limit is a hard ceiling. When the capability is only
    * the soft default (25% of the window), a plan-draft request of at most
-   * 12,000 tokens may exceed that default, within the context left after the
-   * prompt. Larger requests keep the soft default.
+   * the draft allowance may exceed that default, within the context left after
+   * the prompt. Larger requests keep the soft default.
    */
   private resolveMaxTokens(request: ModelRequest): number {
-    const requested = request.maximumOutputTokens ?? 0;
+    const requested = requestedOutputTokens(request);
     const capability = this.capabilities.maximumOutputTokens;
     const clamped = Math.min(requested, capability);
-    const planDraftAllowance = 12_000;
+    const planDraftAllowance = PLAN_DRAFT_OUTPUT_ALLOWANCE;
     if (
       this.outputLimitExplicit ||
       requested <= capability ||

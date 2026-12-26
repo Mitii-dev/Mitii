@@ -10,6 +10,7 @@ import {
   resolveContainedPath,
   resolveScopedSearchPath,
 } from "../internal/PathContainment";
+import { canonicalizeHostProjectStoreRelativePath } from "../internal/HostProjectStorePath";
 import { resolveSearchPattern } from "../internal/SearchPattern";
 import {
   searchFilesInputSchema,
@@ -68,15 +69,21 @@ export async function executeSearchFiles(params: {
   if (result.warning) warnings.push(result.warning);
 
   let redacted = false;
-  const matches = result.matches.map((match) => {
+  const matches = [];
+  for (const match of result.matches) {
     const sanitized = sanitizeTextOutput(match.text, 2_000);
     redacted = redacted || sanitized.redacted;
-    return {
-      path: match.path,
+    const storePath = await canonicalizeHostProjectStoreRelativePath({
+      fileSystem: params.fileSystem,
+      workspaceRoot: params.workspaceRoot,
+      candidatePath: match.path,
+    });
+    matches.push({
+      path: storePath ?? match.path,
       line: match.line,
       text: sanitized.text,
-    };
-  });
+    });
+  }
 
   const truncated = result.truncated;
   const output = searchFilesOutputSchema.parse({

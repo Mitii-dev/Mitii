@@ -94,10 +94,9 @@ export async function matchSkills(params: {
     // Unscoped skills may load from keyword overlap alone.
     // When a skill declares routes, do not apply it on incompatible routes
     // (e.g. ask-concise on execute, or spec-driven on direct_answer).
-    const routeCompatible =
-      skill.routes.length === 0 || hasRouteMatch || skill.alwaysApply;
+    const routeCompatible = skill.routes.length === 0 || hasRouteMatch;
     const applicable =
-      skill.alwaysApply ||
+      (skill.alwaysApply && routeCompatible) ||
       (routeCompatible &&
         (skill.intents.length > 0
           ? hasIntentMatch

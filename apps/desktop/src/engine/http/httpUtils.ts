@@ -49,7 +49,12 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
 }
 
 export function writeNdjson(res: ServerResponse, line: DesktopPromptStreamLine): void {
-  res.write(`${JSON.stringify(line)}\n`);
+  if (res.writableEnded || res.destroyed) return;
+  try {
+    res.write(`${JSON.stringify(line)}\n`);
+  } catch {
+    // Renderer gone; the live-run hub keeps the producer alive.
+  }
 }
 
 export function authorize(

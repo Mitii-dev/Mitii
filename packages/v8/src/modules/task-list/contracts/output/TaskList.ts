@@ -55,6 +55,8 @@ export const taskItemSchema = z
     actionSummary: z.string().min(1).max(DEFAULT_MAX_TASK_ACTION_CHARS).optional(),
     doneWhen: z.string().min(1).max(DEFAULT_MAX_TASK_DONE_WHEN_CHARS).optional(),
     verify: z.string().min(1).max(DEFAULT_MAX_TASK_VERIFY_CHARS).optional(),
+    expectedExit: z.number().int().min(0).max(255).optional(),
+    expectOutput: z.string().min(1).max(300).optional(),
     phaseId: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS).optional(),
     /** Evidence that closes this row. Plan rows set this from the phase role. */
     settleOn: z.enum(["writes", "verify"]).optional(),
@@ -74,6 +76,8 @@ export interface TaskItem {
   actionSummary?: string;
   doneWhen?: string;
   verify?: string;
+  expectedExit?: number;
+  expectOutput?: string;
   phaseId?: string;
   settleOn?: "writes" | "verify";
 }

@@ -64,6 +64,19 @@ describe("classifyCommandRisk", () => {
     expect(risk("cat", "src/a.ts", ">", "x")).toBe("routine");
   });
 
+  it("treats a climbing path into the .mitii store as inside the workspace", () => {
+    expect(
+      classifyCommandRisk({
+        argv: ["sed", "-n", "1,20p", "../../store/plans/run.md"],
+        workspaceRoot: "/work/repo",
+        hostProjectStoreRoot: "/store",
+      }).risk,
+    ).toBe("routine");
+    expect(risk("sed", "-n", "1,20p", "../../store/plans/run.md")).toBe(
+      "outside_workspace",
+    );
+  });
+
   it("allows plain downloads and workspace-absolute paths", () => {
     expect(risk("curl", "https://example.com/file")).toBe("routine");
     expect(risk("ls", "/work/repo/packages")).toBe("routine");

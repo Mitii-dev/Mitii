@@ -14,6 +14,8 @@ describe('engine route table', () => {
     expect(findRoute('GET', '/health')).toBeDefined();
     expect(findRoute('POST', '/v1/prompt')).toBeDefined();
     expect(findRoute('POST', '/v1/resume')).toBeDefined();
+    expect(findRoute('POST', '/v1/attach')).toBeDefined();
+    expect(findRoute('POST', '/v1/cancel')).toBeDefined();
     expect(findRoute('GET', '/v1/git/status')).toBeDefined();
     expect(findRoute('GET', '/v1/workspace/tree')).toBeDefined();
     expect(findRoute('GET', '/v1/mcp')).toBeDefined();

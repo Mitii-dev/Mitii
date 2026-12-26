@@ -163,6 +163,7 @@ export async function executeRuntimeStart(
   const decision = through.decision as RuntimeDecisionSketch;
   const runId = through.store.getStore().runId;
   runIdRef.current = runId;
+  const cancelled = input.abortSignal?.aborted === true;
   // decided / context_ready / prompt_ready are emitted inside runThroughTurnLoop
   // before the model turn loop so hosts see progress during provider waits.
   const usageSketch = buildRuntimeUsageSketch(
@@ -216,12 +217,18 @@ export async function executeRuntimeStart(
           mutationBatchSucceeded,
           heartbeat: input.deps?.heartbeat,
           heartbeatEveryTurns: input.deps?.heartbeatEveryTurns,
+          force: cancelled || through.store.isCancelling(),
         })
       : {
           saved: false,
           policyEnabled: false,
           reasonCodes: ["heartbeat_skip_suspended"],
         };
+  // Persist the live desk first. Marking cancel before the snapshot would
+  // hydrate a cancelled store on Continue and immediately stop again.
+  if (cancelled) {
+    through.store.requestCancel();
+  }
 
   const handoffHistory = through.store.getSlice<
     Array<{
@@ -262,6 +269,13 @@ export async function executeRuntimeStart(
     storeHydrated,
     heartbeatReasonCodes: heartbeat.reasonCodes,
   });
+  if (cancelled && !result.reasonCodes.includes("runtime_cancelled")) {
+    result = {
+      ...result,
+      status: "cancelled",
+      reasonCodes: [...result.reasonCodes, "runtime_cancelled"],
+    };
+  }
   const objective = through.store.getSlice<{ ok?: boolean }>("objectiveChecks");
   if (objective?.ok === false) {
     const promoCodes = await promoteAfterObjectiveFail({
@@ -297,7 +311,11 @@ export async function executeRuntimeStart(
       });
     }
     const after = through.store.getSlice<{ ok?: boolean }>("objectiveChecks");
-    if (after?.ok === false && result.status !== "suspended") {
+    if (
+      after?.ok === false &&
+      result.status !== "suspended" &&
+      result.status !== "cancelled"
+    ) {
       result = {
         ...result,
         status: "failed",

@@ -5,6 +5,8 @@ export const planClarifyOptionSchema = z
     id: z.string().min(1).max(80),
     label: z.string().min(1).max(200),
     detail: z.string().min(1).max(500).optional(),
+    recommended: z.boolean().optional(),
+    reason: z.string().min(1).max(240).optional(),
   })
   .strict();
 

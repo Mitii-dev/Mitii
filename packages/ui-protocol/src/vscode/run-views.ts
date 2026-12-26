@@ -47,6 +47,8 @@ export const ClarificationOptionViewSchema = z.object({
   id: z.string(),
   label: z.string(),
   description: z.string().optional(),
+  recommended: z.boolean().optional(),
+  reason: z.string().optional(),
 });
 export type ClarificationOptionView = z.infer<
   typeof ClarificationOptionViewSchema
@@ -170,6 +172,7 @@ export const SuspensionPayloadSchema = z.object({
   clarificationPrompt: z.string().optional(),
   /** Why clarification_required fired (hollow_plan, scope_fork, …). */
   clarifyOrigin: z.string().optional(),
+  clarificationContext: z.array(z.string()).optional(),
   clarificationOptions: z.array(ClarificationOptionViewSchema).optional(),
   /** Structured plan awaiting approval (plan_approval_required). */
   plan: PlanViewSchema.nullable().optional(),

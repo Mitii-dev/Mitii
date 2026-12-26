@@ -84,6 +84,14 @@ export const clarificationOptionSchema = z
         const trimmed = value?.trim();
         return trimmed && trimmed.length > 0 ? trimmed : undefined;
       }),
+    recommended: z.boolean().optional(),
+    reason: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const trimmed = value?.trim();
+        return trimmed && trimmed.length > 0 ? trimmed : undefined;
+      }),
   })
   .strict();
 
@@ -95,6 +103,7 @@ export const agentRunSuspensionSchema = z
     clarificationPrompt: z.string().min(1).max(2_000).optional(),
     /** Why clarification_required fired (hollow_plan, scope_fork, …). */
     clarifyOrigin: z.string().min(1).max(64).optional(),
+    clarificationContext: z.array(z.string().min(1).max(240)).max(2).optional(),
     clarificationOptions: z.array(clarificationOptionSchema).max(8).optional(),
     /** Structured plan awaiting approval/edit when kind is plan_approval_required. */
     plan: planArtifactSchema.optional(),

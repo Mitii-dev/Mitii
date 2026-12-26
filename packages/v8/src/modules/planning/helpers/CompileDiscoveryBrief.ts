@@ -56,23 +56,25 @@ export function compileDiscoveryBrief(
     })),
   );
 
+  const searchTargets = searchFiles.map((hit) => ({
+    kind: inferTargetKind(hit.path),
+    value: hit.path,
+    reason: hit.reason,
+    explicit: false,
+  }));
   const targets = uniqueTargets([
     ...parsed.explicitTargets.map((target) => ({
       ...target,
       value: normalizePath(target.value),
     })),
+    ...searchTargets.filter((target) => target.kind === "test"),
     ...filesRead.map((file) => ({
       kind: inferTargetKind(file.path),
       value: file.path,
       reason: file.reason,
       explicit: false,
     })),
-    ...searchFiles.map((hit) => ({
-      kind: inferTargetKind(hit.path),
-      value: hit.path,
-      reason: hit.reason,
-      explicit: false,
-    })),
+    ...searchTargets.filter((target) => target.kind !== "test"),
   ]);
 
   const inferredSurfaces = inferChangeSurfaces({

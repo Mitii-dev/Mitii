@@ -32,6 +32,7 @@ export function buildRuntimeUsageSketch(
     summary?: string;
     reasonCode?: string;
     outputPreview?: string;
+    outputExcerpt?: string;
     exitCode?: number;
   }>;
 } {
@@ -48,6 +49,7 @@ export function buildRuntimeUsageSketch(
       ...(meta?.summary ? { summary: meta.summary } : {}),
       ...(meta?.reasonCode ? { reasonCode: meta.reasonCode } : {}),
       ...(meta?.outputPreview ? { outputPreview: meta.outputPreview } : {}),
+      ...(meta?.outputExcerpt ? { outputExcerpt: meta.outputExcerpt } : {}),
       ...(typeof meta?.exitCode === "number" ? { exitCode: meta.exitCode } : {}),
     };
   });

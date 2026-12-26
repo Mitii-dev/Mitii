@@ -65,6 +65,20 @@ describe("understandViaAssessment (S2-RU)", () => {
     expect(result.intent.classification.primaryTaskIntent).toBe("refactor");
   });
 
+  it("maps officer clarification options into understanding", () => {
+    const ballot = assessDirection({
+      schemaVersion: 1,
+      userCommand: "fix it",
+      mode: "agent",
+    });
+    const result = mapAssessmentToUnderstandingResult(ballot);
+    expect(result.intent.status).toBe("clarification_required");
+    expect(result.intent.clarification?.options.length).toBeGreaterThanOrEqual(2);
+    expect(
+      result.intent.clarification?.options.some((option) => option.recommended),
+    ).toBe(true);
+  });
+
   it("mapAssessmentToUnderstandingResult mirrors planningHint dual flags", () => {
     const ballot = assessDirection({
       schemaVersion: 1,

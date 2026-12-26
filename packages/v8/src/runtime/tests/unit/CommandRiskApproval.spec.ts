@@ -123,6 +123,28 @@ describe("approval by what a command does", () => {
     }
   });
 
+  it("does not ask again for the same argv already approved in this run", async () => {
+    const h = harness("when_required");
+    h.store.setSlice("approvedCommands", [["rm", "-rf", "dist"]]);
+    const batch = await runTurnLoopToolCalls({
+      ...h.input(["rm", "-rf", "dist"]),
+      grant: {
+        ...h.input(["rm", "-rf", "dist"]).grant,
+        approvedCommands: [["rm", "-rf", "dist"]],
+      },
+    });
+    expect(batch.gate).toBeUndefined();
+    expect(h.executed).toHaveLength(1);
+  });
+
+  it("still asks for a different argv after an earlier approval", async () => {
+    const h = harness("when_required");
+    h.store.setSlice("approvedCommands", [["rm", "-rf", "dist"]]);
+    const batch = await runTurnLoopToolCalls(h.input(["rm", "-rf", "tmp"]));
+    expect(batch.gate).toBeDefined();
+    expect(h.executed).toHaveLength(0);
+  });
+
   it("records why a command waits and shows it on the approval card", async () => {
     const result = await run("when_required", ["git", "stash", "push"]);
     const pending = result.store.getSlice<{

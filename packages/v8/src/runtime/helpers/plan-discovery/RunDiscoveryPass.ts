@@ -22,7 +22,7 @@ import {
   type EnforceDiscoveryQualityFloorResult,
 } from "./EnforceDiscoveryQualityFloor";
 import { filterPackFocusForObjective } from "./FilterPackFocusForObjective";
-import { extractExplicitFilePaths } from "../../../modules/decision-policy";
+import { extractObjectivePeekPaths } from "./ObjectivePeekPaths";
 import {
   resolveDiscoveryReadiness,
   type DiscoveryReadiness,
@@ -53,6 +53,11 @@ export interface RunDiscoveryPassInput {
    * exist so discovery is not seed-only stale evidence.
    */
   preferLiveResearch?: boolean;
+  /**
+   * Replan after writes: frozen focus paths miss new files, so reads go
+   * workspace-wide. Write fences stay on mutationPathScopes.
+   */
+  replanAfterWrites?: boolean;
   /**
    * Scales dig-until-floor thresholds (large needs more productive reads).
    * Used when preferLiveResearch keeps digging past early natural stops.
@@ -90,6 +95,18 @@ export function clipDiscoveryObjective(value: string): string {
   return `${trimmed.slice(0, DISCOVERY_OBJECTIVE_MAX_CHARS - 1)}…`;
 }
 
+export function discoveryUsesWorkspaceReads(input: {
+  preferLive: boolean;
+  focusPaths: readonly string[];
+  taskSize?: string;
+  replanAfterWrites?: boolean;
+}): boolean {
+  if (input.preferLive || input.replanAfterWrites === true) return true;
+  if (input.focusPaths.length === 0) return true;
+  const size = (input.taskSize ?? "").trim().toLowerCase();
+  return size === "medium" || size === "large" || size === "xlarge";
+}
+
 function uniquePaths(paths: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -102,19 +119,7 @@ function uniquePaths(paths: readonly string[]): string[] {
   return out;
 }
 
-/** Paths named in the ask that plan-mode discovery should actually read. */
-export function extractObjectivePeekPaths(objective: string): string[] {
-  const explicit = extractExplicitFilePaths(objective);
-  const extras: string[] = [];
-  const lower = objective.toLowerCase();
-  if (/\bpackage\.json\b|\bvitest\b|\bnpm\b|\bpnpm\b/.test(lower)) {
-    extras.push("package.json");
-  }
-  if (/\bvitest\b|\btesting library\b|\btest(s)?\b/.test(lower)) {
-    extras.push("vite.config.js", "vite.config.ts", "vitest.config.ts");
-  }
-  return uniquePaths([...explicit, ...extras]).slice(0, 8);
-}
+export { extractObjectivePeekPaths };
 
 function seedFromPack(
   objective: string,
@@ -172,13 +177,20 @@ export async function runDiscoveryPass(
       };
 
   const effectiveFocus = focusFilter.focusPaths;
-  // Plan live research must read beyond focus (package.json, tests, root).
+  const workspaceWideReads = discoveryUsesWorkspaceReads({
+    preferLive,
+    focusPaths: effectiveFocus,
+    taskSize: input.taskSize,
+    replanAfterWrites: input.replanAfterWrites === true,
+  });
+  // Plan live research and medium+ execute must read beyond frozen focus
+  // (package.json, tests, newly created files). Write fences stay separate.
   // W8b: medium+ unlocks dig dry-run checks (run_readonly_command).
+  const namedPaths = extractObjectivePeekPaths(input.objective);
   const grant = buildReadonlyDiscoveryGrant({
-    readPaths:
-      preferLive || effectiveFocus.length === 0
-        ? ["."]
-        : effectiveFocus,
+    readPaths: workspaceWideReads
+      ? ["."]
+      : uniquePaths([...effectiveFocus, ...namedPaths]),
     taskSize: input.taskSize,
   });
 
@@ -226,11 +238,8 @@ export async function runDiscoveryPass(
     );
   });
 
-  // Also peek explicit path tokens from the objective (tests, package.json).
-  const objectivePaths = preferLive
-    ? extractObjectivePeekPaths(input.objective)
-    : [];
-  const peekQueue = uniquePaths([...unreadFocus, ...objectivePaths]);
+  // Peek ask-named files, including README, even on the small focus grant.
+  const peekQueue = uniquePaths([...unreadFocus, ...namedPaths]);
 
   // Leave headroom so the dig model loop can still call tools after peeks.
   const digReserveTools = preferLive
@@ -286,7 +295,10 @@ export async function runDiscoveryPass(
   // Prefer live even after focus peeks so manifests / tests get listed.
   const needRootPeek =
     Boolean(input.tools) &&
-    (preferLive || effectiveFocus.length === 0 || toolCalls === 0) &&
+    (preferLive ||
+      workspaceWideReads ||
+      effectiveFocus.length === 0 ||
+      toolCalls === 0) &&
     toolCalls < input.budget.maxToolCalls &&
     fileReads < input.budget.maxFileReads;
 

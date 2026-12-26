@@ -13,7 +13,7 @@ Each skill is a folder with `SKILL.md` (front matter + playbook body).
 
 ## Packs
 
-- Core defaults: `safety-always`, `ask-concise`, `bugfix-localize`, `planning-default`, `medium-planning`
+- Core defaults: `safety-always`, `clarification`, `ask-concise`, `bugfix-localize`, `planning-visible`, `agent-internal-planning`, `agent-fast-track`
 - Writing recipes: `git-commit-message`, `git-pr-summary`, `release-changelog`
   (VS Code SCM / CLI `commit-message` | `pr-summary` | `changelog` force-attach these)
 - Data-path debug: `api-db-runtime-debug` (recipe `debug-api-data-path`; Debug mode)

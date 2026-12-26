@@ -157,6 +157,18 @@ describe("serializePlanText", () => {
     expect(text).not.toMatch(/## Verification\n- lint/);
   });
 
+  it("emits Write from step.write and Files only for remaining scope", () => {
+    const plan = planWithTargets();
+    plan.phases[0]!.steps[0] = {
+      ...plan.phases[0]!.steps[0]!,
+      write: ["src/auth/Login.ts"],
+      targetRefs: ["src/auth/Login.ts", "src/auth/types.ts"],
+    };
+    const text = serializePlanText(plan);
+    expect(text).toContain("**Write:** src/auth/Login.ts");
+    expect(text).toContain("**Files:** src/auth/types.ts");
+  });
+
   it("emits need and affected lines when present", () => {
     const plan = planWithTargets();
     plan.phases[0]!.steps[0] = {

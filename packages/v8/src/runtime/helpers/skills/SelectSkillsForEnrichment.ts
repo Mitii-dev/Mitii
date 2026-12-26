@@ -102,6 +102,7 @@ export async function selectSkillsForEnrichment(params: {
         route: decision.route,
         scope: understanding.taskAnalysis?.scope,
         complexity: understanding.taskAnalysis?.complexity,
+        planningDepth: decision.planningDepth,
       }),
       ...(packSkillIds ?? []),
     ]),

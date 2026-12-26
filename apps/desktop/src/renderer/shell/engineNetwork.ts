@@ -4,7 +4,7 @@
  */
 
 const TRANSIENT_ENGINE_NETWORK =
-  /failed to fetch|network\s*error|networkerror|load failed|econnrefused|econnreset|socket hang up/i;
+  /failed to fetch|network\s*error|networkerror|load failed|econnrefused|econnreset|socket hang up|stream_incomplete|err_failed|err_connection_reset|err_network_changed|err_internet_disconnected|network service/i;
 
 export function isTransientEngineNetworkError(err: unknown): boolean {
   if (!err) return false;

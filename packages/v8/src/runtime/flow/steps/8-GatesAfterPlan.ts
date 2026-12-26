@@ -1,7 +1,21 @@
 import { applyGate, evaluateGates } from "../../helpers/gates";
 import type { ApplyGateResult } from "../../helpers/gates";
 import { resolvePlanExit } from "../../helpers/plan";
-import type { PlanArtifact } from "../../../modules/planning";
+import type {
+  DiscoveryBrief,
+  PlanArtifact,
+  PlanClarifyDraft,
+  PlanStrategyDecision,
+} from "../../../modules/planning";
+import {
+  afterPlanClarifyFlags,
+  amendMessageWithClarification,
+  buildAfterPlanClarificationPayload,
+  clarifyCapReached,
+  persistClarificationGatePayload,
+  recommendedClarificationLabel,
+} from "../../helpers/clarification";
+import type { SituationPack } from "../../contracts/orient/SituationPack";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { PlanPipelineSketch } from "./7-PlanPipeline";
 import type { StepContext } from "./StepContext";
@@ -97,6 +111,20 @@ export async function gatesAfterPlan(
     return undefined;
   }
 
+  const pack = ctx.store.getSlice<SituationPack>("situationPack");
+  const clarifyDraft = ctx.store.getSlice<PlanClarifyDraft>("clarifyDraft");
+  const planStrategy = ctx.store.getSlice<PlanStrategyDecision>("planStrategy");
+  const forkFlags = afterPlanClarifyFlags({
+    mode: ctx.mode,
+    route: decision.route,
+    planningDepth,
+    message: ctx.input.message,
+    query: pack?.request?.text ?? pack?.requestText,
+    clarifyDraft,
+    planStrategy,
+    planArtifact,
+  });
+
   const sealedAgentPlan =
     ctx.mode === "agent" &&
     (decision.route === "plan" ||
@@ -113,8 +141,11 @@ export async function gatesAfterPlan(
       planningDepth,
       hollowPlan: true,
       hasReadyPlan: false,
+      ...forkFlags,
     });
     if (verdict) {
+      const capped = maybeAssumeClarifyCap(ctx, verdict.payload.clarifyOrigin);
+      if (capped) return undefined;
       const result = await applyGate(
         verdict,
         {
@@ -126,6 +157,14 @@ export async function gatesAfterPlan(
           storeSnapshot: ctx.store.snapshot(),
         },
       );
+      const card = buildAfterPlanClarificationPayload({
+        origin: "hollow_plan",
+        clarifyDraft,
+        hollowFindings: planArtifact?.openQuestions,
+        ask: pack?.request?.text ?? pack?.requestText ?? ctx.input.message,
+        planArtifact,
+        discoveryBrief: ctx.store.getSlice<DiscoveryBrief>("discoveryBrief"),
+      });
       const enriched: ApplyGateResult = {
         ...result,
         reasonCodes: [
@@ -135,14 +174,16 @@ export async function gatesAfterPlan(
         ],
         payload: {
           ...result.payload,
-          clarificationPrompt:
-            typeof result.payload.clarificationPrompt === "string"
-              ? result.payload.clarificationPrompt
-              : "Plan needed before building.",
-          clarifyOrigin:
-            typeof result.payload.clarifyOrigin === "string"
-              ? result.payload.clarifyOrigin
-              : "hollow_plan",
+          ...(card
+            ? persistClarificationGatePayload({
+                store: ctx.store,
+                origin: "hollow_plan",
+                payload: card,
+              })
+            : {
+                clarificationPrompt: "How should I repair this plan before building?",
+                clarifyOrigin: "hollow_plan",
+              }),
         },
       };
       ctx.store.setSlice("lastGate", enriched);
@@ -179,10 +220,22 @@ export async function gatesAfterPlan(
     planGate,
     planningDepth,
     hasReadyPlan,
+    ...forkFlags,
     ...(discoveryReadiness ? { discoveryReadiness } : {}),
   });
 
   if (!verdict) return undefined;
+
+  if (
+    verdict.action === "suspend" &&
+    verdict.kind === "clarification_required"
+  ) {
+    const origin =
+      typeof verdict.payload.clarifyOrigin === "string"
+        ? verdict.payload.clarifyOrigin
+        : undefined;
+    if (maybeAssumeClarifyCap(ctx, origin)) return undefined;
+  }
 
   const result = await applyGate(
     verdict,
@@ -200,22 +253,62 @@ export async function gatesAfterPlan(
     (typeof result.payload?.nextOnApprove === "string"
       ? result.payload.nextOnApprove
       : undefined);
+  const origin =
+    typeof result.payload.clarifyOrigin === "string"
+      ? result.payload.clarifyOrigin
+      : undefined;
+  const card =
+    result.kind === "clarification_required"
+      ? buildAfterPlanClarificationPayload({
+          origin,
+          clarifyDraft,
+          discoveryReadiness,
+          ask: pack?.request?.text ?? pack?.requestText ?? ctx.input.message,
+          planArtifact,
+          discoveryBrief: ctx.store.getSlice<DiscoveryBrief>("discoveryBrief"),
+        })
+      : undefined;
+  const payload = {
+    ...result.payload,
+    ...(nextOnApprove ? { nextOnApprove } : {}),
+    ...(planExit.kind ? { planExitKind: planExit.kind } : {}),
+    ...(card && origin
+      ? persistClarificationGatePayload({
+          store: ctx.store,
+          origin,
+          payload: card,
+        })
+      : {}),
+  };
   ctx.store.setSlice("lastGate", {
     ...result,
     reasonCodes: [...result.reasonCodes, ...planExit.reasonCodes],
-    payload: {
-      ...result.payload,
-      ...(nextOnApprove ? { nextOnApprove } : {}),
-      ...(planExit.kind ? { planExitKind: planExit.kind } : {}),
-    },
+    payload,
   });
   return {
     ...result,
     reasonCodes: [...result.reasonCodes, ...planExit.reasonCodes],
-    payload: {
-      ...result.payload,
-      ...(nextOnApprove ? { nextOnApprove } : {}),
-      ...(planExit.kind ? { planExitKind: planExit.kind } : {}),
-    },
+    payload,
   };
+}
+
+function maybeAssumeClarifyCap(
+  ctx: StepContext,
+  origin: unknown,
+): boolean {
+  if (!clarifyCapReached(ctx.store)) return false;
+  const card = buildAfterPlanClarificationPayload({
+    origin: typeof origin === "string" ? origin : undefined,
+    clarifyDraft: ctx.store.getSlice("clarifyDraft"),
+    ask: ctx.input.message,
+    planArtifact: ctx.store.getSlice<PlanArtifact>("planArtifact"),
+    discoveryBrief: ctx.store.getSlice<DiscoveryBrief>("discoveryBrief"),
+  });
+  ctx.input.message = amendMessageWithClarification(
+    ctx.input.message,
+    card
+      ? recommendedClarificationLabel(card)
+      : "Proceed with the recommended option",
+  );
+  return true;
 }

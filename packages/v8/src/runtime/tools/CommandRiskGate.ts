@@ -3,6 +3,7 @@ import {
   type CommandRiskAssessment,
 } from "../../modules/decision-policy";
 import { commandExecutorFor } from "./CommandPolicyEscalation";
+import { resolveHostProjectStoreRootSync } from "../../tool-runtime";
 
 /** The argv of a program-run call, when the call carries a valid one. */
 export function commandArgvOf(
@@ -27,7 +28,11 @@ export function assessCommandCall(input: {
   const argv = commandArgvOf(input.toolId, input.args);
   if (!argv) return undefined;
   return {
-    ...classifyCommandRisk({ argv, workspaceRoot: input.workspaceRoot }),
+    ...classifyCommandRisk({
+      argv,
+      workspaceRoot: input.workspaceRoot,
+      hostProjectStoreRoot: resolveHostProjectStoreRootSync(input.workspaceRoot),
+    }),
     argv,
   };
 }

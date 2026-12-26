@@ -86,6 +86,8 @@ export function draftPlan(
     discoveryBrief,
     maxFilesPerBatch: input.maxFilesPerBatch,
     clarify,
+    query: input.query,
+    constraints: evidence.constraints,
   });
 
   const skillIds = uniqueStrings(

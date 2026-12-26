@@ -8,6 +8,7 @@ import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirecti
 import type { SituationPack } from "../../contracts/orient/SituationPack";
 import { pushRuntimeModelTurnEvent } from "../../helpers/events/PushRuntimeModelEvents";
 import { takeSealedAssessment } from "../../helpers/carry";
+import { loadClarificationSkillText } from "../../helpers/clarification";
 import type { StepContext } from "./StepContext";
 
 /**
@@ -41,6 +42,9 @@ export async function assessDirection(
   const model = ctx.deps?.model;
   const sink = ctx.deps?.eventSink;
   const runId = ctx.store.getStore().runId;
+  const clarificationSkill = await loadClarificationSkillText(
+    ctx.deps?.skillsCatalog,
+  );
   const assessment = await assessDirectionWithLlm(
     input,
     model
@@ -66,6 +70,7 @@ export async function assessDirection(
           return response.text;
         }
       : undefined,
+    { clarificationSkill },
   );
 
   ctx.store.setSlice("assessment", assessment);

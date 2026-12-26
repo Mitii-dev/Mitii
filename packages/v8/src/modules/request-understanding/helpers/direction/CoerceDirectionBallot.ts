@@ -61,5 +61,26 @@ export function coerceDirectionBallot(raw: unknown): unknown {
   if ("scope" in next) {
     next.scope = coerceEnum(next.scope, SCOPE_ALIASES);
   }
+  if ("clarificationQuestions" in next) {
+    next.clarificationQuestions = coerceClarificationQuestions(
+      next.clarificationQuestions,
+    );
+  }
   return next;
+}
+
+function coerceClarificationQuestions(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((item) => {
+    if (typeof item === "string" && item.trim()) {
+      return { question: item.trim(), blocking: true, options: [], context: [] };
+    }
+    const record = asRecord(item);
+    if (!record) return item;
+    const next = { ...record };
+    if (typeof next.question !== "string" && typeof next.text === "string") {
+      next.question = next.text;
+    }
+    return next;
+  });
 }

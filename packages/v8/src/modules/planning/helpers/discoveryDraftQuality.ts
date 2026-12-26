@@ -73,6 +73,36 @@ export function isGenericDiscoverySkeletonPlan(plan: PlanArtifact): boolean {
   return allSurfaceRows && changeSteps.length <= 1;
 }
 
+/**
+ * Clear single-outcome asks keep discovery surfaces after a failed model draft.
+ * Soft-unclear D17 open questions stay off that path.
+ */
+export function shouldKeepGroundedSkeletonAfterFailedDraft(params: {
+  input: PlanningParsedInput;
+  needsScopeFork: boolean;
+  scopeAlreadyChosen: boolean;
+}): boolean {
+  if (params.needsScopeFork || params.scopeAlreadyChosen) {
+    return false;
+  }
+  if (params.input.evidence.clarity !== "clear") {
+    return false;
+  }
+  const outcomes = (params.input.evidence.requestedOutcomes ?? [])
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (outcomes.length > 1) {
+    return false;
+  }
+  const brief = params.input.discoveryBrief;
+  if (!brief) {
+    return false;
+  }
+  return (
+    brief.proposedChangeSurfaces.length > 0 || brief.filesRead.length > 0
+  );
+}
+
 export function clarifyStrategyAfterFailedDiscoveryDraft(
   prior?: PlanStrategyDecision,
 ): PlanStrategyDecision {

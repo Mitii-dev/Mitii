@@ -6,10 +6,13 @@ import {
 import type { DiscoveryBrief, DiscoveredPlanDraft, PlanningParsedInput } from "../../contracts";
 import { collectCompletionTextAllowPartial, parseDraftJson } from "./modelJson";
 import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
+import { isNonTerminatingCommand } from "../../helpers/nonTerminatingCommand";
 
 const OUTLINE_SYSTEM = `Draft a plan OUTLINE only.
-Return JSON: { "objective": string, "verificationCommands": string[], "phases": [{ "name": string, "files": string[] }] }.
-Name Change phases and one Verify phase. List real files per phase. No full step prose.`;
+Return JSON: { "objective": string, "verificationCommands": string[], "phases": [{ "name": string, "files": string[], "action": string }] }.
+Name Change phases and one Verify phase. List real files per phase.
+"action" is one sentence naming the concrete change (what is added or edited and why), not "update files".
+verificationCommands are commands that exit on their own (tests, list, dry-run, typecheck) — not dev servers, watchers, or report viewers.`;
 
 export async function draftOutlinePlan(params: {
   input: PlanningParsedInput;
@@ -35,42 +38,60 @@ export async function draftOutlinePlan(params: {
     toolChoice: "none",
   }) as ModelRequest;
 
-  let collected = await collectCompletionTextAllowPartial({
-    llm: params.llm,
-    request,
-  });
-  if (collected.truncated || !collected.text) {
+  let collected: { text: string; truncated: boolean };
+  try {
     collected = await collectCompletionTextAllowPartial({
       llm: params.llm,
       request,
     });
+    if (collected.truncated || !collected.text) {
+      collected = await collectCompletionTextAllowPartial({
+        llm: params.llm,
+        request,
+      });
+    }
+  } catch {
+    return undefined;
   }
   try {
     const raw = parseDraftJson(collected.text) as {
       objective?: string;
       verificationCommands?: string[];
-      phases?: Array<{ name?: string; files?: string[] }>;
+      phases?: Array<{ name?: string; files?: string[]; action?: string }>;
     };
+    let changeIndex = 0;
+    const verifyCommands = (raw.verificationCommands ?? []).filter(
+      (command) => !isNonTerminatingCommand(command),
+    );
     const steps = (raw.phases ?? []).flatMap((phase) => {
       const verify = /verify/i.test(phase.name ?? "");
       const files = (phase.files ?? []).filter(Boolean).slice(0, 16);
       if (files.length === 0) return [];
+      const label = outlinePhaseLabel(phase.name, verify);
+      if (!verify) changeIndex += 1;
+      const action = (phase.action ?? "").trim().slice(0, 600);
       return [
         {
           phaseHint: verify ? ("verify" as const) : ("change" as const),
-          intent: `Outline — ${phase.name ?? (verify ? "Verify" : "Change")}`,
+          intent: verify
+            ? `Outline — ${label}`
+            : `Outline — Phase ${changeIndex} — ${label}`,
           actionSummary: verify
-            ? `Verify with ${(raw.verificationCommands ?? ["declared verify command"]).join(", ")}`
-            : `Apply outline work in ${files.join(", ")}`,
+            ? `Verify with ${(verifyCommands.length > 0 ? verifyCommands : ["declared verify command"]).join(", ")}`
+            : action
+              ? `${action} (${files.join(", ")})`
+              : `Apply outline work in ${files.join(", ")}`,
           targetRefs: files,
-          expectedOutcome: verify ? "Verification passes" : "Phase files updated",
+          expectedOutcome: verify
+            ? "Verification passes"
+            : action || "Phase files updated",
         },
       ];
     });
     if (steps.length === 0) return undefined;
     return coerceDiscoveredPlanDraft({
       objective: raw.objective ?? params.input.query,
-      verificationCommands: raw.verificationCommands ?? [],
+      verificationCommands: verifyCommands,
       steps,
     }) ?? undefined;
   } catch {
@@ -78,6 +99,11 @@ export async function draftOutlinePlan(params: {
   }
 }
 
-export function shouldDraftOutline(input: PlanningParsedInput): boolean {
-  return input.evidence.taskSize === "large";
+function outlinePhaseLabel(name: string | undefined, verify: boolean): string {
+  const raw = (name ?? (verify ? "Verify" : "Change")).trim();
+  const stripped = raw
+    .replace(/^change\s*[—:\-–]\s*/i, "")
+    .replace(/^phase\s*\d+\s*[—:\-–]\s*/i, "")
+    .trim();
+  return stripped || (verify ? "Verify" : "Change");
 }

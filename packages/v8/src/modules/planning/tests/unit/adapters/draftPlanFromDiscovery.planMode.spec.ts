@@ -85,7 +85,12 @@ describe("draftPlanFromDiscovery plan mode", () => {
     if (!result.ok) return;
     expect(result.draft.steps.length).toBeGreaterThanOrEqual(2);
     expect(result.draft.steps[0]?.intent).toContain("notes create");
-    expect(requests[0]?.maximumOutputTokens).toBe(12_000);
+    expect(requests[0]?.maximumOutputTokens).toBe(16_000);
+    expect(requests[0]?.system).toMatch(/write/);
+    expect(requests[0]?.system).toMatch(/mustRead/);
+    expect(requests[0]?.system).toMatch(/verification/);
+    expect(requests[0]?.system).toMatch(/expectedExit/);
+    expect(requests[0]?.system).not.toMatch(/do not shorten for a token budget/);
     expect(requests[1]?.system).toMatch(/CONTINUE|updating plan\.md/i);
     expect(requests[1]?.system).not.toMatch(/Max 8 steps/i);
   });
@@ -170,7 +175,7 @@ describe("draftPlanFromDiscovery plan mode", () => {
       llm: llm as never,
     });
     expect(result.ok).toBe(true);
-    expect(requests[0]?.maximumOutputTokens).toBe(12_000);
+    expect(requests[0]?.maximumOutputTokens).toBe(16_000);
   });
 
   it("retries a truncated internal draft instead of accepting the partial", async () => {
@@ -322,6 +327,100 @@ describe("draftPlanFromDiscovery plan mode", () => {
     expect(calls).toBe(2);
   });
 
+  it("retries empty truncated content with thinking off and ignores reasoning text", async () => {
+    const efforts: Array<string | undefined> = [];
+    const base = fakeLlm([
+      {
+        content: "",
+        reasoning: '{"objective":"not a draft","steps":[]}',
+        finishReason: "length",
+      },
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: { reasoning?: { effort?: string } }) {
+        efforts.push(request.reasoning?.effort);
+        yield* base.complete(request as never);
+      },
+    };
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({ mode: "plan", discoveryBrief }),
+      discoveryBrief,
+      llm: llm as never,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.draft.steps[0]?.intent).toContain("notes create");
+    expect(efforts[0]).toBe("medium");
+    expect(efforts[1]).toBe("none");
+  });
+
+  it("continues a truncated JSON draft instead of restarting a longer plan", async () => {
+    const prompts: string[] = [];
+    const partial = '{"objective":"Multi-phase notes feature","steps":[{"phaseHint":"change"';
+    const base = fakeLlm([
+      { content: partial, finishReason: "length" },
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: {
+        messages?: Array<{ role: string; content: string }>;
+        reasoning?: { effort?: string };
+      }) {
+        prompts.push(
+          request.messages?.find((message) => message.role === "user")?.content ??
+            "",
+        );
+        yield* base.complete(request as never);
+      },
+    };
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({ mode: "plan", discoveryBrief }),
+      discoveryBrief,
+      llm: llm as never,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(prompts[1]).toContain("CONTINUE: Prior JSON was truncated");
+    expect(prompts[1]).toContain(partial);
+    expect(result.draft.steps[0]?.intent).toContain("notes create");
+  });
+
+  it("recovers a medium truncated draft with an outline from discovered files", async () => {
+    const outline = {
+      objective: "Multi-phase notes feature",
+      verificationCommands: ["pnpm test"],
+      phases: [
+        { name: "Change", files: ["notes/create.ts"] },
+        { name: "Verify", files: ["notes/"] },
+      ],
+    };
+    const llm = fakeLlm([
+      { content: "", reasoning: "thinking only", finishReason: "length" },
+      { content: "", finishReason: "length" },
+      { content: JSON.stringify(outline), finishReason: "stop" },
+    ]);
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({
+        mode: "plan",
+        discoveryBrief,
+        evidence: {
+          ...baseInput().evidence,
+          taskSize: "medium",
+        },
+      }),
+      discoveryBrief,
+      llm,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.draft.steps.some((step) => step.targetRefs.includes("notes/create.ts"))).toBe(
+      true,
+    );
+  });
+
   it("lets the caller lower plan-mode draft reasoning effort", async () => {
     const efforts: Array<string | undefined> = [];
     const base = fakeLlm([
@@ -345,5 +444,116 @@ describe("draftPlanFromDiscovery plan mode", () => {
       reasoningEffort: "low",
     });
     expect(efforts).toEqual(["low"]);
+  });
+
+  it("reserves separate thinking and JSON caps for internal drafts", async () => {
+    const requests: Array<{
+      maximumOutputTokens?: number;
+      reasoning?: { effort?: string; maximumTokens?: number };
+    }> = [];
+    const base = fakeLlm([
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: {
+        maximumOutputTokens?: number;
+        reasoning?: { effort?: string; maximumTokens?: number };
+      }) {
+        requests.push({
+          maximumOutputTokens: request.maximumOutputTokens,
+          reasoning: request.reasoning,
+        });
+        yield* base.complete(request as never);
+      },
+    };
+    const readyBrief = {
+      ...discoveryBrief,
+      readiness: { progressPct: 90, status: "ready" as const, gaps: [] },
+    };
+    await draftPlanFromDiscovery({
+      input: baseInput({
+        mode: "agent",
+        route: "execute",
+        planningDepth: "internal",
+        discoveryBrief: readyBrief,
+      }),
+      discoveryBrief: readyBrief,
+      llm,
+    });
+    expect(requests[0]?.maximumOutputTokens).toBe(12_000);
+    expect(requests[0]?.reasoning?.maximumTokens).toBe(1_024);
+    expect(requests[0]?.reasoning?.effort).toBe("low");
+  });
+
+  it("gives Plan-mode drafts the larger thinking and JSON caps", async () => {
+    const requests: Array<{
+      maximumOutputTokens?: number;
+      reasoning?: { effort?: string; maximumTokens?: number };
+    }> = [];
+    const base = fakeLlm([
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: {
+        maximumOutputTokens?: number;
+        reasoning?: { effort?: string; maximumTokens?: number };
+      }) {
+        requests.push({
+          maximumOutputTokens: request.maximumOutputTokens,
+          reasoning: request.reasoning,
+        });
+        yield* base.complete(request as never);
+      },
+    };
+    const readyBrief = {
+      ...discoveryBrief,
+      readiness: { progressPct: 90, status: "ready" as const, gaps: [] },
+    };
+    await draftPlanFromDiscovery({
+      input: baseInput({ mode: "plan", discoveryBrief: readyBrief }),
+      discoveryBrief: readyBrief,
+      llm,
+    });
+    expect(requests[0]?.maximumOutputTokens).toBe(16_000);
+    expect(requests[0]?.reasoning?.maximumTokens).toBe(4_096);
+    expect(requests[0]?.reasoning?.effort).toBe("medium");
+  });
+
+  it("continues truncated JSON even when a partial object already coerced", async () => {
+    const prompts: string[] = [];
+    const truncated = JSON.stringify({
+      ...richDraft,
+      steps: richDraft.steps.slice(0, 1),
+    });
+    const base = fakeLlm([
+      { content: truncated, finishReason: "length" },
+      { content: JSON.stringify(richDraft), finishReason: "stop" },
+    ]);
+    const llm = {
+      ...base,
+      async *complete(request: {
+        messages?: Array<{ role: string; content: string }>;
+      }) {
+        prompts.push(
+          request.messages?.find((message) => message.role === "user")?.content ??
+            "",
+        );
+        yield* base.complete(request as never);
+      },
+    };
+    const result = await draftPlanFromDiscovery({
+      input: baseInput({
+        mode: "agent",
+        route: "execute",
+        planningDepth: "internal",
+        discoveryBrief,
+      }),
+      discoveryBrief,
+      llm: llm as never,
+    });
+    expect(result.ok).toBe(true);
+    expect(prompts[1]).toContain("CONTINUE: Prior JSON was truncated");
   });
 });

@@ -8,7 +8,6 @@ import {
   isModelIoLoggingEnabled,
   openModelIoLog,
   openSessionLog,
-  savePlanToWorkspace,
   setActiveModelIoSink,
 } from '@mitii/host';
 import {
@@ -39,6 +38,15 @@ import {
 import {
   collectMutatedPathsFromEvent,
 } from '../../shared/fileChanges.js';
+import {
+  persistRunPlan,
+} from './persistRunPlan.js';
+import {
+  beginLiveRun,
+  bindLiveRunCancel,
+  finishLiveRun,
+  publishLiveRunLine,
+} from './liveRunHub.js';
 
 export interface StreamRunHooks {
   /** Workspace paths an agent write tool just changed (queues a scoped re-index). */
@@ -67,7 +75,12 @@ export async function streamRun(
     'cache-control': 'no-store',
     'transfer-encoding': 'chunked',
   });
-  writeNdjson(res, { op: 'ready', id, mode });
+  beginLiveRun(id);
+  const emit = (line: Parameters<typeof writeNdjson>[1]) => {
+    publishLiveRunLine(id, line);
+    writeNdjson(res, line);
+  };
+  emit({ op: 'ready', id, mode });
   const logsDir = resolveLogsDir();
   appendRunLog(logsDir, `run_start id=${id} mode=${mode}`, {
     model: meta?.model ?? process.env.MITII_MODEL ?? '',
@@ -149,23 +162,23 @@ export async function streamRun(
         },
       },
     };
-    writeNdjson(res, { op: 'event', id, event: mcpAppEvent });
+    emit({ op: 'event', id, event: mcpAppEvent });
   });
 
   let sessionLog: ReturnType<typeof openSessionLog>;
   let modelIoLog: ReturnType<typeof openModelIoLog>;
   try {
     const run = startOrResume();
+    bindLiveRunCancel(id, (reason) => {
+      run.cancel(reason);
+    });
     const onClientGone = () => {
       if (res.writableEnded) return;
-      appendRunLog(logsDir, `run_cancel id=${id} reason=user_cancelled`);
-      try {
-        run.cancel('user_cancelled');
-      } catch {
-        /* ignore */
-      }
+      appendRunLog(logsDir, `run_detach id=${id} reason=client_disconnected`);
     };
-    req?.once('close', onClientGone);
+    // Do not treat IncomingMessage "close" as disconnect: it fires after the
+    // POST body is fully read, while the NDJSON response is still open.
+    req?.once('aborted', onClientGone);
     res.once('close', onClientGone);
 
     const runStartedAt = new Date().toISOString();
@@ -202,7 +215,7 @@ export async function streamRun(
     try {
       for await (const event of run.events) {
         sessionLog?.appendEvent(event);
-        writeNdjson(res, { op: 'event', id, event });
+        emit({ op: 'event', id, event });
         if (meta?.onMutatedPaths) {
           const mutated = collectMutatedPathsFromEvent(event);
           if (mutated.length > 0) meta.onMutatedPaths(mutated);
@@ -224,40 +237,31 @@ export async function streamRun(
         }
       }
 
-      // Plan mode: persist markdown + JSON under .mitii/plans for the strip link.
+      // Persist markdown + JSON under .mitii/plans for Plan mode and agent plans.
       let enrichedResult: typeof result & { savedPlanPath?: string } = result;
-      if (
-        (mode === 'plan' || result.route === 'plan') &&
-        result.plan &&
-        meta?.workspaceRoot
-      ) {
-        try {
-          const saved = savePlanToWorkspace({
-            workspaceRoot: meta.workspaceRoot,
-            plan: result.plan,
-            source: 'plan_mode',
-            threadId: meta.sessionId,
-            ...(typeof meta.existingPlanMarkdownPath === 'string' &&
-            meta.existingPlanMarkdownPath.trim()
-              ? {
-                  existingMarkdownRelativePath:
-                    meta.existingPlanMarkdownPath.trim(),
-                }
-              : {}),
-          });
+      try {
+        const savedPlanPath = persistRunPlan({
+          mode,
+          route: result.route,
+          plan: result.plan,
+          workspaceRoot: meta?.workspaceRoot,
+          threadId: meta?.sessionId,
+          existingPlanMarkdownPath: meta?.existingPlanMarkdownPath,
+        });
+        if (savedPlanPath) {
           enrichedResult = {
             ...result,
-            savedPlanPath: saved.markdownRelativePath,
+            savedPlanPath,
           };
-        } catch {
-          // Plan file is best-effort; never fail the run stream.
         }
+      } catch {
+        // Plan file is best-effort; never fail the run stream.
       }
 
-      writeNdjson(res, { op: 'result', id, result: enrichedResult });
+      emit({ op: 'result', id, result: enrichedResult });
       appendRunLog(logsDir, `run_ok id=${id} status=${result.status}`);
     } finally {
-      req?.off('close', onClientGone);
+      req?.off('aborted', onClientGone);
       res.off('close', onClientGone);
       setActiveModelIoSink(undefined);
       modelIoLog?.close();
@@ -268,9 +272,10 @@ export async function streamRun(
       model: meta?.model ?? process.env.MITII_MODEL ?? '',
       baseUrl: meta?.baseUrl ?? process.env.MITII_BASE_URL ?? '',
     });
-    writeNdjson(res, { op: 'error', id, error: 'run_failed', message });
+    emit({ op: 'error', id, error: 'run_failed', message });
   } finally {
     mcpManager.setToolResultListener(undefined);
+    finishLiveRun(id);
   }
-  res.end();
+  if (!res.writableEnded) res.end();
 }

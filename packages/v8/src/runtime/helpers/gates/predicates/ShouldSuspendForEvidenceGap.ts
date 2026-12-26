@@ -55,15 +55,13 @@ export function shouldSuspendForEvidenceGap(params: {
   return gaps.length > 0;
 }
 
-/** Host-facing prompt from readiness gaps (no A/B/C harness). */
+/** Host-facing prompt from readiness gaps (options are normalized separately). */
 export function buildEvidenceGapClarificationPrompt(
   readiness?: EvidenceGapReadiness | null,
 ): string {
   const gaps = filterUserFacingEvidenceGaps(readiness?.gaps ?? []).slice(0, 5);
-  const lead =
-    "Discovery could not finish — answer briefly so planning can continue:";
   if (gaps.length === 0) {
-    return `${lead} What concrete files or outcomes should this plan cover?`;
+    return "Which missing fact should I use so planning can continue?";
   }
-  return `${lead}\n${gaps.map((gap, i) => `${i + 1}. ${gap}`).join("\n")}`;
+  return "Which missing fact should I use so planning can continue?";
 }

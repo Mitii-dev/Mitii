@@ -77,5 +77,7 @@ export function formatEngineHelp(): string {
 Protocol: mitii-desktop/v1
   GET  /health
   POST /v1/prompt   NDJSON stream (ready | event | result | error)
+  POST /v1/attach   Reattach a live run by id (after = lines already seen)
+  POST /v1/cancel   Cancel a live run by id
 `;
 }

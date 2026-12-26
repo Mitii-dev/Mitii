@@ -142,7 +142,9 @@ export function seedExecutionTaskListFromPlanArtifact(plan: PlanArtifact): {
       const key = title.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      const write = (step.targetRefs ?? [])
+      const write = (
+        step.write !== undefined ? step.write : (step.targetRefs ?? [])
+      )
         .map((path) => path.replace(/\\/g, "/").trim())
         .filter((path) => path.length > 0)
         .slice(0, DEFAULT_MAX_TASK_PATHS);

@@ -28,6 +28,11 @@ import {
   uniqueStrings,
 } from "./draftPlanShared";
 import { buildVerifySteps } from "./draftVerifySteps";
+import {
+  extractPlanningBlock,
+  isStructuredPlanningSpec,
+  PLANNING_SKELETON_MAX_CHARS,
+} from "./extractPlanningSpec";
 
 export interface SkillPhaseHint {
   name: string;
@@ -40,7 +45,7 @@ export function extractSkillPhaseHints(
   const hints: SkillPhaseHint[] = [];
   for (const skill of skills) {
     const planningText = extractPlanningText(skill.content);
-    if (!planningText) {
+    if (!planningText || isStructuredPlanningSpec(planningText)) {
       continue;
     }
     hints.push(...parsePhaseHints(planningText));
@@ -49,24 +54,7 @@ export function extractSkillPhaseHints(
 }
 
 function extractPlanningText(content: string): string | undefined {
-  const marker = content.match(/^Planning:\s*$/im);
-  const heading = content.match(
-    /^#{1,3}\s+(agent\s+discovery|planning|plan\s+template)\s*$/im,
-  );
-  const start = marker ?? heading;
-  if (start?.index === undefined) {
-    return undefined;
-  }
-  const after = content.slice(start.index + start[0].length);
-  /**
-   * Skills often follow the compact template with a Playbook / When-to-use
-   * essay. Ingesting that prose turns process advice into 30+ fake plan steps.
-   */
-  const stop = after.search(
-    /\n#{1,3}\s+(?:playbook|when\s+to\s+use|when\s+not|overview|step\s+\d)\b/i,
-  );
-  const bounded = (stop >= 0 ? after.slice(0, stop) : after).trim();
-  return bounded.length > 0 ? bounded.slice(0, 2_000) : undefined;
+  return extractPlanningBlock(content, PLANNING_SKELETON_MAX_CHARS);
 }
 
 function parsePhaseHints(text: string): SkillPhaseHint[] {
@@ -83,9 +71,13 @@ function parsePhaseHints(text: string): SkillPhaseHint[] {
       continue;
     }
     const phaseMatch = /^([A-Za-z][A-Za-z0-9 /_-]{1,80}):$/.exec(line);
-    if (phaseMatch) {
+    if (phaseMatch && isPhaseHintName(phaseMatch[1]!)) {
       current = { name: phaseMatch[1]!.trim(), steps: [] };
       phases.push(current);
+      continue;
+    }
+    if (phaseMatch) {
+      current = undefined;
       continue;
     }
     const stepMatch = /^[-*]\s+(.+)$/.exec(line);
@@ -95,6 +87,19 @@ function parsePhaseHints(text: string): SkillPhaseHint[] {
   }
 
   return phases.filter((phase) => phase.steps.length > 0);
+}
+
+/** Skill outlines use short Discover/Change/Verify labels, not prose sentences. */
+function isPhaseHintName(name: string): boolean {
+  const trimmed = name.trim();
+  if (/^(?:discover|inspect|change|verify|test)$/i.test(trimmed)) {
+    return true;
+  }
+  return (
+    trimmed.length <= 32 &&
+    trimmed.split(/\s+/).length <= 3 &&
+    !/[`—–]/.test(trimmed)
+  );
 }
 
 function mergePhaseHints(

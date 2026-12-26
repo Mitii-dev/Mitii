@@ -4,6 +4,7 @@ import {
 } from "../../modules/decision-policy";
 import type { GrantSurface } from "./CheckToolAgainstGrant";
 import type { ToolEffectClass } from "./ClassifyToolEffect";
+import { grantHasApprovedArgv } from "./RememberApprovedCommands";
 
 /** High-impact mutates that Guided (when_required) still pauses on. */
 const HIGH_IMPACT_MUTATE = new Set([
@@ -38,8 +39,11 @@ export function needsMutationApproval(params: {
    * is privileged waits everywhere except where the table says otherwise.
    */
   commandRisk?: CommandRisk;
+  /** Exact argv already approved earlier in this run. */
+  commandArgv?: readonly string[];
 }): boolean {
   if (params.effect !== "mutate" && params.effect !== "process") return false;
+  if (grantHasApprovedArgv(params.grant, params.commandArgv)) return false;
   const mode = params.grant.approvalMode ?? "never";
   if (mode === "every_mutation") return true;
   if (params.effect === "process" && params.commandRisk) {

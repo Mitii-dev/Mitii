@@ -28,7 +28,8 @@ secondaryTaskIntents: optional extra TASK_INTENTS when the user mixes intents (e
 planningHint: none|short|medium|long
 When historyDigest.endingPosture is proposal_ready/incomplete/awaiting_approval and the user proceeds or adds constraints, prefer interactionIntent=act (even for short replies). Pure probes about a prior proposal stay question. Mixed act+question → act with secondaryTaskIntents/userQuestions.
 Agent mode + clear implement/improve/make-the-change asks → interactionIntent=act with high clarityConfidence.
-Do not invent mutation fences. Prefer assumptionsMade over askUserSuggested when the ask is clear.`;
+Do not invent mutation fences. Prefer assumptionsMade over askUserSuggested when the ask is clear.
+When askUserSuggested is true, fill clarificationQuestions[0] with: question, context (1-2 findings), slotKind, blocking, and 2-4 mutually exclusive options {id,label,description,recommended,reason}. Exactly one option has recommended=true. Do not emit an Other/custom chip.`;
 
 function buildUserPrompt(input: DirectionAnalysisInput): string {
   return [
@@ -69,18 +70,31 @@ function extractJsonObject(text: string): unknown {
  * LLM-first direction ballot with deterministic fallback (S2-NO-HEURISTICS path).
  * Without `complete`, uses deterministic assess only.
  */
+const CLARIFICATION_PLAYBOOK_FALLBACK = [
+  "Decide from the ask and the files already observed.",
+  "Prefer a stated assumption over a pause when a safe default exists.",
+  "Ask only for a real product fork: interaction, target, scope, outcome, diagnose vs fix.",
+  "Never ask the user to inspect paths discovery can read, repair a plan, or answer D17 leftovers.",
+  "When a pause is justified, draft 1-2 context lines, one question, 2-4 mutually exclusive options, and exactly one recommended option with a one-line grounded reason.",
+  "Do not emit an Other chip. Hosts own custom input and always render it last.",
+  "After a clarification answer, do not re-ask the same fork.",
+].join("\n");
+
 export async function assessDirectionWithLlm(
   raw: DirectionAnalysisInput,
   complete?: DirectionLlmComplete,
+  extras?: { clarificationSkill?: string },
 ): Promise<TaskDirectionAssessment> {
   const input = directionAnalysisInputSchema.parse(raw);
   if (!complete) {
     return assessDirectionDeterministic(input);
   }
 
+  const playbook =
+    extras?.clarificationSkill?.trim() || CLARIFICATION_PLAYBOOK_FALLBACK;
   try {
     const text = await complete({
-      system: SYSTEM,
+      system: `${SYSTEM}\n\nClarification playbook:\n${playbook}`,
       user: buildUserPrompt(input),
     });
     const parsed = coerceDirectionBallot(extractJsonObject(text));

@@ -76,4 +76,40 @@ describe('applyPlanPersistAfterRun', () => {
     expect(patch?.clearPendingPlan).not.toBe(true);
     expect(ui.setPendingPlan).not.toHaveBeenCalledWith(null);
   });
+
+  it('keeps pendingPlan visible on continue_required', () => {
+    const ui = setters();
+    const resultPlan = {
+      schemaVersion: 1 as const,
+      objective: 'Update README smoke notes',
+      assumptions: [],
+      openQuestions: [],
+      contextReviewed: [],
+      constraints: [],
+      dimensions: {
+        scope: 'package',
+        risk: 'low' as const,
+        clarity: 'clear' as const,
+        complexity: 'simple' as const,
+        changeImpact: [],
+      },
+      phases: [],
+      risks: [],
+      alternatives: [],
+      verification: { checks: [], manualQa: [], commands: [] },
+      approvalRequired: false,
+      processHintsApplied: [],
+    };
+    const patch = applyPlanPersistAfterRun({
+      runMode: 'agent',
+      resultStatus: 'suspended',
+      approvedPlan: false,
+      suspensionKind: 'continue_required',
+      resultPlan,
+      finalAssistant: 'Verify is still open.',
+      ...ui,
+    });
+    expect(patch?.pendingPlan).toEqual(resultPlan);
+    expect(ui.setPendingPlan).toHaveBeenCalledWith(resultPlan);
+  });
 });

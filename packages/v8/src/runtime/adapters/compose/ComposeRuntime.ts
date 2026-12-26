@@ -49,6 +49,8 @@ export type ComposeRuntimeOptions = {
   mcpServerIds?: string[];
   /** Enrich retrieval ports (skills / memory / repo). */
   enrich?: RuntimeDependencies["enrich"];
+  /** Catalog for clarification playbook injection (clarify routes skip enrich). */
+  skillsCatalog?: RuntimeDependencies["skillsCatalog"];
   /** Prompt-construction port (S11-BRIEF). Defaults to PromptConstructionPipeline. */
   promptConstruction?: RuntimeDependencies["promptConstruction"];
   /** When true, skip default prompt-construction port. */
@@ -131,6 +133,7 @@ export function composeRuntime(
     verification,
     mcpServerIds: options.mcpServerIds,
     enrich: options.enrich,
+    skillsCatalog: options.skillsCatalog,
     promptConstruction,
     memoryCommit: options.memoryCommit,
     restorePoints: options.restorePoints,

@@ -42,9 +42,6 @@ export function agentTestChecksFailed(
   for (const entry of journal) {
     const evidence = evidenceFromJournalEntry(entry);
     if (!evidence || typeof evidence.exitCode !== "number") continue;
-    if (!/\btest\b|--test|vitest|pytest/.test(evidence.command.toLowerCase())) {
-      continue;
-    }
     if (evidence.exitCode !== 0) {
       failing.set(evidence.command, evidence);
       continue;

@@ -1,4 +1,8 @@
-import { argumentLeavesWorkspace } from "./CommandPathReach";
+import {
+  argumentLeavesWorkspace,
+  resolveCommandPathOperand,
+} from "./CommandPathReach";
+import * as path from "node:path";
 import { splitShellScript, type ScriptSegment } from "./CommandRiskScript";
 import { assessGitCommand } from "./GitCommandRisk";
 import {
@@ -90,6 +94,7 @@ function assessProgram(
   tokens: readonly string[],
   workspaceRoot: string | undefined,
   depth: number,
+  hostProjectStoreRoot?: string,
 ): CommandRiskAssessment {
   const argv = stripWrappers(tokens);
   const head = argv[0];
@@ -106,7 +111,7 @@ function assessProgram(
   if (SHELL_INTERPRETERS.has(name)) {
     const script = shellScript(args);
     if (script !== undefined && depth < MAX_WRAPPER_DEPTH) {
-      return classifyScript(script, workspaceRoot, depth + 1);
+      return classifyScript(script, workspaceRoot, depth + 1, hostProjectStoreRoot);
     }
   }
   if (name === "git") return assessGitCommand(argv) ?? ROUTINE_ASSESSMENT;
@@ -116,7 +121,9 @@ function assessProgram(
   if (RECURSIVE_DESTRUCTIVE_PROGRAMS.has(name) && hasRecursiveFlag(args)) {
     return assessment("destructive", "command_risk_recursive_change", `\`${name}\` applied recursively changes many files.`);
   }
-  if (name === "find") return assessFind(args, workspaceRoot, depth);
+  if (name === "find") {
+    return assessFind(args, workspaceRoot, depth, hostProjectStoreRoot);
+  }
   if (name === "rsync" && hasShortOrLongFlag(args, "--delete", "--remove-source-files")) {
     return assessment("destructive", "command_risk_destructive_program", "`rsync --delete` removes files at the destination.");
   }
@@ -156,6 +163,7 @@ function assessFind(
   args: readonly string[],
   workspaceRoot: string | undefined,
   depth: number,
+  hostProjectStoreRoot?: string,
 ): CommandRiskAssessment {
   if (args.includes("-delete")) {
     return assessment("destructive", "command_risk_destructive_program", "`find -delete` removes every match.");
@@ -168,7 +176,15 @@ function assessFind(
       inner.push(args[j]!);
     }
     if (depth < MAX_WRAPPER_DEPTH) {
-      result = higher(result, classifySegment({ tokens: inner, redirectTargets: [], pipedFromPrevious: false }, workspaceRoot, depth + 1));
+      result = higher(
+        result,
+        classifySegment(
+          { tokens: inner, redirectTargets: [], pipedFromPrevious: false },
+          workspaceRoot,
+          depth + 1,
+          hostProjectStoreRoot,
+        ),
+      );
     }
   }
   return result;
@@ -216,10 +232,22 @@ function classifySegment(
   segment: ScriptSegment,
   workspaceRoot: string | undefined,
   depth: number,
+  hostProjectStoreRoot?: string,
 ): CommandRiskAssessment {
-  const program = assessProgram(segment.tokens, workspaceRoot, depth);
+  const program = assessProgram(
+    segment.tokens,
+    workspaceRoot,
+    depth,
+    hostProjectStoreRoot,
+  );
   const operands = [...segment.tokens.slice(1), ...segment.redirectTargets];
-  const reaches = operands.some((token) => argumentLeavesWorkspace(token, workspaceRoot));
+  const reaches = operands.some((token) =>
+    argumentLeavesWorkspaceOutsideStore(
+      token,
+      workspaceRoot,
+      hostProjectStoreRoot,
+    ),
+  );
   if (!reaches) return program;
   if (program.risk === "destructive") {
     return assessment("critical", "command_risk_destructive_outside_workspace", "Deletes or overwrites something outside the workspace.");
@@ -234,12 +262,16 @@ function classifyScript(
   script: string,
   workspaceRoot: string | undefined,
   depth: number,
+  hostProjectStoreRoot?: string,
 ): CommandRiskAssessment {
   const segments = splitShellScript(script);
   let result = ROUTINE_ASSESSMENT;
   let previous: ScriptSegment | undefined;
   for (const segment of segments) {
-    result = higher(result, classifySegment(segment, workspaceRoot, depth));
+    result = higher(
+      result,
+      classifySegment(segment, workspaceRoot, depth, hostProjectStoreRoot),
+    );
     if (segment.pipedFromPrevious && previous) {
       const target = stripWrappers(segment.tokens)[0];
       const source = stripWrappers(previous.tokens)[0];
@@ -266,11 +298,35 @@ export function classifyCommandRisk(input: {
   argv: readonly string[];
   /** Absolute workspace root; without it, absolute paths count as outside. */
   workspaceRoot?: string;
+  /** Real `.mitii` store root; paths that resolve there stay in-workspace. */
+  hostProjectStoreRoot?: string;
 }): CommandRiskAssessment {
   const segment: ScriptSegment = {
     tokens: [...input.argv],
     redirectTargets: [],
     pipedFromPrevious: false,
   };
-  return classifySegment(segment, input.workspaceRoot, 0);
+  return classifySegment(
+    segment,
+    input.workspaceRoot,
+    0,
+    input.hostProjectStoreRoot,
+  );
+}
+
+function argumentLeavesWorkspaceOutsideStore(
+  token: string,
+  workspaceRoot: string | undefined,
+  hostProjectStoreRoot: string | undefined,
+): boolean {
+  if (!argumentLeavesWorkspace(token, workspaceRoot)) return false;
+  if (!workspaceRoot || !hostProjectStoreRoot) return true;
+  const resolved = resolveCommandPathOperand(token, workspaceRoot);
+  if (!resolved) return true;
+  const store = path.posix.normalize(hostProjectStoreRoot.replace(/\\/g, "/"));
+  const relative = path.posix.relative(store, resolved.replace(/\\/g, "/"));
+  return !(
+    relative === "" ||
+    (!relative.startsWith("..") && !path.posix.isAbsolute(relative))
+  );
 }

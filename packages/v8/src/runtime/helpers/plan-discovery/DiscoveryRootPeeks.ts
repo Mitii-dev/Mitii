@@ -121,26 +121,30 @@ export function discoveryQueryGlobHints(objective: string): string[] {
   const text = objective.toLowerCase();
   const hints: string[] = [];
   if (
-    /\b(?:case|cases|folder|layout|directory|starters?|fixtures?|suites?|catalog|authoring|migrate|migration)\b/.test(
+    /\b(?:tests?|specs?|suites?|tag(?:s|ging)?|coverage)\b/.test(text)
+  ) {
+    hints.push(
+      "**/*.spec.ts",
+      "**/*.spec.tsx",
+      "**/*.test.ts",
+      "**/*.spec.js",
+      "**/*.test.js",
+    );
+  }
+  if (
+    /\b(?:folder|layout|directory|fixtures?|catalog|migrate|migration)\b/.test(
       text,
     )
   ) {
-    hints.push(
-      "cases/**/task.yaml",
-      "starters/**/package.json",
-      "docs/AUTHORING.md",
-    );
+    hints.push("**/README.md", "docs/**/*.md");
   }
   if (/\breact\b/.test(text) || /\bfrontend\b/.test(text)) {
-    hints.push("**/react*.mjs", "cases/js/atomic/frontend/**/task.yaml");
-  }
-  if (/\btest\b|\bcases?\b|\boracle\b/.test(text)) {
-    hints.push("**/AUTHORING.md", "docs/AUTHORING.md", "docs/CHECKS.md");
+    hints.push("**/*react*");
   }
   if (hints.length === 0) {
     hints.push("**/README.md", "docs/**/*.md");
   }
-  return [...new Set(hints)].slice(0, 4);
+  return [...new Set(hints)].slice(0, 6);
 }
 
 /**
@@ -212,13 +216,13 @@ export async function peekDiscoveryFromWorkspaceRoot(params: {
       }
       reasonCodes.push("discovery_root_glob_ok");
       const matches = globMatches(globbed.output);
-      observation.searchHits = [
-        ...(observation.searchHits ?? []),
-        ...matches.slice(0, 24).map((path) => ({
-          path,
-          reason: "discovery_root_glob",
-        })),
-      ];
+      const nextHits = [...(observation.searchHits ?? [])];
+      for (const path of matches) {
+        if (nextHits.length >= 40) break;
+        if (nextHits.some((hit) => hit.path === path)) continue;
+        nextHits.push({ path, reason: "discovery_root_glob" });
+      }
+      observation.searchHits = nextHits;
       for (const path of matches) {
         candidatePaths.push(path);
       }

@@ -7,6 +7,8 @@
 import type { DiscoveredPlanStep, PlanPhase, PlanStep } from "../contracts";
 import { DEFAULT_MAX_PLAN_PHASES } from "../defaults";
 import { PLANNING_WORKING_SET_POLICY } from "../rules";
+import { draftDeclaredVerifyFields } from "./draftDeclaredVerifyFields";
+import { fitPlanPhasesToLimit } from "./fitPlanPhasesToLimit";
 
 const PHASE_INTENT =
   /^phase\s*(\d+)\s*[—:\-–]\s*(.+)$/i;
@@ -42,15 +44,10 @@ export function materializeDraftPhases(params: {
     return undefined;
   }
 
-  const maxChangePhases = Math.max(
-    1,
-    DEFAULT_MAX_PLAN_PHASES - (params.verifySteps.length > 0 ? 1 : 0),
-  );
-  const trimmed = groups.slice(0, maxChangePhases);
   const risk = params.fallbackRisk ?? "low";
   const stepLimit = PLANNING_WORKING_SET_POLICY.maxBatchesOnPlan;
 
-  const phases: PlanPhase[] = trimmed.map((group, index) => {
+  const phases: PlanPhase[] = groups.map((group, index) => {
     const id = `phase-${index + 1}`;
     const prevId = index > 0 ? `phase-${index}` : undefined;
     return {
@@ -79,7 +76,7 @@ export function materializeDraftPhases(params: {
       name: "Verify",
       purpose: "Prove the change with observed commands",
       dependencies: [lastChangeId],
-      successCriteria: ["Verification commands exit 0"],
+      successCriteria: ["Each declared verify step met its expected result"],
       steps: params.verifySteps.slice(0, stepLimit).map((entry, stepIndex) =>
         toPlanStep({
           phaseId: "phase-verify",
@@ -91,7 +88,7 @@ export function materializeDraftPhases(params: {
     });
   }
 
-  return { phases };
+  return { phases: fitPlanPhasesToLimit(phases, DEFAULT_MAX_PLAN_PHASES) };
 }
 
 type PhaseGroup = {
@@ -153,7 +150,8 @@ function groupChangeStepsByPhase(params: {
 function parsePhaseFromIntent(
   intent: string,
 ): { index: number; label: string } | undefined {
-  const match = intent.trim().match(PHASE_INTENT);
+  const stripped = intent.trim().replace(/^outline\s*[—:\-–]\s*/i, "");
+  const match = stripped.match(PHASE_INTENT);
   if (!match) return undefined;
   const index = Number(match[1]);
   if (!Number.isFinite(index) || index < 1) return undefined;
@@ -210,6 +208,7 @@ function toPlanStep(params: {
   index: number;
   risk: PlanStep["riskLevel"];
 }): PlanStep {
+  const verifyPhase = params.phaseId === "phase-verify";
   return {
     id: `${params.phaseId}-draft-${params.index + 1}`.slice(0, 64),
     intent: params.entry.intent,
@@ -217,6 +216,15 @@ function toPlanStep(params: {
     targetRefs: [...params.entry.targetRefs],
     expectedOutcome: params.entry.expectedOutcome,
     riskLevel: params.risk,
+    ...(verifyPhase
+      ? { write: [] }
+      : params.entry.write !== undefined
+        ? { write: [...params.entry.write] }
+        : {}),
+    ...(params.entry.mustRead && params.entry.mustRead.length > 0
+      ? { mustRead: [...params.entry.mustRead] }
+      : {}),
+    ...draftDeclaredVerifyFields(params.entry),
     ...(typeof params.entry.retrySafe === "boolean"
       ? { retrySafe: params.entry.retrySafe }
       : {}),

@@ -27,5 +27,5 @@ export function listObservedTests(params: {
       add(dir ? `${dir}/${entry}` : entry);
     }
   }
-  return found.slice(0, 24);
+  return found.slice(0, 40);
 }

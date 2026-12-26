@@ -358,10 +358,10 @@ Full body.
       expect.arrayContaining([
         'ask-concise',
         'bugfix-localize',
-        'planning-default',
+        'planning-visible',
         'safety-always',
         'spec-driven-development',
-        'planning-and-task-breakdown',
+        'agent-internal-planning',
         'incremental-implementation',
         'test-driven-development',
         'debugging-and-error-recovery',
@@ -412,7 +412,7 @@ Full body.
     expect(debugIds).not.toContain('debugging-and-error-recovery');
   });
 
-  it('selects the bundled medium planning skill for plan requests', async () => {
+  it('selects the bundled visible planning skill for plan requests', async () => {
     const pipeline = new SkillsPipeline({
       catalog: createFileSystemSkillsCatalog({
         workspaceRoot: root,
@@ -431,18 +431,57 @@ Full body.
     });
 
     expect(result.status).toBe('selected');
-    // conflictGroup "planning": planning-default has alwaysApply: true, so it
-    // wins over non-alwaysApply medium-planning and planning-and-task-breakdown.
     expect(result.instructions.map((skill) => skill.id)).toEqual(
-      expect.arrayContaining(['planning-default']),
+      expect.arrayContaining(['planning-visible']),
     );
     expect(
-      result.instructions.find((skill) => skill.id === 'planning-default')
+      result.instructions.find((skill) => skill.id === 'planning-visible')
         ?.content,
-    ).toContain('# Agent Discovery');
+    ).toContain('## Artifact');
+    expect(result.instructions.map((skill) => skill.id)).not.toContain(
+      'planning-default',
+    );
+    expect(result.instructions.map((skill) => skill.id)).not.toContain(
+      'medium-planning',
+    );
     expect(result.instructions.map((skill) => skill.id)).not.toContain(
       'planning-and-task-breakdown',
     );
+  });
+
+  it('skips helper-only engine/skills and loads the adjacent SKILL.md pack', async () => {
+    const engineDir = join(root, 'engine');
+    const helperSkills = join(engineDir, 'skills');
+    const packRoot = join(root, 'skills', 'clarification');
+    await mkdir(helperSkills, { recursive: true });
+    await mkdir(packRoot, { recursive: true });
+    await writeFile(join(helperSkills, 'formatFrontmatter.js'), 'export {}\n', 'utf8');
+    await writeFile(
+      join(packRoot, 'SKILL.md'),
+      `---
+name: clarification
+description: Decide from observed files.
+---
+
+# Clarification
+
+## Decide
+
+Decide from the ask and the files already observed.
+`,
+      'utf8',
+    );
+
+    const catalog = createFileSystemSkillsCatalog({
+      includeBundled: true,
+      includeDefaults: false,
+      workspaceRoot: undefined,
+      runtimeFilename: join(engineDir, 'main.js'),
+    });
+    const body = await catalog.loadBody?.('clarification');
+    expect(body?.content).toContain('## Decide');
+    const listed = await catalog.list();
+    expect(listed.map((skill) => skill.id)).toContain('clarification');
   });
 });
 

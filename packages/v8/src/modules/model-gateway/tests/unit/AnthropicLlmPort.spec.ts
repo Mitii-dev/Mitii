@@ -339,4 +339,46 @@ describe('AnthropicLlmPort', () => {
     const body = JSON.parse(bodyText) as { system?: unknown };
     expect(body.system).toBe('Be brief.');
   });
+
+  it('adds the thinking cap onto max_tokens and sets thinking.budget_tokens', async () => {
+    let captured: { body?: string } = {};
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      captured = {
+        body: typeof init?.body === 'string' ? init.body : undefined,
+      };
+      return new Response(
+        JSON.stringify({
+          content: [{ type: 'text', text: '{}' }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 10, output_tokens: 2 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+    const port = new AnthropicLlmPort({
+      model: 'claude-sonnet-4-5',
+      apiKey: 'sk-ant-test',
+      fetchImpl,
+      capabilities: { maximumOutputTokens: 32_000, supportsReasoning: true },
+    });
+    await collectEvents(
+      port.complete({
+        messages: [{ role: 'user', content: 'draft' }],
+        maximumOutputTokens: 16_000,
+        reasoning: {
+          enabled: true,
+          effort: 'medium',
+          includeInResponse: false,
+          maximumTokens: 4_096,
+        },
+        stream: false,
+      }),
+    );
+    const body = JSON.parse(captured.body ?? '{}') as {
+      max_tokens?: number;
+      thinking?: { budget_tokens?: number };
+    };
+    expect(body.max_tokens).toBe(20_096);
+    expect(body.thinking?.budget_tokens).toBe(4_096);
+  });
 });

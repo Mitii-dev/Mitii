@@ -124,4 +124,47 @@ describe('resultToSuspension', () => {
       clarificationPrompt: 'Plan needed before building.',
     });
   });
+
+  it('preserves clarification context and recommended options', () => {
+    const payload = resultToSuspension({
+      schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+      runId: 'run_5',
+      requestId: 'req_5',
+      status: 'suspended',
+      reasonCodes: ['clarification_suspended'],
+      warnings: [],
+      usage: {
+        modelCalls: 1,
+        toolCalls: 0,
+        loopIterations: 1,
+      },
+      durationMs: 10,
+      suspension: {
+        kind: 'clarification_required',
+        rationale: 'Need a target',
+        clarificationPrompt: 'What should I fix?',
+        clarificationContext: ['The ask does not name a file.'],
+        clarificationOptions: [
+          {
+            id: 'outcome:investigate',
+            label: 'Investigate first',
+            recommended: true,
+            reason: 'No target is named.',
+          },
+          { id: 'outcome:act', label: 'Make a targeted change' },
+        ],
+      },
+    });
+
+    expect(payload).toMatchObject({
+      runId: 'run_5',
+      kind: 'clarification_required',
+      clarificationPrompt: 'What should I fix?',
+      clarificationContext: ['The ask does not name a file.'],
+    });
+    expect(payload?.clarificationOptions?.[0]).toMatchObject({
+      id: 'outcome:investigate',
+      recommended: true,
+    });
+  });
 });

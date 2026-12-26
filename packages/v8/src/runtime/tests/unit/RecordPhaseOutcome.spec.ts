@@ -250,12 +250,12 @@ describe("recordPhaseOutcome", () => {
           : { ...item, status: "active" as const },
       ),
     });
-    expect(
-      recordPhaseOutcome({
-        store,
-        args: { outcome: "complete", summary: "tests pass" },
-      }).reasonCode,
-    ).toBe("outcome_rejected_verify_missing");
+    const missing = recordPhaseOutcome({
+      store,
+      args: { outcome: "complete", summary: "tests pass" },
+    });
+    expect(missing.reasonCode).toBe("outcome_rejected_verify_missing");
+    expect(missing.content).toContain("pnpm test");
     // Declared command passing settles directly without a claim.
     const codes = applyTaskSettleToStore({
       store,
@@ -264,6 +264,34 @@ describe("recordPhaseOutcome", () => {
       status: "succeeded",
       toolId: "run_readonly_command",
       output: { exitCode: 0 },
+    });
+    expect(codes).toContain("task_settle_advanced");
+    expect(statusOf(store, "phase-6")).toBe("done");
+  });
+
+  it("keeps expectOutput that appears after the old 400-char excerpt window", () => {
+    const store = storeWithDesk();
+    store.setSlice("taskList", {
+      ...desk(),
+      items: desk().items.map((item) =>
+        item.id === "phase-5"
+          ? { ...item, status: "done" as const }
+          : {
+              ...item,
+              status: "active" as const,
+              expectOutput: "billing-kitchen",
+            },
+      ),
+    });
+    const stdout = `${"profile platform areas\n".repeat(30)}billing-kitchen desktop\n`;
+    expect(stdout.indexOf("billing-kitchen")).toBeGreaterThan(400);
+    const codes = applyTaskSettleToStore({
+      store,
+      args: { argv: ["pnpm", "test"] },
+      effect: "external",
+      status: "succeeded",
+      toolId: "run_readonly_command",
+      output: { exitCode: 0, stdout },
     });
     expect(codes).toContain("task_settle_advanced");
     expect(statusOf(store, "phase-6")).toBe("done");

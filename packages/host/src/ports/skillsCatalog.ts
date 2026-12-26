@@ -31,6 +31,11 @@ export interface LoadDiskSkillsOptions {
   /** Include the SDK-bundled curated skill pack. Defaults to true. */
   includeBundled?: boolean;
   /**
+   * Override the runtime filename used to locate adjacent bundled skill packs.
+   * Hosts and tests use this when the engine bundle lives beside `skills/`.
+   */
+  runtimeFilename?: string;
+  /**
    * `metadata` keeps injected prompt content tiny. `body` is available for
    * hosts that intentionally want full playbooks.
    */
@@ -277,8 +282,8 @@ function resolveSkillRoots(options: LoadDiskSkillsOptions): string[] {
   const defaultBundled =
     options.includeBundled === false
       ? []
-      : resolveDefaultBundledSkillsRoot()
-        ? [resolveDefaultBundledSkillsRoot()!]
+      : resolveDefaultBundledSkillsRoot(options)
+        ? [resolveDefaultBundledSkillsRoot(options)!]
         : [];
   const roots = [
     ...defaultBundled,
@@ -298,24 +303,52 @@ function resolveSkillRoots(options: LoadDiskSkillsOptions): string[] {
  * Must not call `createRequire(import.meta.url)` at module load: the VS Code
  * extension is esbuild-bundled as CJS where `import.meta.url` is undefined.
  */
-function resolveDefaultBundledSkillsRoot(): string | undefined {
-  const adjacent = resolveAdjacentBundledSkillsRoot();
+function resolveDefaultBundledSkillsRoot(
+  options: LoadDiskSkillsOptions = {},
+): string | undefined {
+  const adjacent = resolveAdjacentBundledSkillsRoot(options);
   if (adjacent) {
     return adjacent;
   }
 
   try {
-    const req = createRequire(resolveRuntimeFilename());
+    const runtimeFilename = options.runtimeFilename ?? resolveRuntimeFilename();
+    const req = createRequire(runtimeFilename);
     const sdkEntry = req.resolve('@mitii/sdk');
-    return join(dirname(sdkEntry), '..', 'skills');
+    const sdkSkills = join(dirname(sdkEntry), '..', 'skills');
+    return isBundledSkillPackRoot(sdkSkills) ? sdkSkills : undefined;
   } catch {
     return undefined;
   }
 }
 
-function resolveAdjacentBundledSkillsRoot(): string | undefined {
-  const candidate = join(dirname(resolveRuntimeFilename()), 'skills');
-  return existsSync(candidate) ? candidate : undefined;
+function resolveAdjacentBundledSkillsRoot(
+  options: LoadDiskSkillsOptions = {},
+): string | undefined {
+  const here = dirname(options.runtimeFilename ?? resolveRuntimeFilename());
+  // Hosts stage the SDK pack at dist/skills while the engine bundle lives in
+  // dist/engine. Skip helper-only `skills/` directories that contain no SKILL.md.
+  const candidates = [join(here, 'skills'), join(here, '..', 'skills')];
+  return candidates.find((candidate) => isBundledSkillPackRoot(candidate));
+}
+
+function isBundledSkillPackRoot(candidate: string): boolean {
+  if (!existsSync(candidate)) {
+    return false;
+  }
+  try {
+    if (existsSync(join(candidate, SKILL_FILE_NAME))) {
+      return true;
+    }
+    return readdirSync(candidate, { withFileTypes: true }).some(
+      (entry) =>
+        entry.isDirectory() &&
+        !entry.name.startsWith('.') &&
+        existsSync(join(candidate, entry.name, SKILL_FILE_NAME)),
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function findSkillFiles(roots: readonly string[]): Promise<string[]> {

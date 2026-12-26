@@ -1,5 +1,17 @@
 import type { PromptBudgetSketch } from "../store/PackTurn";
 import { clampTurnMaximumOutputTokens } from "../budgets/ClampTurnMaximumOutputTokens";
+import { resolveToolLoopMaxOutputTokens } from "../../../modules/window-budget";
+import type {
+  RuntimeModelMessage,
+  RuntimeModelResponse,
+} from "../../ports/RuntimeModelPort";
+
+/** What the next tool-loop turn needs to know about the previous one. */
+export interface LastTurnOutput {
+  inputTokens?: number;
+  /** Previous turn hit its output limit with no content and no tool call. */
+  reasoningBurn?: boolean;
+}
 
 /**
  * Output ceiling for one tool-loop model turn, from the run's own prompt
@@ -9,6 +21,10 @@ import { clampTurnMaximumOutputTokens } from "../budgets/ClampTurnMaximumOutputT
  * An unbounded turn lets an endpoint without its own default generate until
  * the connection ends. Reaching this ceiling surfaces `finishReason: length`
  * and takes the existing truncation recovery path.
+ *
+ * After a reasoning burn the reserve is lifted to the window's tool-loop
+ * ceiling so thinking cannot spend the whole turn again; leftover context
+ * and the gateway's provider maximum still clamp the request.
  * Returns `undefined` when the run has no prompt budget.
  */
 export function resolveTurnOutputLimit(params: {
@@ -19,11 +35,18 @@ export function resolveTurnOutputLimit(params: {
       >
     | undefined;
   lastInputTokens?: number;
+  widenAfterReasoningBurn?: boolean;
 }): number | undefined {
   const budget = params.promptBudget;
   if (!budget) return undefined;
+  const reserved = params.widenAfterReasoningBurn
+    ? Math.max(
+        budget.outputReservedTokens,
+        resolveToolLoopMaxOutputTokens(budget.contextWindowTokens),
+      )
+    : budget.outputReservedTokens;
   return clampTurnMaximumOutputTokens({
-    reservedOutputTokens: budget.outputReservedTokens,
+    reservedOutputTokens: reserved,
     contextWindowTokens: budget.contextWindowTokens,
     usedInputTokens: params.lastInputTokens ?? budget.totalUsedTokens,
     toolLoop: true,
@@ -33,8 +56,49 @@ export function resolveTurnOutputLimit(params: {
 /** Spread-ready request field: present only when a limit is known. */
 export function outputLimitField(
   promptBudget: Parameters<typeof resolveTurnOutputLimit>[0]["promptBudget"],
-  lastInputTokens?: number,
+  lastTurn: LastTurnOutput = {},
 ): { maximumOutputTokens?: number } {
-  const limit = resolveTurnOutputLimit({ promptBudget, lastInputTokens });
+  const limit = resolveTurnOutputLimit({
+    promptBudget,
+    lastInputTokens: lastTurn.inputTokens,
+    widenAfterReasoningBurn: lastTurn.reasoningBurn === true,
+  });
   return limit === undefined ? {} : { maximumOutputTokens: limit };
+}
+
+export function isReasoningBurn(
+  response: Pick<RuntimeModelResponse, "finishReason" | "text" | "toolCalls">,
+): boolean {
+  return (
+    response.finishReason === "length" &&
+    response.toolCalls.length === 0 &&
+    response.text.trim().length === 0
+  );
+}
+
+export function nextLastTurn(
+  previous: LastTurnOutput,
+  response: Pick<
+    RuntimeModelResponse,
+    "finishReason" | "text" | "toolCalls" | "usage"
+  >,
+): LastTurnOutput {
+  return {
+    inputTokens: response.usage?.inputTokens ?? previous.inputTokens,
+    reasoningBurn: isReasoningBurn(response),
+  };
+}
+
+export const REASONING_BURN_NOTE =
+  "Your last reply used its whole output on thinking and made no tool call. " +
+  "The plan is already decided: think briefly, then make one tool call now. " +
+  "Keep each patch small; split large edits across calls.";
+
+/** Extra user note after a reasoning burn; empty otherwise. */
+export function reasoningBurnNote(
+  lastTurn: LastTurnOutput,
+): RuntimeModelMessage[] {
+  return lastTurn.reasoningBurn
+    ? [{ role: "user", content: REASONING_BURN_NOTE }]
+    : [];
 }

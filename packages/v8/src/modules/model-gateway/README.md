@@ -4,6 +4,7 @@ The universal plug for language models: one request shape in, one stream of even
 
 ## Does
 - Normalizes model capabilities (context window, tools support, output ceiling).
+- Honors optional `reasoning.maximumTokens` so a draft can reserve thinking separately from the JSON output cap. OpenAI-compatible adapters add that thinking cap onto `max_tokens`. Anthropic sets `thinking.budget_tokens` to the thinking cap and `max_tokens` to thinking plus JSON.
 - Streams a provider-neutral `ModelRequest` through an injected `LlmPort` as `ModelEvent`s.
 - Honors `reasoning.enabled === false` on OpenAI-compatible endpoints by merging the provider's documented `capabilities.reasoningOffBody` (preset data owned by the host) into the wire body; providers without a documented switch receive nothing extra.
 - Ships adapters for Echo (tests), Anthropic, Gemini, and OpenAI-compatible endpoints (OpenAI, Azure, Ollama, LM Studio, OpenRouter, DeepSeek, Grok/xAI, Groq, Mistral, Together, Fireworks).

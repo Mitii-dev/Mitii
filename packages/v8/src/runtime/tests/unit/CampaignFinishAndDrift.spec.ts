@@ -148,6 +148,49 @@ describe("campaign finish, hard drift, and phase sequence", () => {
         },
       }),
     ).toBe("partially_completed");
+    const leftover = samplePlan();
+    leftover.phases = [
+      leftover.phases[0]!,
+      {
+        id: "p2",
+        name: "Session",
+        purpose: "Write session",
+        steps: [
+          {
+            id: "s2",
+            intent: "Patch Session.ts",
+            targetRefs: ["src/auth/Session.ts"],
+            actionSummary: "Keep session after login",
+            expectedOutcome: "Session persists",
+            riskLevel: "medium",
+          },
+        ],
+        dependencies: [],
+        successCriteria: [],
+      },
+    ];
+    expect(
+      resolveCampaignFinishStatus({
+        cancelling: false,
+        suspendContinue: false,
+        blockedRunner: false,
+        plan: leftover,
+        completedStepIds: ["phase-1-draft-1"],
+        taskList: {
+          schemaVersion: TASK_LIST_SCHEMA_VERSION,
+          source: "plan",
+          purpose: "execution",
+          items: [
+            {
+              id: "phase-1-draft-1",
+              title: "Outline — Phase 1",
+              status: "done",
+              sourceRef: "phase-1-draft-1",
+            },
+          ],
+        },
+      }),
+    ).toBe("partially_completed");
     expect(
       formatCampaignEnding({
         status: "partially_completed",

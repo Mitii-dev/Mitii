@@ -1,15 +1,20 @@
+import { dropIdentityAndSampleDumps } from "./userFacingFindings";
+
 /**
  * Prefer repository evidence over package-script lines in plan findings.
+ * Identity and sample dumps stay out of the user-facing list.
  */
 export function preferEvidenceFindings(
   evidence: readonly string[],
   findings: readonly string[],
 ): string[] {
-  const useful = evidence.filter((fact) => !/declares script /i.test(fact));
-  const preferred = useful.filter((fact) =>
-    /sample:|identity|=|inventory|observed |behavior:|listed |tests:/i.test(fact),
+  const useful = dropIdentityAndSampleDumps(
+    evidence.filter((fact) => !/declares script /i.test(fact)),
   );
-  return unique([...preferred, ...findings, ...useful]);
+  return unique([
+    ...dropIdentityAndSampleDumps(findings),
+    ...useful,
+  ]);
 }
 
 function unique(values: readonly string[]): string[] {

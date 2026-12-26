@@ -80,6 +80,7 @@ export {
   clarifyStrategyAfterFailedDiscoveryDraft,
   isGenericDiscoverySkeletonPlan,
   requiresNonSkeletonDiscoveryDraft,
+  shouldKeepGroundedSkeletonAfterFailedDraft,
 } from "./discoveryDraftQuality";
 export { isDiscoveredPlanDraftReady } from "./discoveredPlanDraftReady";
 export type { DiscoveredPlanDraftReadyResult } from "./discoveredPlanDraftReady";

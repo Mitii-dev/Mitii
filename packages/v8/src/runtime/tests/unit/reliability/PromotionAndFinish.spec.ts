@@ -77,6 +77,16 @@ describe("promotion and finish reliability", () => {
     expect(fastPathVerifyPending(seeded.taskList)).toBe(true);
   });
 
+  it("skips fast-path seeding when an approved plan is already on the store", () => {
+    const seeded = seedFastPathDesk({
+      planningDepth: "none",
+      route: "execute",
+      planArtifact: { objective: "Centralize run profiles" },
+    });
+    expect(seeded.taskList).toBeUndefined();
+    expect(seeded.reasonCodes).toContain("fast_path_desk_skipped_approved_plan");
+  });
+
   it("gives large execute more room than small", () => {
     const base = {
       maxModelCalls: 64,

@@ -32,6 +32,7 @@ export async function* streamPrompt(options: {
   requiredMcpServerIds?: string[];
   /** Prior turns for Agent Engine (VS Code conversationCarry parity). */
   conversation?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  id?: string;
   approvedPlan?: unknown;
   approvedPlanStrategy?: unknown;
   taskList?: unknown;
@@ -48,6 +49,7 @@ export async function* streamPrompt(options: {
     body: JSON.stringify({
       prompt: options.prompt,
       mode: options.mode,
+      ...(options.id?.trim() ? { id: options.id.trim() } : {}),
       ...(options.model?.trim() ? { model: options.model.trim() } : {}),
       ...(options.sessionId?.trim()
         ? { sessionId: options.sessionId.trim() }
@@ -88,6 +90,39 @@ export async function* streamPrompt(options: {
         : {}),
     }),
   });
+}
+
+export async function* streamAttach(options: {
+  baseUrl: string;
+  token?: string;
+  id: string;
+  after: number;
+  signal?: AbortSignal;
+}): AsyncGenerator<DesktopPromptStreamLine> {
+  yield* streamNdjson(`${options.baseUrl}/v1/attach`, {
+    method: 'POST',
+    headers: authHeaders(options.token),
+    signal: options.signal,
+    body: JSON.stringify({
+      id: options.id,
+      after: options.after,
+    }),
+  });
+}
+
+export async function cancelRun(options: {
+  baseUrl: string;
+  token?: string;
+  id: string;
+}): Promise<void> {
+  const res = await fetch(`${options.baseUrl}/v1/cancel`, {
+    method: 'POST',
+    headers: authHeaders(options.token),
+    body: JSON.stringify({ id: options.id }),
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`cancel_${res.status}`);
+  }
 }
 
 export async function* streamResume(options: {

@@ -5,6 +5,7 @@ import { resolveDiscoveryPassBudget } from "../../../../modules/window-budget";
 import {
   clipDiscoveryObjective,
   DISCOVERY_OBJECTIVE_MAX_CHARS,
+  discoveryQueryGlobHints,
   pickRootPeekPaths,
   peekDiscoveryFromWorkspaceRoot,
   runDiscoveryPass,
@@ -12,6 +13,17 @@ import {
 import type { RuntimeToolExecutorPort } from "../../../ports/RuntimeToolExecutorPort";
 
 describe("DiscoveryRootPeeks", () => {
+  it("globs observed spec files when the ask names specs or tagging", () => {
+    expect(
+      discoveryQueryGlobHints("Tag the current specs so profiles can select them"),
+    ).toEqual(
+      expect.arrayContaining(["**/*.spec.ts", "**/*.test.ts"]),
+    );
+    expect(
+      discoveryQueryGlobHints("Tag the current specs so profiles can select them"),
+    ).not.toEqual(expect.arrayContaining(["cases/**/task.yaml"]));
+  });
+
   it("pickRootPeekPaths prefers productive docs over manifests", () => {
     const paths = pickRootPeekPaths(
       [

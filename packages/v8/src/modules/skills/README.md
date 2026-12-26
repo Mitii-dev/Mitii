@@ -3,7 +3,7 @@
 A librarian for playbooks: it picks the few skill instructions that fit this request and fit the budget.
 
 ## Does
-- Resolves required and preferred skills, and matches others from the request, route, mode, and repository evidence.
+- Resolves required and preferred skills, and matches others from the request, route, mode, and repository evidence. `alwaysApply` still honors declared routes.
 - Parses skill mentions and maps understanding/repository evidence into match signals.
 - Merges candidates, resolves conflicts, then packs skills under the token budget.
 - Formats prompt-ready instruction text.

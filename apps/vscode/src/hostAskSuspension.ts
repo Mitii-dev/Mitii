@@ -30,6 +30,9 @@ export function resultToSuspension(
         ? { clarifyOrigin: suspension.clarifyOrigin }
         : {}),
       clarificationOptions: suspension.clarificationOptions,
+      ...(suspension.clarificationContext?.length
+        ? { clarificationContext: suspension.clarificationContext }
+        : {}),
     };
   }
   if (suspension.kind === 'approval_required' && suspension.approval) {
@@ -82,29 +85,6 @@ export async function resolveSuspensionNative(
   if (!suspension) return 'stop';
 
   if (suspension.kind === 'clarification_required') {
-    const isHollowPlan =
-      suspension.clarifyOrigin === 'hollow_plan' ||
-      /plan needed|plan is needed/i.test(
-        `${suspension.clarificationPrompt ?? ''} ${suspension.rationale ?? ''}`,
-      );
-    if (isHollowPlan) {
-      const choice = await vs.window.showQuickPick(
-        [
-          { label: 'Build', description: 'Draft the plan and continue' },
-          { label: 'Stop', description: 'Cancel this run' },
-        ],
-        {
-          placeHolder: 'Plan needed before building',
-          ignoreFocusOut: true,
-        },
-      );
-      if (!choice || choice.label === 'Stop') return 'stop';
-      return {
-        schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
-        runId: result.runId,
-        clarificationAnswer: 'go ahead',
-      };
-    }
     const promptText = (
       suspension.clarificationPrompt ??
       suspension.rationale ??
@@ -114,13 +94,45 @@ export async function resolveSuspensionNative(
       promptText.includes('<<<MITII_') || promptText.length > 480
         ? 'Clarification required — reply with your choice or more detail.'
         : promptText;
+    const context = (suspension.clarificationContext ?? []).join(' ');
+    const options = [...(suspension.clarificationOptions ?? [])].sort(
+      (a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)),
+    );
+    if (options.length > 0) {
+      const choice = await vs.window.showQuickPick(
+        [
+          ...options.map((option) => ({
+            label: option.recommended
+              ? `$(star) ${option.label}`
+              : option.label,
+            description: option.reason ?? option.description,
+            optionId: option.id,
+          })),
+          {
+            label: 'Type a custom answer',
+            description: 'Override the listed options',
+            optionId: '',
+          },
+        ],
+        {
+          placeHolder: context ? `${safePrompt} — ${context}` : safePrompt,
+          ignoreFocusOut: true,
+        },
+      );
+      if (!choice) return 'stop';
+      if (choice.optionId) {
+        return {
+          schemaVersion: AGENT_ENGINE_SCHEMA_VERSION,
+          runId: result.runId,
+          clarificationAnswer: choice.optionId,
+        };
+      }
+    }
     const answer = await vs.window.showInputBox({
       prompt: safePrompt,
       ignoreFocusOut: true,
-      placeHolder: suspension.clarificationOptions?.[0]
-        ? suspension.clarificationOptions
-            .map((o: { label: string }) => o.label)
-            .join(' / ')
+      placeHolder: options[0]
+        ? options.map((o: { label: string }) => o.label).join(' / ')
         : undefined,
     });
     if (!answer?.trim()) return 'stop';

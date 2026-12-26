@@ -61,3 +61,19 @@ export function argumentLeavesWorkspace(
   if (!root) return true;
   return !isInside(root, path.posix.resolve(root, value));
 }
+
+/** Resolve a path operand against the workspace when it is path-like. */
+export function resolveCommandPathOperand(
+  token: string,
+  workspaceRoot: string | undefined,
+): string | undefined {
+  const value = pathOperand(token);
+  if (!value) return undefined;
+  if (value.startsWith("/") || WINDOWS_ABSOLUTE.test(value)) {
+    return path.posix.normalize(value);
+  }
+  if (!workspaceRoot) return value;
+  return path.posix.normalize(
+    path.posix.resolve(normalizeRoot(workspaceRoot), value),
+  );
+}

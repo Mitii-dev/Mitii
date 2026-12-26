@@ -1,4 +1,5 @@
 import type { GrantSurface } from "./CheckToolAgainstGrant";
+import { capApprovedArgvRows } from "./RememberApprovedCommands";
 
 /**
  * Single-call authority for exactly one argv, whatever the run's own grant
@@ -21,6 +22,9 @@ export function withApprovedCommand(
       ]),
     ],
     maximumWorkspaceEffect: "write",
-    approvedCommands: [...(grant.approvedCommands ?? []), [...argv]],
+    approvedCommands: capApprovedArgvRows([
+      ...(grant.approvedCommands ?? []),
+      argv,
+    ]),
   };
 }

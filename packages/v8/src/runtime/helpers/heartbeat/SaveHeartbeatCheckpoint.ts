@@ -55,6 +55,8 @@ export interface MaybeSaveHeartbeatCheckpointInput {
   /** Explicit host override; undefined → policy default. */
   heartbeat?: boolean;
   heartbeatEveryTurns?: number;
+  /** Save the live campaign even when the interval is not due. */
+  force?: boolean;
 }
 
 export interface MaybeSaveHeartbeatCheckpointResult {
@@ -82,6 +84,7 @@ export async function maybeSaveHeartbeatCheckpoint(
     turnsSinceLastHeartbeat: input.turnsSinceLastHeartbeat,
     mutationBatchSucceeded: input.mutationBatchSucceeded,
     heartbeatEnabled: input.heartbeat,
+    force: input.force,
   });
 
   if (!due.save) {

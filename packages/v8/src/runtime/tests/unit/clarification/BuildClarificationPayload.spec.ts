@@ -30,6 +30,8 @@ describe("buildClarificationPayload", () => {
     const payload = buildClarificationPayload(baseUnderstanding());
     expect(payload.clarificationOptions).toHaveLength(2);
     expect(payload.clarificationPrompt).toContain("package");
+    expect(payload.clarificationOptions[0]?.recommended).toBe(true);
+    expect(payload.clarificationOptions.filter((option) => option.recommended)).toHaveLength(1);
     expect(payload.clarificationSession?.options[0]?.patch).toBeTruthy();
   });
 });

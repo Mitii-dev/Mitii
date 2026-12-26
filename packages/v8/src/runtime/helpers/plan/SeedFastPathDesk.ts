@@ -22,10 +22,19 @@ export function declaredVerifyCommand(catalog?: {
   return "run the project's declared verify command";
 }
 
+export function isFastPathDesk(taskList?: TaskList): boolean {
+  return Boolean(
+    taskList?.items.some(
+      (item) => item.id === "fast_change" || item.id === "fast_verify",
+    ),
+  );
+}
+
 export function seedFastPathDesk(input: {
   planningDepth?: string;
   route?: string;
   current?: TaskList;
+  planArtifact?: unknown;
   catalog?: {
     projects?: ReadonlyArray<{
       scripts?: Record<string, string>;
@@ -35,6 +44,9 @@ export function seedFastPathDesk(input: {
 }): { taskList?: TaskList; reasonCodes: string[] } {
   if (input.route !== "execute" || input.planningDepth !== "none") {
     return { reasonCodes: ["fast_path_desk_skipped"] };
+  }
+  if (input.planArtifact) {
+    return { reasonCodes: ["fast_path_desk_skipped_approved_plan"] };
   }
   if (input.current?.items?.length && input.current.purpose !== "discovery") {
     return { taskList: input.current, reasonCodes: ["fast_path_desk_kept"] };

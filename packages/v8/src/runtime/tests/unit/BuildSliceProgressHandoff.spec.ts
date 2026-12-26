@@ -253,6 +253,29 @@ describe("buildSliceProgressHandoff", () => {
     expect(leftover).not.toMatch(/Complete remaining requested work/);
   });
 
+  it("lists campaign files beyond the first handful", () => {
+    const leftover = formatOpenChecklistLeftoverAnswer(
+      {
+        schemaVersion: TASK_LIST_SCHEMA_VERSION,
+        source: "plan",
+        purpose: "execution",
+        items: [
+          { id: "t1", title: "Tag specs", status: "done" },
+          { id: "t2", title: "Verify", status: "pending" },
+        ],
+      },
+      {
+        advancedThisTurnIds: ["t1"],
+        changedFiles: Array.from({ length: 14 }, (_, index) => `src/file-${index + 1}.ts`),
+        verifyNote: "Failed via `npm test`",
+      },
+    );
+    expect(leftover).toContain("src/file-1.ts");
+    expect(leftover).toContain("src/file-12.ts");
+    expect(leftover).toContain("and 2 more");
+    expect(leftover).not.toContain("src/file-13.ts");
+  });
+
   it("prefers campaign nextAction when nextPlanPhaseOffer is set", () => {
     const handoff = buildSliceProgressHandoff({
       taskList,

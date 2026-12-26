@@ -7,6 +7,7 @@ import {
   extractSkillPhaseHints,
   filterExecutableSkillPhaseHints,
 } from "../../helpers/draftSkillHints";
+import { renderPlanningSkillSpecs } from "../../helpers/extractPlanningSpec";
 import { PLANNING_WORKING_SET_POLICY } from "../../rules";
 import { inspectPackageScripts } from "../../helpers/inspectPackageScripts";
 import { listObservedTests } from "../../helpers/listObservedTests";
@@ -24,9 +25,12 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "Use only flags the excerpts declare. Verification commands must be executable and must not include result prose.",
   "Cite paths exactly as listings and files show them. Include corpus counts when listings show a collection.",
   "Verification expectations must match current command behavior shown in excerpts.",
-  "Name the command exactly as the repository invokes it, including the subcommand and declared script.",
+  "Name the command exactly as the repository invokes it, including the subcommand and declared script. Bare `npm run`, `pnpm`, `yarn`, or `bun` listings are not verify commands.",
+  "expectOutput must be a substring the command already prints or the change will print. Do not invent a success slogan.",
+  "Every file a Verify step reads that discovery did not observe must be created or edited by an earlier Change step.",
+  "Group the same edit across many files into one phase. Keep new catalog, CLI, scripts, tests, and docs as Change work. Do not spend the phase list on one folder at a time.",
   "When the change adds machine-readable output, name a test file beside observed tests and assert the observed fields.",
-  "Do not invent files or targets that discovery did not surface.",
+  "Do not invent files or targets that discovery did not surface. A Change step may still create a new file beside an observed folder when the ask requires it.",
   "Prefer allowedTargets and proposedChangeSurfaces over README or package.json unless they appear there.",
   "When allowedTargets are under a new/target package, write Change steps there — template filesRead are evidence only.",
   "When the query lists multiple improvements or checklist items, emit one Change step per item with concrete targetRefs and a Verify step with commands.",
@@ -44,14 +48,17 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "For layout/migration asks: canonicalize the observed on-disk tree and tooling — do NOT invent a new packages/* package, do NOT invent a new cases/<id>/ shape, do NOT mass-move stable case IDs/folders unless dig proved they must move.",
   "Prefer fixing writers/loaders/docs/shims in existing packages (runner/schema/checks) over creating parallel packages.",
   "Never put dig research leftovers (unread paths, layout inventory) into openQuestions — those are for dig tools, not the user.",
-  "Write detailed actionSummary prose an executing agent can follow (paths, APIs, acceptance checks) — do not shorten for a token budget.",
+  "Write actionSummary prose an executing agent can follow (paths, APIs, acceptance checks). Keep each intent to one line and each actionSummary under about 400 characters so a medium Change+Verify draft fits the output budget.",
   "Prefer idempotent / retry-safe Change wording (safe to re-run without double-applying).",
   "Set retrySafe:true on Change steps that are safe to re-run on resume/re-Build; omit when unsure; false when re-run would double-apply.",
-  "When a skill_planning_outline is provided, follow its Discover·Change·Verify shape without dumping playbook essays.",
+  "When a skill_planning_outline is provided, follow that planning spec: artifact fields, named phases, write/mustRead, declared verify commands. Do not dump playbook essays.",
   'Return ONLY raw JSON: {"objective":"...","findings":["..."],"rules":["..."],"proposedStructure":"...","outputShape":"...","outOfScope":["..."],"flowMermaid":"flowchart TD\\n  ...","verificationCommands":["pnpm …"],"steps":[{...},...]} (or a top-level step array).',
-  'Each step: phaseHint must be exactly "change" or "verify" (not a Phase title), plus intent, actionSummary, targetRefs, expectedOutcome, optional write, mustRead, retrySafe.',
+  'Each step: phaseHint must be exactly "change" or "verify" (not a Phase title), plus intent, actionSummary, targetRefs, expectedOutcome, write, mustRead, and retrySafe when known.',
   "Change steps: put paths the agent must mutate (patch/move/delete) in write. Put read-only audit/context paths in mustRead — never in write.",
+  "write must list every file the Change step creates or edits, including files that do not exist yet. Do not leave write empty on a Change step that creates a file.",
   "targetRefs may list broader scope for grounding; settlement uses write (or targetRefs minus mustRead when write is omitted).",
+  "Verify steps: set verification to the executable command, expectedExit when the proving result is not exit 0, and expectOutput when a substring must appear in command output.",
+  "Prefer a focused declared command that can run here. Do not use a full browser, device, or package-wide suite as the Verify command when a narrower declared command already proves the change.",
   "Move steps: list source directories (and destinations when known) in write — successful move_file evidence settles those paths.",
   'For multi-phase work, prefix Change intents as "Phase N — short label" (e.g. "Phase 1 — Freeze inventory") so the plan materializes Phase 1–N + Verify — never collapse Phase 1–4 into one Change bucket.',
   "Do not put Change/Verify in the intent field — that belongs in phaseHint. No markdown fences around the JSON.",
@@ -163,10 +170,22 @@ export function renderDiscoveredPlanUserPrompt(params: {
   ].join("\n");
 }
 
-/** Inject band-preferred skill Planning outline (S6 / D15) — not playbook dump. */
+/** Inject the planning spec (or legacy Change/Verify hints) — not playbook dump. */
 export function renderSkillPlanningOutline(
   input: PlanningParsedInput,
 ): string | undefined {
+  const specs = renderPlanningSkillSpecs({
+    skills: input.skills ?? [],
+    evidence: input.evidence,
+  });
+  if (specs.length > 0) {
+    return [
+      '<skill_planning_outline trust="instruction">',
+      "Follow this planning spec when drafting the plan artifact:",
+      ...specs,
+      "</skill_planning_outline>",
+    ].join("\n");
+  }
   const hints = filterExecutableSkillPhaseHints(
     extractSkillPhaseHints(input.skills ?? []),
     true,
@@ -174,7 +193,7 @@ export function renderSkillPlanningOutline(
   if (hints.length === 0) return undefined;
   const lines = [
     '<skill_planning_outline trust="instruction">',
-    "Follow this Discover·Change·Verify outline shape when drafting steps:",
+    "Follow this Change·Verify outline shape when drafting steps:",
   ];
   for (const hint of hints.slice(0, 4)) {
     lines.push(`${hint.name}:`);

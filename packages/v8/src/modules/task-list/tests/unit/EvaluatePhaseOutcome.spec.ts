@@ -332,6 +332,85 @@ describe("evaluatePhaseOutcome", () => {
     ).toBe("outcome_rejected_verify_missing");
   });
 
+  it("settles a declared non-zero expected exit and rejects a default mismatch", () => {
+    const verifyRow: TaskItem = {
+      id: "verify",
+      title: "Verify",
+      status: "active",
+      settleOn: "verify",
+      verify: "pnpm test",
+      expectedExit: 1,
+    };
+    const base = { item: verifyRow, mutations: [], readPaths: [] } as const;
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [{ commandLine: "pnpm test", exitCode: 1 }],
+      }).accepted,
+    ).toBe(true);
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [{ commandLine: "pnpm test", exitCode: 0 }],
+      }).reasonCode,
+    ).toBe("outcome_rejected_verify_missing");
+  });
+
+  it("rejects when expectOutput is missing from recorded output", () => {
+    const verifyRow: TaskItem = {
+      id: "verify",
+      title: "Verify",
+      status: "active",
+      settleOn: "verify",
+      verify: "pnpm test",
+      expectOutput: "widget ok",
+    };
+    const base = { item: verifyRow, mutations: [], readPaths: [] } as const;
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [
+          { commandLine: "pnpm test", exitCode: 0, outputExcerpt: "failed" },
+        ],
+      }).reasonCode,
+    ).toBe("outcome_rejected_verify_missing");
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [
+          {
+            commandLine: "pnpm test",
+            exitCode: 0,
+            outputExcerpt: "widget ok\n",
+          },
+        ],
+      }).accepted,
+    ).toBe(true);
+  });
+
+  it("auto-matches a Check-prefixed declared command after stripping the prefix", () => {
+    const verifyRow: TaskItem = {
+      id: "verify",
+      title: "Verify",
+      status: "active",
+      settleOn: "verify",
+      verify: "Check: pnpm test",
+    };
+    expect(
+      evaluatePhaseOutcome({
+        item: verifyRow,
+        mutations: [],
+        readPaths: [],
+        claim: complete(),
+        commandRuns: [{ commandLine: "pnpm test", exitCode: 0 }],
+      }).accepted,
+    ).toBe(true);
+  });
+
   it("names an environment refusal instead of asking for the same run again", () => {
     const verifyRow: TaskItem = {
       id: "verify",
@@ -413,9 +492,17 @@ describe("bindTaskEvidence outcomeAccepted", () => {
 describe("command line matching", () => {
   it("matches token prefixes only", () => {
     expect(normalizeCommandLine("  a   b ")).toBe("a b");
+    expect(normalizeCommandLine("Check: pnpm test")).toBe("pnpm test");
     expect(commandLineSatisfies("pnpm test --run", "pnpm test")).toBe(true);
     expect(commandLineSatisfies("pnpm tests", "pnpm test")).toBe(false);
     expect(commandLineSatisfies("pnpm", "pnpm test")).toBe(false);
     expect(commandLineSatisfies("pnpm test", "")).toBe(false);
+    expect(commandLineSatisfies("npm run", "npm run")).toBe(true);
+    expect(commandLineSatisfies("npm run profiles:list", "npm run")).toBe(false);
+    expect(commandLineSatisfies("npm run profiles:test", "npm run")).toBe(false);
+    expect(commandLineSatisfies("pnpm test", "pnpm")).toBe(false);
+    expect(
+      commandLineSatisfies("npm run profiles:list -- --json", "npm run profiles:list"),
+    ).toBe(true);
   });
 });

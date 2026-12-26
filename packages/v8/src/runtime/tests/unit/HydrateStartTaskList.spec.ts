@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PLANNING_SCHEMA_VERSION } from "../../../modules/planning";
 import {
   hasOpenExecutionChecklist,
   hydrateStartTaskList,
@@ -258,6 +259,82 @@ describe("hydrateStartTaskList", () => {
       "active",
       "pending",
     ]);
+  });
+
+  it("drops a verify-repair desk whose command was never a declared plan check", () => {
+    const store = StoreManager.create("hydrate-undeclared-repair");
+    const result = hydrateStartTaskList({
+      store,
+      start: {
+        message: "Fix verification for npm run test:profile -- nope desktop --dry-run",
+        turnKind: "continue",
+        approvedPlan: {
+          schemaVersion: PLANNING_SCHEMA_VERSION,
+          objective: "Add profiles",
+          assumptions: [],
+          openQuestions: [],
+          contextReviewed: [],
+          constraints: [],
+          dimensions: {
+            scope: "repository",
+            risk: "medium",
+            clarity: "clear",
+            complexity: "complex",
+            changeImpact: ["code"],
+          },
+          phases: [
+            {
+              id: "phase-verify",
+              name: "Verify",
+              purpose: "Prove",
+              steps: [
+                {
+                  id: "verify-smoke",
+                  intent: "Dry-run smoke",
+                  targetRefs: ["package.json"],
+                  actionSummary: "Dry-run smoke",
+                  expectedOutcome: "Smoke resolves",
+                  verification: "npm run test:profile -- smoke desktop --dry-run",
+                  riskLevel: "low",
+                },
+              ],
+              dependencies: [],
+              successCriteria: [],
+            },
+          ],
+          risks: [],
+          alternatives: [],
+          verification: { checks: [], manualQa: [], commands: [] },
+          approvalRequired: false,
+          processHintsApplied: [],
+        },
+        taskList: {
+          schemaVersion: 1,
+          source: "agent",
+          purpose: "execution",
+          title: "Verification repair",
+          items: [
+            {
+              id: "repair_fix",
+              title:
+                "Verification failed · npm run test:profile -- nope desktop --dry-run",
+              status: "active",
+              detail:
+                "Failed via probe — Command: npm run test:profile -- nope desktop --dry-run",
+            },
+            {
+              id: "repair_reverify",
+              title: "Re-run verification",
+              status: "pending",
+            },
+          ],
+        },
+      },
+    });
+    expect(result.reasonCodes).toContain(
+      "tasklist_dropped_undeclared_verify_repair",
+    );
+    expect(store.getSlice("taskList")).toBeUndefined();
   });
 
   it("counts a blocked phase as open work", () => {

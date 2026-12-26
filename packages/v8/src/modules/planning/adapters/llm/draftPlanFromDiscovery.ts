@@ -22,17 +22,17 @@ import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
 import { isDiscoveredPlanDraftReady } from "../../helpers/discoveredPlanDraftReady";
 import { renderGroundingRetryPrompt } from "../../helpers/renderGroundingRetryPrompt";
 import { DISCOVERED_PLAN_POLICY } from "../../rules";
-import { draftOutlinePlan, shouldDraftOutline } from "./draftOutlinePlan";
+import {
+  looksLikePartialPlanJson,
+  recoverOutlineAfterTruncatedDraft,
+  renderContinuePartialPlanPrompt,
+} from "./draftPlanTruncationRecovery";
+import { resolvePlanDraftCaps } from "../../helpers/resolvePlanDraftCaps";
 
 export type DraftPlanFromDiscoveryResult =
   | { ok: true; draft: DiscoveredPlanDraft; improvised?: boolean }
   | { ok: false; warning: string };
 
-/**
- * Internal, visible, and Plan-mode drafts share this Change+Verify budget.
- * 12,000 leaves room above completed drafts of about 5,000 to 8,400 tokens.
- */
-const PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS = 12_000;
 const READY_PROGRESS_BAR = 75;
 
 const EXTEND_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
@@ -45,7 +45,7 @@ Return ONLY raw JSON matching the schema (no markdown fences).`;
 
 const QUALITY_RETRY_SYSTEM = `${DISCOVERED_PLAN_SYSTEM}
 
-QUALITY FIX: Prior draft was not ready (missing concrete Change targets, Verify commands, invented packages, deferred decisions, or commands that omit a declared subcommand).
+QUALITY FIX: Prior draft was not ready (missing concrete Change targets, Verify commands, invented packages, deferred decisions, hollow package-manager listings, or commands that omit a declared subcommand).
 Emit multiple Change steps with real targetRefs from allowedTargets/proposedChangeSurfaces only.
 Prefix multi-phase intents as "Phase N — …" so phases materialize (not one flat Change).
 Include at least one Verify step whose actionSummary has a real shell command in backticks.
@@ -67,7 +67,10 @@ async function tryCollectPartial(params: {
   request: ModelRequest;
 }): Promise<{ text: string; truncated: boolean }> {
   try {
-    return await collectCompletionTextAllowPartial(params);
+    return await collectCompletionTextAllowPartial({
+      ...params,
+      contentOnly: true,
+    });
   } catch {
     return { text: "", truncated: false };
   }
@@ -148,8 +151,12 @@ export const PLAN_DRAFT_REASONING_EFFORT = "medium" as const;
  * discovery evidence into Change+Verify steps: one draft plus at most one
  * corrective call (quality, extend, or improvise) — never a third pass.
  *
+ * Medium and large drafts share the same full discovered-plan path.
  * Plan mode uses a large output budget and one extend retry on truncation
- * (continue the draft — do not compact it). When dig readiness is incomplete
+ * (continue the draft — do not compact it). Truncation retries drop thinking
+ * effort so JSON can use the output budget; a first call that produced no
+ * text at all retries with thinking off. If that retry still truncates,
+ * recover an outline from discovered files. When dig readiness is incomplete
  * or the draft is thin, one improvise pass follows.
  */
 export async function draftPlanFromDiscovery(params: {
@@ -165,18 +172,7 @@ export async function draftPlanFromDiscovery(params: {
     params.input.route === "plan" ||
     params.input.planningDepth === "visible" ||
     params.input.planningDepth === "internal";
-  const maximumOutputTokens = PLAN_MODE_DRAFT_MAX_OUTPUT_TOKENS;
-
-  if (shouldDraftOutline(params.input)) {
-    const outline = await draftOutlinePlan({
-      input: params.input,
-      discoveryBrief: params.discoveryBrief,
-      llm: params.llm,
-    });
-    if (outline) {
-      return { ok: true, draft: outline };
-    }
-  }
+  const draftCaps = resolvePlanDraftCaps(params.input);
 
   try {
     const useStructured =
@@ -189,6 +185,7 @@ export async function draftPlanFromDiscovery(params: {
     const buildRequest = (
       system: string,
       content: string = userContent,
+      reasoningEffort?: "none" | "low" | "medium" | "high",
     ): ModelRequest =>
       modelRequestSchema.parse({
         messages: [
@@ -196,15 +193,18 @@ export async function draftPlanFromDiscovery(params: {
           { role: "user", content },
         ],
         temperature: 0,
-        maximumOutputTokens,
+        maximumOutputTokens: draftCaps.planCapTokens,
         stream: false,
         toolChoice: "none",
         reasoning: {
-          enabled: planMode,
+          enabled: planMode && reasoningEffort !== "none",
           effort: planMode
-            ? (params.reasoningEffort ?? PLAN_DRAFT_REASONING_EFFORT)
+            ? (reasoningEffort ??
+              params.reasoningEffort ??
+              draftCaps.reasoningEffort)
             : "low",
           includeInResponse: false,
+          maximumTokens: draftCaps.thinkingCapTokens,
         },
         ...(useStructured
           ? {
@@ -221,6 +221,7 @@ export async function draftPlanFromDiscovery(params: {
     const first = await collectCompletionTextAllowPartial({
       llm: params.llm,
       request: buildRequest(DISCOVERED_PLAN_SYSTEM),
+      contentOnly: true,
     });
     let workingDraft = tryParseDraft(first.text);
     let truncated = first.truncated;
@@ -268,24 +269,47 @@ export async function draftPlanFromDiscovery(params: {
       };
     } else if (planMode && (truncated || !workingDraft)) {
       correctiveCalls += 1;
+      const partialJson = looksLikePartialPlanJson(first.text)
+        ? first.text
+        : undefined;
       const retry = await tryCollectPartial({
         llm: params.llm,
         request: buildRequest(
           EXTEND_RETRY_SYSTEM,
-          workingDraft
-            ? renderImproviseUserPrompt({
-                input: params.input,
-                discoveryBrief: params.discoveryBrief,
-                priorDraft: workingDraft,
+          truncated && partialJson
+            ? renderContinuePartialPlanPrompt({
+                userContent,
+                partialJson,
               })
-            : userContent,
+            : workingDraft
+              ? renderImproviseUserPrompt({
+                  input: params.input,
+                  discoveryBrief: params.discoveryBrief,
+                  priorDraft: workingDraft,
+                })
+              : userContent,
+          // No draft text at all means thinking spent the whole budget;
+          // the retry answers without thinking instead of burning it again.
+          first.text.trim().length === 0 ? "none" : "low",
         ),
       });
       const retryDraft = tryParseDraft(retry.text);
-      if (retryDraft && !retry.truncated) {
+      if (
+        retryDraft &&
+        (!retry.truncated ||
+          isDiscoveredPlanDraftReady(retryDraft, params.input).ok)
+      ) {
         workingDraft = retryDraft;
         truncated = false;
       } else {
+        const outline = await recoverOutlineAfterTruncatedDraft({
+          input: params.input,
+          discoveryBrief: params.discoveryBrief,
+          llm: params.llm,
+        });
+        if (outline) {
+          return { ok: true, draft: outline };
+        }
         return {
           ok: false,
           warning: retryDraft
@@ -419,6 +443,9 @@ const DISCOVERED_PLAN_JSON_SCHEMA = {
             items: { type: "string", minLength: 1, maxLength: 500 },
           },
           expectedOutcome: { type: "string", minLength: 1, maxLength: 2_000 },
+          verification: { type: "string", minLength: 1, maxLength: 1_000 },
+          expectedExit: { type: "integer", minimum: 0, maximum: 255 },
+          expectOutput: { type: "string", minLength: 1, maxLength: 300 },
           retrySafe: { type: "boolean" },
         },
       },

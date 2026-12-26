@@ -1,0 +1,29 @@
+/* Clarification decision card: recommended chips, context, last-row input. */
+.approval-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.approval-options .btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.approval-option__label {
+  font-weight: 600;
+}
+
+.approval-option__desc {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.approval-card__context {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  color: var(--mitii-muted, inherit);
+}

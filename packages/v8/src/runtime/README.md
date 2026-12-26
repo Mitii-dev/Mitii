@@ -21,7 +21,7 @@ helpers/established-facts/ mid-run observation + compiler-queue facts (survive c
 helpers/run-evidence/ ledger + clamp for discovery/plan/tool/verify/stop evidence
 helpers/tool-serialize/ model-facing tool result JSON + output budgets
 helpers/loop-turn/      turn disposition + incomplete/unfulfilled recovery
-helpers/clarification/ UI-safe ask clarification payload + resume amend
+helpers/clarification/ UI-safe clarification card payload, skill load, normalize, resume amend
 helpers/tool-recovery/ summarize/rejected recovery + leaked markup → tool calls
 helpers/context-focus/ understanding focus + file relevance + candidate paths
 helpers/preflight/     preflight grant/input/targets + unconditional capture gate
@@ -69,6 +69,10 @@ Plan 3A discovery: `shouldRunDiscoveryPass` → temp TaskList →
 `runDiscoveryPass` (readonly grant + optional tool peeks) →
 `PlanningPipeline.compileDiscovery` → quality floor → plan draft →
 `emitPlanPhaseTelemetry`.
+Approved-plan Build keeps `planArtifact` and materializes the plan phase desk
+before tools run. Fast-path seeding is only for execute runs that never had a
+plan. Promotion may raise `taskSize` after an approved plan, but it keeps that
+plan and does not rediscover. Medium/large discovery reads the workspace root.
 
 ## TaskList handoff (S13)
 
@@ -99,11 +103,14 @@ not the full handoff history.
   `command_injection` whose class requires approval in the current mode
   suspends as `mutation_approval_required` (`policyException` on the pending
   approval). Approving settles exactly that argv through
-  `grant.approvedCommands`.
+  `grant.approvedCommands`, logs the executed tool events, and remembers
+  that exact argv for the rest of the run so the same command is not gated
+  again. A different argv, or a denied command, stays gated.
 - **Declining continues the run.** A rejected mutation approval becomes the
   call's tool result (`denied_by_user`, `SettleDeniedMutationOnResume`) and the
   turn loop continues from the saved conversation; with none saved, the run
   ends `cancelled`.
+- **Clarification card.** Every `clarification_required` pause forwards context, one recommended option first, remaining options, and host-owned custom input last. After `maxClarifySuspends` (2), runtime assumes the recommended option and continues. A remaining hollow-plan pause uses the ask and observed files instead of process chips.
 - **Suspension rationale.** A clarification suspension's rationale is the
   question itself, so logs show what was asked.
 - **Superseded failures.** A failed test command stops counting once a later
@@ -114,7 +121,8 @@ not the full handoff history.
   grant, so a read-only route is never a dead end.
 - **Scratch cleanup.** Files and root entries created during the run
   (`RunCreatedPaths`, `ObserveWorkspaceRoot`) and anything beneath them may be
-  deleted without asking.
+  deleted without asking. Nested files a command writes under an existing
+  directory count as run-created when they were born after the run started.
 - **Environment refusals.** A failed command whose output carries an OS
   refusal line is recorded as `environmentDenied`; a verify row then rejects
   with `outcome_rejected_environment_limited`, directing the agent to report
@@ -123,6 +131,26 @@ not the full handoff history.
   is still recorded (`exitCode: null`); a verify row whose own command did
   that rejects with `outcome_rejected_verify_timed_out`, directing the agent to
   run a narrower form or report `blocked` instead of repeating the same line.
+- **Declared verify results.** Recorded command runs keep a stdout/stderr
+  excerpt long enough for CLI tables and expected substrings. Finish and
+  auto-settle score `expectOutput` against that same command excerpt. The
+  compact journal preview stays a first-line UI hint and is not the finish
+  verify body. Auto-settle and `record_phase_outcome` use the active row's
+  `expectedExit` (default 0) and optional `expectOutput`. A declared non-zero
+  expected exit can settle; an omitted expected exit still requires exit 0.
+- **Cancel checkpoint.** A cancelled execute run saves a heartbeat of the live
+  desk so Continue resumes the unfinished phase instead of replanting phase 1.
+- **Executed argv journal.** Command recording and session-log summaries prefer
+  the argv the tool actually executed after preflight normalization. A model
+  `command` string alias is still accepted; the journal stores the executed
+  argv line so verify matching uses that line.
+- **Finish stamp.** Execute finish scores the recorded command journal against
+  declared plan verify commands and their expected results. A missing declared
+  command stamps `implemented_unverified` / `checks_unavailable`. A declared
+  command that missed its expected result stamps `checks_failed`. Finish does
+  not re-run plan commands. With no plan, a failed recorded verify-shaped
+  command such as `pnpm typecheck` still blocks `verified_success`. Diagnostics
+  and diff remain the pipeline checks.
 - **Cached reads are inspection.** A read answered from the tool cache still
   records the path as read for the active task row.
 - **Stopping during an approved call.** If the host aborts while the approved

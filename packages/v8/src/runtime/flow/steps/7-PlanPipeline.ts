@@ -4,7 +4,11 @@ import {
   type DiscoveryPassBudget,
 } from "../../../modules/window-budget";
 import { PlanningPipeline } from "../../../modules/planning";
-import type { DiscoveryBrief, PlanningResult } from "../../../modules/planning";
+import type {
+  DiscoveryBrief,
+  PlanningResult,
+} from "../../../modules/planning";
+import { loadClarificationSkillText } from "../../helpers/clarification";
 import {
   assemblePlanQualityGates,
   beginDiscoveryTaskList,
@@ -18,6 +22,10 @@ import {
 } from "../../helpers/plan";
 import { createWorkspaceWriteTargetPort } from "../../adapters/plan/CreateWorkspaceWriteTargetPort";
 import { buildPlanningInputFromRuntime } from "../../helpers/plan/BuildPlanningInputFromRuntime";
+import {
+  loadPlanningSkillHint,
+  resolvePlanningSkillId,
+} from "../../helpers/plan/LoadPlanningSkill";
 import { recallPlanMemoryFacts } from "../../helpers/plan/recallPlanMemoryFacts";
 import { recallPlanContextNotes } from "../../helpers/plan/recallPlanContextNotes";
 import { commitPlanMemoryFacts } from "../../helpers/plan/commitPlanMemoryFacts";
@@ -175,6 +183,9 @@ export async function planPipeline(
       tools: ctx.deps?.tools,
       llm: ctx.deps?.planningLlm,
       preferLiveResearch: ctx.mode === "plan" || decision.route === "plan",
+      replanAfterWrites:
+        (ctx.store.getSlice<string[]>("changedFiles") ?? []).length > 0 ||
+        (ctx.store.getSlice<string[]>("mutatedPaths") ?? []).length > 0,
       taskSize,
       requireQualityFloor:
         toolsAvailable &&
@@ -195,8 +206,12 @@ export async function planPipeline(
   }
 
   const planWorkspaceRoot = ctx.input.host?.cwd;
+  const clarificationSkill = await loadClarificationSkillText(
+    ctx.deps?.skillsCatalog,
+  );
   const planning = new PlanningPipeline({
     llm: ctx.deps?.planningLlm,
+    clarificationSkill,
     ...(planWorkspaceRoot
       ? { writeTargets: createWorkspaceWriteTargetPort(planWorkspaceRoot) }
       : {}),
@@ -211,6 +226,21 @@ export async function planPipeline(
     focusPaths,
   );
   const contextNotes = await recallPlanContextNotes(ctx.deps, focusPaths);
+  const planningSkill = await loadPlanningSkillHint(
+    ctx.deps?.skillsCatalog,
+    resolvePlanningSkillId({
+      mode: ctx.mode ?? "agent",
+      route: decision.route,
+      planningDepth: decision.planningDepth,
+      taskSize:
+        taskSize === "small" || taskSize === "medium" || taskSize === "large"
+          ? taskSize
+          : assessment.taskBand,
+      scope: assessment.scope,
+      complexity: assessment.difficulty,
+      primaryIntent: assessment.primaryTaskIntent,
+    }),
+  );
   const input = buildPlanningInputFromRuntime({
     pack,
     assessment,
@@ -219,6 +249,7 @@ export async function planPipeline(
     discoveryBrief,
     recalledFacts,
     contextNotes,
+    ...(planningSkill ? { skills: [planningSkill] } : {}),
     // W6 — dig already ran above; do not re-enter Discover inside PlanningPipeline.
     skipDiscover: Boolean(discoveryBrief),
     runtimeTaskSize:
@@ -229,6 +260,12 @@ export async function planPipeline(
 
   const result = await planning.plan(input);
   const artifact = result.plan;
+  if (result.clarifyDraft) {
+    ctx.store.setSlice("clarifyDraft", result.clarifyDraft);
+  }
+  if (result.strategy) {
+    ctx.store.setSlice("planStrategy", result.strategy);
+  }
   if (artifact) {
     ctx.store.setSlice("planArtifact", artifact);
     await commitPlanMemoryFacts({
