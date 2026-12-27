@@ -5,6 +5,8 @@ import type { WindowPolicyCompaction } from "../../../modules/window-budget";
 import type { RuntimeModelMessage } from "../../ports/RuntimeModelPort";
 import type { SelectedMemoryFact } from "../memory/SelectedMemoryFacts";
 import { compactModelLoopMessagesFromWindowPolicy } from "./CompactModelLoopMessagesFromWindowPolicy";
+import type { CompactionLadderStage } from "./CompactionResult";
+import type { ModelLoopCompactionPressure } from "./CompactionThresholds";
 
 function toModelMessage(message: RuntimeModelMessage): ModelMessage {
   return {
@@ -52,10 +54,15 @@ export function compactTurnLoopMessages(params: {
     compaction?: WindowPolicyCompaction;
   };
   memoryFacts?: readonly SelectedMemoryFact[];
-}): { messages: RuntimeModelMessage[]; compacted: boolean } {
+}): {
+  messages: RuntimeModelMessage[];
+  compacted: boolean;
+  pressure?: ModelLoopCompactionPressure;
+  stagesApplied: CompactionLadderStage[];
+} {
   const compaction = params.windowPolicy?.compaction;
   if (!compaction || params.messages.length === 0) {
-    return { messages: [...params.messages], compacted: false };
+    return { messages: [...params.messages], compacted: false, stagesApplied: [] };
   }
   const result = compactModelLoopMessagesFromWindowPolicy({
     messages: params.messages.map(toModelMessage),
@@ -72,5 +79,7 @@ export function compactTurnLoopMessages(params: {
   return {
     messages: result.messages.map(fromModelMessage),
     compacted: result.compacted,
+    pressure: result.pressure,
+    stagesApplied: [...result.stagesApplied],
   };
 }

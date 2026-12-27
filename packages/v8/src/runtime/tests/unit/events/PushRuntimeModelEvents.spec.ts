@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   AGENT_ENGINE_SCHEMA_VERSION,
+  runEventSchema,
   type RunEvent,
 } from "../../../contracts/host";
 import {
@@ -59,6 +60,42 @@ describe("PushRuntimeModelEvents", () => {
         at: "2026-01-01T00:00:02.000Z",
       },
     ]);
+  });
+
+  it("records message count and compaction on model_turn", () => {
+    const events: RunEvent[] = [];
+    const sink = { push: (e: RunEvent) => events.push(e) };
+    pushRuntimeModelTurnEvent(sink, {
+      runId: "run_1",
+      turnIndex: 3,
+      messageCount: 42,
+      compaction: {
+        pressure: "auto",
+        stagesApplied: ["soft_tool_stubs", "drop_oldest_turns"],
+      },
+      usage: { inputTokens: 900, outputTokens: 10, cacheHitTokens: 600 },
+      finishReason: "tool_calls",
+      at: "2026-01-01T00:00:03.000Z",
+    });
+    pushRuntimeModelTurnEvent(sink, {
+      runId: "run_1",
+      turnIndex: 4,
+      messageCount: 44,
+      compaction: { pressure: "within", stagesApplied: [] },
+      at: "2026-01-01T00:00:04.000Z",
+    });
+    expect(events[0]).toMatchObject({
+      type: "model_turn",
+      messageCount: 42,
+      compactionPressure: "auto",
+      compactionStages: ["soft_tool_stubs", "drop_oldest_turns"],
+      cacheHitTokens: 600,
+    });
+    expect(events[1]).toMatchObject({ messageCount: 44, compactionPressure: "within" });
+    expect(events[1]).not.toHaveProperty("compactionStages");
+    for (const event of events) {
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+    }
   });
 
   it("aggregates usage across turns", () => {

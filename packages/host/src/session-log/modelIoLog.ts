@@ -45,8 +45,12 @@ const SECRET_PATTERNS: readonly RegExp[] = [
 ];
 
 const MODEL_IO_LIMITS = {
-  maxCharsPerMessage: 24_000,
-  maxMessagesLogged: 80,
+  /** Long message bodies keep this much of the start and of the end. */
+  messageHeadChars: 16_000,
+  messageTailChars: 8_000,
+  /** Long requests keep the first and the last messages; the middle is counted. */
+  headMessagesLogged: 80,
+  tailMessagesLogged: 20,
   maxToolDefsLogged: 40,
   maxToolArgChars: 8_000,
   maxContentChars: 48_000,
@@ -109,6 +113,37 @@ function compactText(
   };
 }
 
+/** Keep the start and the end of a long text, with the omitted size in between. */
+function compactHeadTail(
+  value: string,
+  headChars: number,
+  tailChars: number,
+): { text: string; chars: number; truncated: boolean; redacted: boolean } {
+  const redacted = redactSecrets(value);
+  const text = redacted.text;
+  if (text.length <= headChars + tailChars) {
+    return { text, chars: text.length, truncated: false, redacted: redacted.redacted };
+  }
+  const omitted = text.length - headChars - tailChars;
+  return {
+    text: `${text.slice(0, headChars)}\n…[${omitted} chars omitted]…\n${text.slice(-tailChars)}`,
+    chars: text.length,
+    truncated: true,
+    redacted: redacted.redacted,
+  };
+}
+
+/** Indices of the messages to log: all of them, or the first and last runs. */
+function loggedMessageIndices(count: number): number[] {
+  const head = MODEL_IO_LIMITS.headMessagesLogged;
+  const tail = MODEL_IO_LIMITS.tailMessagesLogged;
+  if (count <= head + tail) return Array.from({ length: count }, (_, i) => i);
+  return [
+    ...Array.from({ length: head }, (_, i) => i),
+    ...Array.from({ length: tail }, (_, i) => count - tail + i),
+  ];
+}
+
 /**
  * Stable short fingerprint of a tool input schema so model-io logs can prove
  * full schemas were on the wire without storing the schema body.
@@ -168,15 +203,19 @@ function sanitizeToolDefinition(
   };
 }
 
-function sanitizeMessage(message: ModelMessage): Record<string, unknown> {
-  const base: Record<string, unknown> = { role: message.role };
+function sanitizeMessage(
+  message: ModelMessage,
+  index: number,
+): Record<string, unknown> {
+  const base: Record<string, unknown> = { index, role: message.role };
   let anyRedacted = false;
   let anyTruncated = false;
 
   if (typeof message.content === 'string' && message.content.length > 0) {
-    const content = compactText(
+    const content = compactHeadTail(
       message.content,
-      MODEL_IO_LIMITS.maxCharsPerMessage,
+      MODEL_IO_LIMITS.messageHeadChars,
+      MODEL_IO_LIMITS.messageTailChars,
     );
     base.content = content.text;
     base.contentChars = content.chars;
@@ -213,7 +252,8 @@ function sanitizeMessage(message: ModelMessage): Record<string, unknown> {
 }
 
 function sanitizeRequest(request: ModelRequest): Record<string, unknown> {
-  const messages = request.messages.slice(0, MODEL_IO_LIMITS.maxMessagesLogged);
+  const indices = loggedMessageIndices(request.messages.length);
+  const omittedMessages = request.messages.length - indices.length;
   const allTools = request.tools ?? [];
   const tools = allTools
     .slice(0, MODEL_IO_LIMITS.maxToolDefsLogged)
@@ -231,8 +271,19 @@ function sanitizeRequest(request: ModelRequest): Record<string, unknown> {
     stream: request.stream,
     toolChoice: request.toolChoice,
     messageCount: request.messages.length,
-    messagesTruncated: request.messages.length > messages.length,
-    messages: messages.map(sanitizeMessage),
+    messagesTruncated: omittedMessages > 0,
+    ...(omittedMessages > 0
+      ? {
+          omittedMessages,
+          omittedMessageRange: [
+            MODEL_IO_LIMITS.headMessagesLogged,
+            request.messages.length - MODEL_IO_LIMITS.tailMessagesLogged - 1,
+          ],
+        }
+      : {}),
+    messages: indices.map((index) =>
+      sanitizeMessage(request.messages[index]!, index),
+    ),
     toolCount: allTools.length,
     toolsTruncated: allTools.length > tools.length,
     fullSchemaToolCount,
@@ -509,6 +560,7 @@ export function wrapLlmPortForModelIo(
 export const __testing = {
   sanitizeRequest,
   compactText,
+  compactHeadTail,
   redactSecrets,
   fingerprintInputSchema,
   MODEL_IO_LIMITS,

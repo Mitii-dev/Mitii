@@ -69,12 +69,27 @@ describe("promotion and finish reliability", () => {
     const seeded = seedFastPathDesk({
       planningDepth: "none",
       route: "execute",
+      catalog: { projects: [{ scripts: { test: "node --test" } }] },
     });
     expect(seeded.taskList?.items.map((item) => item.title)).toEqual([
       "Change",
       "Verify",
     ]);
+    expect(seeded.taskList?.items[1]?.verify).toBe("run the declared test command");
     expect(fastPathVerifyPending(seeded.taskList)).toBe(true);
+  });
+
+  it("seeds only Change when the catalog declares no verify command", () => {
+    for (const catalog of [undefined, { projects: [{ scripts: { dev: "vite" } }] }]) {
+      const seeded = seedFastPathDesk({
+        planningDepth: "none",
+        route: "execute",
+        catalog,
+      });
+      expect(seeded.taskList?.items.map((item) => item.title)).toEqual(["Change"]);
+      expect(seeded.reasonCodes).toContain("fast_path_verify_none_declared");
+      expect(fastPathVerifyPending(seeded.taskList)).toBe(false);
+    }
   });
 
   it("skips fast-path seeding when an approved plan is already on the store", () => {

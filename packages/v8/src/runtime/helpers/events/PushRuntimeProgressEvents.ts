@@ -1,3 +1,4 @@
+import type { DecisionDirection } from "../../contracts/host/output/RunEventDiagnostics";
 import type { PromptBudgetSketch } from "../store/PackTurn";
 import type { RuntimeEventSink } from "./RuntimeEventChannel";
 
@@ -42,6 +43,7 @@ export function pushRuntimeProgressEvents(
     planGate?: "none" | "required_before_execute";
     taskBand?: "small" | "medium" | "large";
     taskSizeSource?: "officer" | "agent" | "tripwire" | "default";
+    direction?: DecisionDirection;
     /** Real PromptConstruction budget — required for host Context Usage bars. */
     promptBudget?: PromptBudgetSketch;
     promptStatus?: "complete" | "partial" | "blocked";
@@ -68,6 +70,7 @@ export function pushRuntimeProgressEvents(
       ...(params.planGate ? { planGate: params.planGate } : {}),
       ...(params.taskBand ? { taskBand: params.taskBand } : {}),
       ...(params.taskSizeSource ? { taskSizeSource: params.taskSizeSource } : {}),
+      ...(params.direction ? { direction: params.direction } : {}),
       at,
     });
     sink.push({ type: "stage_completed", runId, stage: "decided", at });

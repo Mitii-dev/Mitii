@@ -46,22 +46,75 @@ describe('modelIoLog', () => {
     expect(isModelIoLoggingEnabled(true, true)).toBe(true);
   });
 
-  it('redacts secrets and truncates long messages in sanitizeRequest', () => {
+  it('redacts secrets and keeps both ends of long messages in sanitizeRequest', () => {
+    const body = `use key sk-abcdefghijklmnop and ${'x'.repeat(30_000)} ℹ fail 0 END`;
     const sanitized = __testing.sanitizeRequest({
-      messages: [
-        {
-          role: 'user',
-          content: `use key sk-abcdefghijklmnop and ${'x'.repeat(30_000)}`,
-        },
-      ],
+      messages: [{ role: 'user', content: body }],
       tools: [{ name: 'read_file', description: 'Read a file', inputSchema: {} }],
     });
-    const content = String(
-      (sanitized.messages as Array<Record<string, unknown>>)[0]?.content ?? '',
-    );
+    const message = (sanitized.messages as Array<Record<string, unknown>>)[0]!;
+    const content = String(message.content ?? '');
     expect(content).toContain('[REDACTED]');
     expect(content).not.toContain('sk-abcdefghijklmnop');
-    expect(content.endsWith('…')).toBe(true);
+    expect(content.startsWith('use key [REDACTED]')).toBe(true);
+    expect(content.endsWith('ℹ fail 0 END')).toBe(true);
+    expect(content).toMatch(/…\[\d+ chars omitted\]…/);
+    expect(message.index).toBe(0);
+    expect(message.truncated).toBe(true);
+    expect(message.contentChars).toBe(
+      body.replace('sk-abcdefghijklmnop', '[REDACTED]').length,
+    );
+  });
+
+  it('keeps short text unchanged in compactHeadTail', () => {
+    expect(__testing.compactHeadTail('abc', 2, 2)).toEqual({
+      text: 'abc',
+      chars: 3,
+      truncated: false,
+      redacted: false,
+    });
+    expect(__testing.compactHeadTail('abcdefgh', 2, 3).text).toBe(
+      'ab\n…[3 chars omitted]…\nfgh',
+    );
+  });
+
+  it('logs the first and last messages of a long conversation with their indices', () => {
+    const { headMessagesLogged, tailMessagesLogged } = __testing.MODEL_IO_LIMITS;
+    const count = headMessagesLogged + tailMessagesLogged + 25;
+    const sanitized = __testing.sanitizeRequest({
+      messages: Array.from({ length: count }, (_, i) => ({
+        role: 'user' as const,
+        content: `message ${i}`,
+      })),
+      tools: [],
+    });
+    const messages = sanitized.messages as Array<Record<string, unknown>>;
+    expect(messages).toHaveLength(headMessagesLogged + tailMessagesLogged);
+    expect(messages[0]).toMatchObject({ index: 0, content: 'message 0' });
+    expect(messages[headMessagesLogged - 1]?.index).toBe(headMessagesLogged - 1);
+    expect(messages[headMessagesLogged]?.index).toBe(count - tailMessagesLogged);
+    expect(messages.at(-1)).toMatchObject({
+      index: count - 1,
+      content: `message ${count - 1}`,
+    });
+    expect(sanitized).toMatchObject({
+      messagesTruncated: true,
+      omittedMessages: 25,
+      omittedMessageRange: [headMessagesLogged, count - tailMessagesLogged - 1],
+    });
+  });
+
+  it('logs every message when the conversation fits', () => {
+    const sanitized = __testing.sanitizeRequest({
+      messages: [
+        { role: 'system', content: 's' },
+        { role: 'user', content: 'u' },
+      ],
+      tools: [],
+    });
+    expect(sanitized.messagesTruncated).toBe(false);
+    expect(sanitized).not.toHaveProperty('omittedMessages');
+    expect((sanitized.messages as unknown[]).length).toBe(2);
   });
 
   it('fingerprints tool input schemas without logging schema bodies', () => {

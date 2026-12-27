@@ -10,11 +10,14 @@ Persist a Desktop/VS Code–parity session timeline while a run is in progress (
 - compacted `RunEvent` lines (skips noisy content/reasoning deltas)
 - `warning` keeps `message` plus optional `code`, `stage`, and `data` for filterable diagnostics
 - `plan_ready` keeps objective, stepCount, and capped `stepSummaries` (not the full plan body)
+- `decision_made` keeps route, task size and its source, and the routing `direction` (intent, whether the ballot fell back to the deterministic vote, and reason codes)
+- `model_turn` keeps tokens, cache hit and miss tokens, `messageCount`, compaction pressure and stages, prompt cache class, and retry count
+- `verification_completed` keeps status, reason codes, `runnerStatus`, `runnerReasonCodes`, and `declaredChecks` (each declared command with its expected exit and output, actual exit, outcome, and output tail)
 - `run_end` when the run terminates
 
 Filenames: `MM-DD-YYYY-HH-MM-<sessionId>.jsonl` (often `thread_…`).
 
-Each observed model call writes one `model_snapshot` record with its assembled input and streamed output when the call ends. See the [observability audit](observability-audit.md) for coverage gaps and the snapshot format.
+Each observed model call writes one `model_snapshot` record with its assembled input and streamed output when the call ends. Long messages keep their head and tail with an `…[N chars omitted]…` marker, so test summaries at the end of tool output survive. Long conversations keep the first and last messages; each logged message carries its original `index`, and the request records `omittedMessages` and `omittedMessageRange`. See the [observability audit](observability-audit.md) for coverage gaps and the snapshot format.
 
 ## Input / output
 

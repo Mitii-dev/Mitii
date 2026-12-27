@@ -1,5 +1,6 @@
 import type { AgentRunResult, RunEvent } from "../../contracts/host";
 import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
+import { RUNNER_REASON_CODES_MAX } from "../../contracts/host/output/RunEventDiagnostics";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
 
 export type RuntimeBridgeSkipPhase =
@@ -301,6 +302,17 @@ export function buildRuntimeBridgeEvents(params: {
           ? [`verify_checks:${verify.checksRun!.slice(0, 8).join(",")}`]
           : []),
       ],
+      ...(runnerStatus ? { runnerStatus } : {}),
+      ...(verify.reasonCodes?.length
+        ? {
+            runnerReasonCodes: verify.reasonCodes
+              .slice(0, RUNNER_REASON_CODES_MAX)
+              .map((code) => code.slice(0, 80)),
+          }
+        : {}),
+      ...(verify.declaredChecks?.length
+        ? { declaredChecks: verify.declaredChecks }
+        : {}),
       at,
     });
     events.push({

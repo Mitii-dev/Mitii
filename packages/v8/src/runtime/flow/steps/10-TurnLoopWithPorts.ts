@@ -195,8 +195,7 @@ export async function turnLoopWithPorts(
     const effectiveMaxTurns = writeCapable ? maxTurns + 1 : maxTurns;
     try {
       for (let turn = 0; turn < effectiveMaxTurns; turn++) {
-      if (ctx.store.isCancelling() || gate) break;
-      if (ctx.abortSignal?.aborted || ctx.store.isCancelling()) break;
+      if (gate || ctx.abortSignal?.aborted || ctx.store.isCancelling()) break;
 
       const compacted = compactTurnLoopMessages({
         messages,
@@ -305,6 +304,7 @@ export async function turnLoopWithPorts(
         pushRuntimeModelTurnEvent(sink, {
           runId,
           turnIndex: turn,
+          messageCount: messages.length, compaction: compacted,
           usage: response.usage,
           finishReason:
             response.finishReason ??

@@ -63,6 +63,7 @@ export async function assessDirection(
           pushRuntimeModelTurnEvent(sink, {
             runId,
             turnIndex: 0,
+            messageCount: 2,
             ...(response.usage ? { usage: response.usage } : {}),
             ...(response.finishReason
               ? { finishReason: response.finishReason }

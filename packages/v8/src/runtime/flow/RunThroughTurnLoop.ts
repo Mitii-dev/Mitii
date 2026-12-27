@@ -75,6 +75,7 @@ export async function runThroughTurnLoop(input: {
       ...decisionProgressFields({
         decision,
         taskSize: throughPlan.store.getSlice("taskSize"),
+        assessment: throughPlan.store.getSlice("assessment"),
       }),
     });
     return throughPlan;
@@ -93,6 +94,7 @@ export async function runThroughTurnLoop(input: {
       ...decisionProgressFields({
         decision,
         taskSize: throughPlan.store.getSlice("taskSize"),
+        assessment: throughPlan.store.getSlice("assessment"),
       }),
     });
     return throughPlan;
@@ -108,6 +110,7 @@ export async function runThroughTurnLoop(input: {
     ...decisionProgressFields({
       decision,
       taskSize: throughPlan.store.getSlice("taskSize"),
+      assessment: throughPlan.store.getSlice("assessment"),
     }),
   });
 

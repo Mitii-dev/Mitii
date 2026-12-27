@@ -206,6 +206,27 @@ command that is still running (the whole process tree is killed).
 hosts can tell command runs apart from reads and edits without matching tool
 names. Hosts that omit it remain valid.
 
+## Run diagnostics on events
+
+Diagnostics ride as optional fields on existing events, never as `warning`
+events (hosts show warnings as failures):
+
+- `decision_made.direction`: the routing ballot's intent, `fallback: true` when
+  the model ballot was unreadable and the deterministic vote decided, and the
+  `assess_*` plus ballot reason codes.
+- `model_turn.messageCount`, `compactionPressure`, `compactionStages`: request
+  size and which compaction stages ran before the call.
+- `verification_completed.runnerStatus`, `runnerReasonCodes`, `declaredChecks`:
+  the verify runner's own verdict and, for each declared verify command, its
+  expected exit and output, actual exit, outcome (`met`, `not_run`,
+  `wrong_exit`, `missing_output`, `environment`, `leftover`), and output tail.
+  The same `declaredChecks` are on `RuntimeRunResult.verify`.
+
+`node scripts/analyze-run-events.mjs <session.jsonl>` (after a build) prints
+tokens, cache hits, largest request, compacted turns, routes, the verify
+verdict with declared command outcomes, and identical tool calls repeated in a
+loop.
+
 ## Resuming an approved command
 
 An approved policy-exception command runs once on resume under a single-call

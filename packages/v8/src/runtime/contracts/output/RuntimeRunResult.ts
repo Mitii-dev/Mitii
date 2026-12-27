@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { taskListSchema } from "../../../modules/task-list";
+import { verificationRunnerDiagnosticsShape } from "../host/output/RunEventDiagnostics";
 import { convergeReportSchema } from "./ConvergeReport";
 import { runtimeRunStatusSchema } from "./RuntimeRunStatus";
 
@@ -60,6 +61,8 @@ export const runtimeVerifySketchSchema = z
     agentVerifyPassed: z.boolean().optional(),
     /** A declared plan verify command could not run in this environment. */
     agentVerifyEnvironmentLimited: z.boolean().optional(),
+    /** Finish score of each declared plan verify command. */
+    declaredChecks: verificationRunnerDiagnosticsShape.declaredChecks,
   })
   .strict();
 

@@ -71,6 +71,7 @@ export async function runThroughPlanPipeline(input: {
     ...decisionProgressFields({
       decision,
       taskSize: early.store.getSlice<TaskSizeState>("taskSize"),
+      assessment: early.store.getSlice("assessment"),
     }),
   });
 

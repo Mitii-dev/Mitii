@@ -89,6 +89,7 @@ export function compactEvent(
         planGate: event.planGate,
         taskBand: event.taskBand,
         taskSizeSource: event.taskSizeSource,
+        direction: event.direction,
       };
     case 'grant_narrowed':
       return {
@@ -138,6 +139,16 @@ export function compactEvent(
         turnIndex: event.turnIndex,
         inputTokens: event.inputTokens,
         outputTokens: event.outputTokens,
+        cacheHitTokens: event.cacheHitTokens,
+        cacheMissTokens: event.cacheMissTokens,
+        messageCount: event.messageCount,
+        compactionPressure: event.compactionPressure,
+        compactionStages: event.compactionStages,
+        promptCacheClass: event.promptCacheClass,
+        preservePrefix: event.preservePrefix,
+        stickyInputChars: event.stickyInputChars,
+        mutableInputChars: event.mutableInputChars,
+        retryCount: event.retryCount,
         finishReason: event.finishReason,
         truncated: event.truncated,
       };
@@ -229,6 +240,10 @@ export function compactEvent(
         ...base,
         status: event.status,
         reasonCodes: event.reasonCodes,
+        rejectKind: event.rejectKind,
+        runnerStatus: event.runnerStatus,
+        runnerReasonCodes: event.runnerReasonCodes,
+        declaredChecks: event.declaredChecks,
         checks: event.checks,
         diagnostics: event.diagnostics,
         warnings: event.warnings,

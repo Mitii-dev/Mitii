@@ -63,6 +63,98 @@ describe("analyzeRunEvents", () => {
     expect(report.phases).toEqual([]);
   });
 
+  it("flags identical tool calls repeated in a loop", () => {
+    const testRun = (status = "succeeded") =>
+      line({
+        kind: "event",
+        type: "tool_completed",
+        toolName: "run_command",
+        summary: 'argv="npm run test"',
+        status,
+      });
+    const report = analyzeRunEvents([
+      ...Array.from({ length: 5 }, () => testRun()),
+      testRun("failed"),
+      line({
+        kind: "event",
+        type: "tool_completed",
+        toolName: "read_file",
+        summary: "src/a.ts",
+        status: "succeeded",
+      }),
+      line({
+        kind: "event",
+        type: "tool_completed",
+        toolName: "read_file",
+        summary: "src/a.ts",
+        status: "succeeded",
+      }),
+    ]);
+    expect(report.repeatedToolCalls).toEqual([
+      { toolName: "run_command", summary: 'argv="npm run test"', count: 6 },
+    ]);
+  });
+
+  it("reports cache hits, request size, compaction, routes, and the verdict", () => {
+    const report = analyzeRunEvents([
+      line({
+        kind: "event",
+        type: "decision_made",
+        route: "diagnose",
+        taskBand: "medium",
+        taskSizeSource: "default",
+        direction: { primaryTaskIntent: "diagnose", fallback: true, reasonCodes: [] },
+      }),
+      line({
+        kind: "event",
+        type: "model_turn",
+        inputTokens: 1000,
+        outputTokens: 10,
+        cacheHitTokens: 700,
+        messageCount: 12,
+      }),
+      line({
+        kind: "event",
+        type: "model_turn",
+        inputTokens: 900,
+        outputTokens: 10,
+        messageCount: 9,
+        compactionStages: ["soft_tool_stubs"],
+      }),
+      line({
+        kind: "event",
+        type: "verification_completed",
+        status: "implemented_unverified",
+        reasonCodes: ["checks_failed"],
+        runnerStatus: "passed",
+        declaredChecks: [
+          { command: "npm run test", outcome: "missing_output", expectedExit: 0 },
+        ],
+      }),
+    ]);
+    expect(runEventsReportSchema.parse(report)).toEqual(report);
+    expect(report).toMatchObject({
+      cacheHitTokens: 700,
+      maxMessageCount: 12,
+      compactedTurns: 1,
+      decisions: [
+        {
+          route: "diagnose",
+          taskBand: "medium",
+          taskSizeSource: "default",
+          primaryTaskIntent: "diagnose",
+          directionFallback: true,
+        },
+      ],
+      verification: {
+        status: "implemented_unverified",
+        reasonCodes: ["checks_failed"],
+        runnerStatus: "passed",
+        declaredChecks: ["npm run test → missing_output"],
+      },
+    });
+  });
+
   it("counts suspensions and skips malformed lines", () => {
     const report = analyzeRunEvents([
       "not json",

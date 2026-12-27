@@ -18,6 +18,12 @@ import {
   COMMAND_VERIFY_EXCERPT_CHARS,
   commandVerifyExcerpt,
 } from "./CommandVerifyExcerpt";
+import {
+  DECLARED_VERIFY_CHECKS_MAX,
+  DECLARED_VERIFY_OUTPUT_TAIL_CHARS,
+  type DeclaredVerifyCheck,
+  type DeclaredVerifyOutcome,
+} from "../../contracts/host/output/RunEventDiagnostics";
 
 export type FinishVerifyJournalEntry = {
   toolName?: string;
@@ -44,13 +50,17 @@ export type FinishVerifyScore = {
   failedCommand?: string;
   /** A declared command whose latest run its environment refused. */
   environmentLimitedCommand?: string;
+  /** One entry per declared command, in plan order. */
+  checks?: DeclaredVerifyCheck[];
 };
 
+/** Verify-sketch fields from a finish score: verdict flags plus per-command results. */
 export function finishAgentVerifyFlags(score: FinishVerifyScore): {
   agentVerifyFailed?: true;
   agentVerifyUnavailable?: true;
   agentVerifyPassed?: true;
   agentVerifyEnvironmentLimited?: true;
+  declaredChecks?: DeclaredVerifyCheck[];
 } {
   return {
     ...(score.failed ? { agentVerifyFailed: true as const } : {}),
@@ -60,6 +70,9 @@ export function finishAgentVerifyFlags(score: FinishVerifyScore): {
       : {}),
     ...(score.environmentLimitedCommand && !score.failed
       ? { agentVerifyEnvironmentLimited: true as const }
+      : {}),
+    ...(score.checks?.length
+      ? { declaredChecks: score.checks.slice(0, DECLARED_VERIFY_CHECKS_MAX) }
       : {}),
   };
 }
@@ -94,11 +107,13 @@ export function scoreFinishVerifyEvidence(input: {
   let allMet = true;
   let failedCommand: string | undefined;
   let environmentLimitedCommand: string | undefined;
+  const checks: DeclaredVerifyCheck[] = [];
   for (const item of declared) {
     const match = lastMatchingRun(runs, item.command);
     if (!match) {
       unavailable = true;
       allMet = false;
+      checks.push(declaredCheck(item, "not_run"));
       continue;
     }
     const met = verifyRunMeetsExpectation({
@@ -108,24 +123,39 @@ export function scoreFinishVerifyEvidence(input: {
       expectOutput: item.expectOutput,
     });
     if (!met) allMet = false;
+    if (met) {
+      checks.push(declaredCheck(item, "met", match));
+      continue;
+    }
     // The environment refused the run: it proves nothing about the change.
-    if (!met && matchEnvironmentFailure(match.outputExcerpt)) {
+    if (matchEnvironmentFailure(match.outputExcerpt)) {
       unavailable = true;
       environmentLimitedCommand ??= item.command;
+      checks.push(declaredCheck(item, "environment", match));
       continue;
     }
     if (
-      !met &&
-      !isLeftoverDeclaredFailure({
+      isLeftoverDeclaredFailure({
         item,
         first: firstMatchingRun(runs, item.command),
         last: match,
         changedFiles: input.changedFiles,
       })
     ) {
-      failed = true;
-      failedCommand ??= item.command;
+      checks.push(declaredCheck(item, "leftover", match));
+      continue;
     }
+    failed = true;
+    failedCommand ??= item.command;
+    checks.push(
+      declaredCheck(
+        item,
+        match.exitCode === expectedVerifyExit(item.expectedExit)
+          ? "missing_output"
+          : "wrong_exit",
+        match,
+      ),
+    );
   }
   return {
     failed,
@@ -133,6 +163,23 @@ export function scoreFinishVerifyEvidence(input: {
     passed: allMet,
     ...(failedCommand ? { failedCommand } : {}),
     ...(environmentLimitedCommand ? { environmentLimitedCommand } : {}),
+    checks,
+  };
+}
+
+function declaredCheck(
+  item: DeclaredVerifyCommand,
+  outcome: DeclaredVerifyOutcome,
+  run?: RecordedFinishRun,
+): DeclaredVerifyCheck {
+  const tail = run?.outputExcerpt?.trim().slice(-DECLARED_VERIFY_OUTPUT_TAIL_CHARS);
+  return {
+    command: item.command.slice(0, 300),
+    outcome,
+    expectedExit: expectedVerifyExit(item.expectedExit),
+    ...(item.expectOutput ? { expectOutput: item.expectOutput.slice(0, 300) } : {}),
+    ...(run ? { exitCode: run.exitCode } : {}),
+    ...(tail ? { outputTail: tail } : {}),
   };
 }
 

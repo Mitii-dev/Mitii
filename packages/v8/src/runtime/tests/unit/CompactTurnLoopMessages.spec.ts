@@ -65,6 +65,26 @@ describe("compactTurnLoopMessages", () => {
   });
 });
 
+describe("compactTurnLoopMessages provenance", () => {
+  it("reports pressure and the stages that changed history", () => {
+    const windowPolicy = deriveWindowPolicy({
+      schemaVersion: WINDOW_BUDGET_SCHEMA_VERSION,
+      contextWindowTokens: 8_000,
+      mode: "agent",
+    });
+    const result = compactTurnLoopMessages({ messages: manyTurns(12), windowPolicy });
+    expect(result.compacted).toBe(true);
+    expect(["auto", "hard"]).toContain(result.pressure);
+    expect(result.stagesApplied.length).toBeGreaterThan(0);
+  });
+
+  it("reports no stages when there is no compaction policy", () => {
+    const result = compactTurnLoopMessages({ messages: manyTurns(2) });
+    expect(result).toMatchObject({ compacted: false, stagesApplied: [] });
+    expect(result.pressure).toBeUndefined();
+  });
+});
+
 describe("dispatchStartMetaCommand", () => {
   it("reuses the session memory slice when /compact runs", async () => {
     const store = new InMemoryRuntimeSessionStore();

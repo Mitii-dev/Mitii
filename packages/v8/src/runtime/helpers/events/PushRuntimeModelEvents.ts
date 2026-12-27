@@ -4,6 +4,7 @@
  */
 
 import type { RunEvent } from "../../contracts/host";
+import { COMPACTION_STAGES_MAX } from "../../contracts/host/output/RunEventDiagnostics";
 import type {
   RuntimeModelStreamEvent,
   RuntimeModelUsage,
@@ -69,17 +70,34 @@ export function pushRuntimeModelTurnEvent(
     turnIndex: number;
     usage?: RuntimeModelUsage;
     finishReason?: string;
+    /** Messages sent on this request. */
+    messageCount?: number;
+    /** Compaction that ran just before this request. */
+    compaction?: {
+      pressure?: "within" | "warn" | "auto" | "hard";
+      stagesApplied?: readonly string[];
+    };
     at?: string;
   },
 ): void {
   if (!sink) return;
   const at = params.at ?? new Date().toISOString();
+  const stages = params.compaction?.stagesApplied ?? [];
   const event: RunEvent = {
     type: "model_turn",
     runId: params.runId,
     turnIndex: params.turnIndex,
     at,
     ...(params.finishReason ? { finishReason: params.finishReason } : {}),
+    ...(typeof params.messageCount === "number"
+      ? { messageCount: params.messageCount }
+      : {}),
+    ...(params.compaction?.pressure
+      ? { compactionPressure: params.compaction.pressure }
+      : {}),
+    ...(stages.length > 0
+      ? { compactionStages: stages.slice(0, COMPACTION_STAGES_MAX) }
+      : {}),
     ...(typeof params.usage?.inputTokens === "number"
       ? { inputTokens: params.usage.inputTokens }
       : {}),

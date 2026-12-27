@@ -35,6 +35,11 @@ import {
 } from "../constants";
 import { agentRunResultSchema } from "./AgentRunResult";
 import { runEvidenceSchema } from "./RunEvidence";
+import {
+  decisionDirectionSchema,
+  modelTurnDiagnosticsShape,
+  verificationRunnerDiagnosticsShape,
+} from "./RunEventDiagnostics";
 
 export const agentActiveStageSchema = z.enum(AGENT_ACTIVE_STAGES);
 export const agentEventTypeSchema = z.enum(AGENT_EVENT_TYPES);
@@ -81,6 +86,7 @@ export const runEventSchema = z.discriminatedUnion("type", [
       planGate: z.enum(["none", "required_before_execute"]).optional(),
       taskBand: z.enum(["small", "medium", "large"]).optional(),
       taskSizeSource: z.enum(["officer", "agent", "tripwire", "default"]).optional(),
+      direction: decisionDirectionSchema.optional(),
       at: z.string().datetime(),
     })
     .strict(),
@@ -367,6 +373,7 @@ export const runEventSchema = z.discriminatedUnion("type", [
       retryCount: z.number().int().nonnegative().optional(),
       /** SSE chunks dropped for malformed payloads during this turn's stream. */
       malformedChunkCount: z.number().int().nonnegative().optional(),
+      ...modelTurnDiagnosticsShape,
       at: z.string().datetime(),
     })
     .strict(),
@@ -484,6 +491,7 @@ export const runEventSchema = z.discriminatedUnion("type", [
       warnings: z.array(z.string().min(1).max(500)).max(20),
       /** True when checks/diagnostics were truncated to fit the array caps above. */
       truncated: z.boolean().optional(),
+      ...verificationRunnerDiagnosticsShape,
       at: z.string().datetime(),
     })
     .strict(),

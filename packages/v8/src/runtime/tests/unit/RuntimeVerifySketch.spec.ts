@@ -99,6 +99,66 @@ describe("runtime verify sketch", () => {
     });
   });
 
+  it("carries runner status, runner codes, and declared command results on the verdict", async () => {
+    const declaredChecks = [
+      {
+        command: "npm run test",
+        outcome: "missing_output" as const,
+        expectedExit: 0,
+        expectOutput: "# fail 0",
+        exitCode: 0,
+        outputTail: "ℹ pass 4\nℹ fail 0",
+      },
+    ];
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "vf-diag",
+      status: "completed",
+      route: "agent_execute",
+      verify: {
+        ranVerify: true,
+        invalidated: false,
+        finished: true,
+        runnerStatus: "repair_requested",
+        reasonCodes: ["verify_policy_required", "diagnostics_in_changed_files"],
+        agentVerifyFailed: true,
+        declaredChecks,
+      },
+      reasonCodes: ["runtime_start_completed"],
+    });
+    const events = [];
+    for await (const event of handle.events) {
+      events.push(event);
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+    }
+    const completed = events.find((e) => e.type === "verification_completed");
+    expect(completed).toMatchObject({
+      status: "implemented_unverified",
+      reasonCodes: ["checks_failed"],
+      runnerStatus: "repair_requested",
+      runnerReasonCodes: ["verify_policy_required", "diagnostics_in_changed_files"],
+      declaredChecks,
+    });
+  });
+
+  it("omits runner diagnostics when the runner reported nothing", async () => {
+    const handle = createAgentRunHandleFromRuntimeResult({
+      schemaVersion: 1,
+      runId: "vf-none",
+      status: "completed",
+      route: "agent_execute",
+      verify: { ranVerify: true, invalidated: false, finished: true },
+      reasonCodes: ["runtime_start_completed"],
+    });
+    const events = [];
+    for await (const event of handle.events) events.push(event);
+    const completed = events.find((e) => e.type === "verification_completed");
+    expect(completed).toBeDefined();
+    expect(completed).not.toHaveProperty("runnerStatus");
+    expect(completed).not.toHaveProperty("runnerReasonCodes");
+    expect(completed).not.toHaveProperty("declaredChecks");
+  });
+
   it("emits warning when verify was invalidated", async () => {
     const handle = createAgentRunHandleFromRuntimeResult({
       schemaVersion: 1,

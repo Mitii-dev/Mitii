@@ -90,6 +90,7 @@ export async function forceTurnLoopFinalAnswer(
     pushRuntimeModelTurnEvent(input.sink, {
       runId: input.runId,
       turnIndex: loopIterations - 1,
+      messageCount: input.messages.length + 1,
       usage: synth.usage,
       finishReason: synth.finishReason ?? "stop",
     });

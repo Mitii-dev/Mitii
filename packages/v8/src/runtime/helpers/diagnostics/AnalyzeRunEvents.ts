@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+import {
+  readRunDecision,
+  readRunVerification,
+  repeatedToolCalls,
+  runDecisionSchema,
+  runRepeatedToolCallSchema,
+  runVerificationSchema,
+  type RunDecision,
+  type RunVerification,
+} from "./RunEventsSignals";
+
 /**
  * Pure analyzer over a session event log (one JSON event per line).
  * Attributes model turns and tool outcomes to the task that was active when
@@ -17,6 +28,9 @@ const eventSchema = z
 const modelTurnSchema = z.object({
   inputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
+  cacheHitTokens: z.number().optional(),
+  messageCount: z.number().optional(),
+  compactionStages: z.array(z.string()).optional(),
 });
 
 const taskListSchema = z.object({
@@ -29,6 +43,7 @@ const toolCompletedSchema = z.object({
   status: z.string().optional(),
   reasonCode: z.string().optional(),
   toolName: z.string().optional(),
+  summary: z.string().optional(),
 });
 
 export const RUN_EVENTS_NO_ACTIVE_TASK = "(no active task)";
@@ -52,6 +67,12 @@ export const runEventsReportSchema = z.object({
   inputTokens: z.number().nonnegative(),
   outputTokens: z.number().nonnegative(),
   totalTokens: z.number().nonnegative(),
+  /** Provider prompt-cache hits summed over turns that reported them. */
+  cacheHitTokens: z.number().nonnegative(),
+  /** Largest message count sent on one request. */
+  maxMessageCount: z.number().int().nonnegative(),
+  /** Requests that followed a compaction which changed history. */
+  compactedTurns: z.number().int().nonnegative(),
   toolCalls: z.number().int().nonnegative(),
   toolFailuresByReason: z.record(z.number().int().nonnegative()),
   toolSkipsByReason: z.record(z.number().int().nonnegative()),
@@ -61,6 +82,12 @@ export const runEventsReportSchema = z.object({
   runStarts: z.number().int().nonnegative(),
   /** Times a task id became active again after another task had been active. */
   taskReentries: z.number().int().nonnegative(),
+  /** Identical tool calls (same tool and summary) made three or more times. */
+  repeatedToolCalls: z.array(runRepeatedToolCallSchema),
+  /** Routing decisions in log order, with the request-understanding vote. */
+  decisions: z.array(runDecisionSchema),
+  /** Last verification verdict in the log. */
+  verification: runVerificationSchema.optional(),
   phases: z.array(runEventsPhaseStatsSchema),
 });
 
@@ -88,11 +115,17 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
   const phases = new Map<string, RunEventsPhaseStats>();
   const failuresByReason: Record<string, number> = {};
   const skipsByReason: Record<string, number> = {};
+  const toolCallKeys: { toolName: string; summary: string }[] = [];
+  const decisions: RunDecision[] = [];
+  let verification: RunVerification | undefined;
   let eventCount = 0;
   let invalidLineCount = 0;
   let modelCalls = 0;
   let inputTokens = 0;
   let outputTokens = 0;
+  let cacheHitTokens = 0;
+  let maxMessageCount = 0;
+  let compactedTurns = 0;
   let toolCalls = 0;
   let suspensions = 0;
   let runStarts = 0;
@@ -141,6 +174,15 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
       suspensions += 1;
       continue;
     }
+    if (kind === "decision_made") {
+      const decision = readRunDecision(event);
+      if (decision) decisions.push(decision);
+      continue;
+    }
+    if (kind === "verification_completed") {
+      verification = readRunVerification(event) ?? verification;
+      continue;
+    }
     if (kind === "task_list_updated") {
       const list = taskListSchema.safeParse(event);
       const next = list.success ? list.data.activeId : undefined;
@@ -157,11 +199,15 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
     }
     if (kind === "model_turn") {
       const turn = modelTurnSchema.safeParse(event);
-      const input = turn.success ? (turn.data.inputTokens ?? 0) : 0;
-      const output = turn.success ? (turn.data.outputTokens ?? 0) : 0;
+      const data = turn.success ? turn.data : {};
+      const input = data.inputTokens ?? 0;
+      const output = data.outputTokens ?? 0;
       modelCalls += 1;
       inputTokens += input;
       outputTokens += output;
+      cacheHitTokens += data.cacheHitTokens ?? 0;
+      maxMessageCount = Math.max(maxMessageCount, data.messageCount ?? 0);
+      if ((data.compactionStages?.length ?? 0) > 0) compactedTurns += 1;
       const bucket = phase(activeId);
       bucket.modelCalls += 1;
       bucket.inputTokens += input;
@@ -173,6 +219,12 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
       const status = tool.success ? (tool.data.status ?? "") : "";
       const reason = tool.success ? (tool.data.reasonCode ?? "") : "";
       toolCalls += 1;
+      if (tool.success && tool.data.toolName) {
+        toolCallKeys.push({
+          toolName: tool.data.toolName,
+          summary: tool.data.summary ?? "",
+        });
+      }
       const bucket = phase(activeId);
       bucket.toolCalls += 1;
       if (status === "failed" || status === "rejected") {
@@ -195,6 +247,9 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
     inputTokens,
     outputTokens,
     totalTokens: inputTokens + outputTokens,
+    cacheHitTokens,
+    maxMessageCount,
+    compactedTurns,
     toolCalls,
     toolFailuresByReason: failuresByReason,
     toolSkipsByReason: skipsByReason,
@@ -203,6 +258,9 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
     suspensions,
     runStarts,
     taskReentries,
+    repeatedToolCalls: repeatedToolCalls(toolCallKeys),
+    decisions,
+    ...(verification ? { verification } : {}),
     phases: [...phases.values()].filter((p) => p.modelCalls + p.toolCalls > 0),
   });
 }

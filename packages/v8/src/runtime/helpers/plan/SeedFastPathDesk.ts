@@ -1,5 +1,8 @@
 /**
  * Fast-path execute starts with Change then Verify. Finish waits for Verify.
+ * Verify is seeded only when the catalog declares a verify command: a row no
+ * evidence can settle would hold finish until promotion and the turn cap.
+ * Finish verification still runs its own checks without the row.
  */
 
 import {
@@ -13,13 +16,13 @@ export function declaredVerifyCommand(catalog?: {
     scripts?: Record<string, string>;
     commands?: Record<string, string>;
   }>;
-}): string {
+}): string | undefined {
   const project = catalog?.projects?.[0];
   const scripts = { ...(project?.commands ?? {}), ...(project?.scripts ?? {}) };
   if (scripts.test) return "run the declared test command";
   if (scripts.typecheck) return "run the declared typecheck command";
   if (scripts.build) return "run the declared build command";
-  return "run the project's declared verify command";
+  return undefined;
 }
 
 export function isFastPathDesk(taskList?: TaskList): boolean {
@@ -65,16 +68,22 @@ export function seedFastPathDesk(input: {
           status: "active",
           settleOn: "writes",
         },
-        {
-          id: "fast_verify",
-          title: "Verify",
-          status: "pending",
-          settleOn: "verify",
-          verify,
-        },
+        ...(verify
+          ? [
+              {
+                id: "fast_verify",
+                title: "Verify",
+                status: "pending",
+                settleOn: "verify",
+                verify,
+              },
+            ]
+          : []),
       ],
     }),
-    reasonCodes: ["fast_path_desk_seeded"],
+    reasonCodes: verify
+      ? ["fast_path_desk_seeded"]
+      : ["fast_path_desk_seeded", "fast_path_verify_none_declared"],
   };
 }
 

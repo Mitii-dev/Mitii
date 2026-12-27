@@ -53,6 +53,23 @@ function run(argv: string[], exitCode: number, stdout?: string) {
   };
 }
 
+type Score = ReturnType<typeof scoreFinishVerifyEvidence>;
+
+/** Verdict fields only; per-command results are asserted through `outcomes`. */
+function verdict(score: Score): Omit<Score, "checks"> {
+  const { checks: _checks, ...rest } = score;
+  return rest;
+}
+
+function outcomes(score: Score): string[] {
+  return (score.checks ?? []).map((check) => check.outcome);
+}
+
+function flags(score: Score) {
+  const { declaredChecks: _declared, ...rest } = finishAgentVerifyFlags(score);
+  return rest;
+}
+
 function productionPreview(argv: string[], exitCode: number, hint: string) {
   return JSON.stringify({
     exitCode,
@@ -76,7 +93,10 @@ describe("scoreFinishVerifyEvidence", () => {
       }),
       journal: [run(["npm", "test"], 1, "1 failed")],
     });
-    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(score.checks).toEqual([
+      { command: "npm test", outcome: "met", expectedExit: 1, exitCode: 1, outputTail: "1 failed" },
+    ]);
   });
 
   it("fails finish when a declared smoke command exits 1", () => {
@@ -109,7 +129,10 @@ describe("scoreFinishVerifyEvidence", () => {
       }),
       journal: [],
     });
-    expect(score).toEqual({ failed: false, unavailable: true, passed: false });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: true, passed: false });
+    expect(score.checks).toEqual([
+      { command: "pnpm test:smoke", outcome: "not_run", expectedExit: 0 },
+    ]);
   });
 
   it("blocks a no-plan finish when typecheck failed", () => {
@@ -139,7 +162,8 @@ describe("scoreFinishVerifyEvidence", () => {
       journal: [leftover, leftover],
       changedFiles: ["scripts/runProfile.ts"],
     });
-    expect(score).toEqual({ failed: false, unavailable: false, passed: false });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: false, passed: false });
+    expect(outcomes(score)).toEqual(["leftover"]);
   });
 
   it("fails finish when a declared typecheck reports a new error in a changed file", () => {
@@ -166,6 +190,7 @@ describe("scoreFinishVerifyEvidence", () => {
     });
     expect(score.failed).toBe(true);
     expect(score.failedCommand).toBe("npx tsc --noEmit");
+    expect(outcomes(score)).toEqual(["wrong_exit"]);
   });
 
   it("scores expectOutput from the journal excerpt when the compact preview is only the npm banner", () => {
@@ -198,7 +223,8 @@ describe("scoreFinishVerifyEvidence", () => {
         },
       ],
     });
-    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(outcomes(score)).toEqual(["met"]);
   });
 
   it("fails when a truncated hint misses expectOutput and no excerpt carries the substring", () => {
@@ -262,7 +288,8 @@ describe("scoreFinishVerifyEvidence", () => {
         },
       ],
     });
-    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(outcomes(score)).toEqual(["met"]);
   });
 
   it("does not score a later npm run script as a declared npm run listing", () => {
@@ -305,7 +332,8 @@ describe("scoreFinishVerifyEvidence", () => {
         },
       ],
     });
-    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(outcomes(score)).toEqual(["met"]);
   });
 
   it("passes only when every declared command met its expectation", () => {
@@ -324,8 +352,9 @@ describe("scoreFinishVerifyEvidence", () => {
       plan,
       journal: [run(["npx", "tsc", "--noEmit"], 0, "ok")],
     });
-    expect(partial).toEqual({ failed: false, unavailable: true, passed: false });
-    expect(finishAgentVerifyFlags(partial)).toEqual({
+    expect(verdict(partial)).toEqual({ failed: false, unavailable: true, passed: false });
+    expect(outcomes(partial)).toEqual(["met", "not_run"]);
+    expect(flags(partial)).toEqual({
       agentVerifyUnavailable: true,
     });
 
@@ -336,7 +365,11 @@ describe("scoreFinishVerifyEvidence", () => {
         run(["pnpm", "test:unit"], 0, "12 passed"),
       ],
     });
-    expect(finishAgentVerifyFlags(all)).toEqual({ agentVerifyPassed: true });
+    expect(flags(all)).toEqual({ agentVerifyPassed: true });
+    expect(finishAgentVerifyFlags(all).declaredChecks?.map((check) => check.outcome)).toEqual([
+      "met",
+      "met",
+    ]);
   });
 
   it("scores an environment-refused declared command as unavailable, not failed", () => {
@@ -366,10 +399,11 @@ describe("scoreFinishVerifyEvidence", () => {
       passed: false,
       environmentLimitedCommand: "npm run desktop:test",
     });
-    expect(finishAgentVerifyFlags(score)).toEqual({
+    expect(flags(score)).toEqual({
       agentVerifyUnavailable: true,
       agentVerifyEnvironmentLimited: true,
     });
+    expect(outcomes(score)).toEqual(["environment"]);
     expect(resolveFinishAgentEvidence({ journal, plan })).toMatchObject({
       outcome: "could_not_run",
       command: "npm run desktop:test",
@@ -392,7 +426,42 @@ describe("scoreFinishVerifyEvidence", () => {
     });
     expect(score.failed).toBe(true);
     expect(score.environmentLimitedCommand).toBeUndefined();
-    expect(finishAgentVerifyFlags(score)).toEqual({ agentVerifyFailed: true });
+    expect(flags(score)).toEqual({ agentVerifyFailed: true });
+    expect(outcomes(score)).toEqual(["wrong_exit"]);
+  });
+
+  it("records why a passing run missed its expected output, with the output tail", () => {
+    const plan = planWithVerify({
+      id: "verify-test",
+      intent: "Smoke tests pass",
+      targetRefs: ["package.json"],
+      actionSummary: "Run the smoke tests",
+      expectedOutcome: "No failures",
+      verification: "npm run test",
+      expectedExit: 0,
+      expectOutput: "# fail 0",
+      riskLevel: "low",
+    });
+    const output = "✔ health payload (1ms)\nℹ tests 4\nℹ pass 4\nℹ fail 0";
+    const score = scoreFinishVerifyEvidence({
+      plan,
+      journal: [
+        run(["npm", "run", "test"], 0, output),
+        run(["node", "--test", "--test-reporter=tap", "test/smoke.test.js"], 0, "# fail 0"),
+      ],
+    });
+    expect(score.failed).toBe(true);
+    expect(score.checks).toEqual([
+      {
+        command: "npm run test",
+        outcome: "missing_output",
+        expectedExit: 0,
+        expectOutput: "# fail 0",
+        exitCode: 0,
+        outputTail: output,
+      },
+    ]);
+    expect(finishAgentVerifyFlags(score).declaredChecks).toEqual(score.checks);
   });
 
   it("never reports passed without declared commands", () => {

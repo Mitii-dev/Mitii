@@ -58,6 +58,7 @@ export function instrumentLlmPortForModelTurns(
       return emitModelTurnsFromStream(inner, {
         sink: options.sink,
         getRunId: options.getRunId,
+        messageCount: request.messages.length,
         nextTurnIndex: nextTurn,
         onUsage: options.onUsage,
       });
@@ -79,6 +80,7 @@ async function* emitModelTurnsFromStream(
     getRunId: () => string;
     nextTurnIndex: () => number;
     onUsage?: (usage: RuntimeModelUsage) => void;
+    messageCount: number;
   },
 ): AsyncGenerator<ModelEvent> {
   let usage: RuntimeModelUsage | undefined;
@@ -115,6 +117,7 @@ function pushTurn(
     getRunId: () => string;
     nextTurnIndex: () => number;
     onUsage?: (usage: RuntimeModelUsage) => void;
+    messageCount: number;
   },
   usage: RuntimeModelUsage | undefined,
   finishReason: string | undefined,
@@ -123,6 +126,7 @@ function pushTurn(
   pushRuntimeModelTurnEvent(options.sink, {
     runId: options.getRunId(),
     turnIndex,
+    messageCount: options.messageCount,
     ...(usage ? { usage } : {}),
     ...(finishReason ? { finishReason } : {}),
   });
