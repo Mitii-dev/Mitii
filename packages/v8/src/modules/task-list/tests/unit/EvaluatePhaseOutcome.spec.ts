@@ -443,6 +443,20 @@ describe("evaluatePhaseOutcome", () => {
         ],
       }).reasonCode,
     ).toBe("outcome_rejected_verify_missing");
+    // A program that could not be spawned is an environment refusal, not a timeout.
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        claim: complete(),
+        commandRuns: [
+          {
+            commandLine: "pnpm test",
+            exitCode: null,
+            environmentDenied: "Error: spawn pnpm ENOENT",
+          },
+        ],
+      }).reasonCode,
+    ).toBe("outcome_rejected_environment_limited");
   });
 });
 

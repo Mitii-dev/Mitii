@@ -217,4 +217,38 @@ describe("environment-refused command evidence", () => {
     expect(run?.programLine).toBe("pnpm test");
     expect(run?.environmentDenied).toContain("EPERM");
   });
+
+  function recordedRun(output: Record<string, unknown>) {
+    const store = StoreManager.create("env-runtime");
+    applyTaskSettleToStore({
+      store,
+      args: { argv: ["npm", "run", "desktop:test"] },
+      effect: "process",
+      status: "succeeded",
+      toolId: "run_readonly_command",
+      output,
+    });
+    return store.getSlice<{
+      commands?: Array<{ exitCode: number | null; environmentDenied?: string }>;
+    }>("activeTaskEvidence")?.commands?.[0];
+  }
+
+  it("records a runtime that would not start as environment-refused", () => {
+    const run = recordedRun({
+      exitCode: 1,
+      hint: "WARN webdriver: WebDriverError: session not created: Chrome instance exited.",
+    });
+    expect(run?.environmentDenied).toContain("session not created");
+  });
+
+  it("records a program that could not be spawned as environment-refused", () => {
+    const run = recordedRun({ exitCode: null, stderr: "Error: spawn wdio ENOENT" });
+    expect(run?.exitCode).toBeNull();
+    expect(run?.environmentDenied).toContain("ENOENT");
+  });
+
+  it("does not mark an ordinary test failure", () => {
+    const run = recordedRun({ exitCode: 1, stderr: "1 failing\nAssertionError: 1 !== 2" });
+    expect(run?.environmentDenied).toBeUndefined();
+  });
 });

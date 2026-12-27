@@ -246,11 +246,18 @@ export function buildRuntimeBridgeEvents(params: {
       verify.reasonCodes.includes("verification_runner_inline");
     const agentFailed = verify.agentVerifyFailed === true;
     const agentUnavailable = verify.agentVerifyUnavailable === true;
+    const runnerPassed = runnerStatus === "passed" && !hollowInline;
+    // Declared plan commands passing stand in for a runner with nothing to
+    // run, never for a runner that reported a failure.
+    const runnerFailed =
+      runnerStatus === "failed" ||
+      runnerStatus === "blocked" ||
+      runnerStatus === "repair_requested" ||
+      runnerStatus === "repair_capped";
+    const declaredPassed =
+      verify.agentVerifyPassed === true && !runnerFailed && !runnerPassed;
     const reallyPassed =
-      runnerStatus === "passed" &&
-      !hollowInline &&
-      !agentFailed &&
-      !agentUnavailable;
+      (runnerPassed || declaredPassed) && !agentFailed && !agentUnavailable;
     const status = verify.invalidated || !reallyPassed
       ? "implemented_unverified"
       : "verified_success";
@@ -281,6 +288,12 @@ export function buildRuntimeBridgeEvents(params: {
       warnings: [
         ...(verify.invalidated ? ["verify_invalidated_after_mutate"] : []),
         ...(hollowInline ? ["verify_inline_stub_no_checks"] : []),
+        ...(verify.agentVerifyEnvironmentLimited === true
+          ? ["verify_environment_limited"]
+          : []),
+        ...(declaredPassed && reallyPassed && !verify.invalidated
+          ? ["verify_declared_commands_passed"]
+          : []),
         ...(runnerStatus === "unavailable"
           ? ["verification_runner_unavailable"]
           : []),

@@ -15,13 +15,15 @@ import {
 
 export { PLANNING_VISIBLE_SKILL_ID };
 export const AGENT_FAST_TRACK_SKILL_ID = "agent-fast-track" as const;
+export const AGENT_PLAN_EXECUTION_SKILL_ID = "agent-plan-execution" as const;
 export { AGENT_INTERNAL_PLANNING_SKILL_ID };
 
 const PREFERRED_ROUTES = new Set(["plan", "execute"]);
 
 /**
- * Prefer planning-visible for medium/large plan or visible execute.
- * Agent internal uses agent-internal-planning. Fast track uses agent-fast-track.
+ * Execute with an attached plan uses agent-plan-execution. Otherwise prefer
+ * planning-visible for medium/large plan or visible execute, agent-internal-
+ * planning for internal depth, and agent-fast-track without a plan.
  */
 export function resolvePreferredSkillIdsForRun(params: {
   taskSize?: string;
@@ -32,10 +34,15 @@ export function resolvePreferredSkillIdsForRun(params: {
   planningDepth?: string;
   /** When set, skips re-deriving from taskSize. */
   band?: PlanBand;
+  /** A plan phase pack is attached to this execute turn. */
+  planAttached?: boolean;
 }): string[] {
   const route = params.route?.trim();
   if (route && !PREFERRED_ROUTES.has(route)) {
     return [];
+  }
+  if (route === "execute" && params.planAttached) {
+    return [AGENT_PLAN_EXECUTION_SKILL_ID];
   }
   if (route === "execute" && params.planningDepth === "none") {
     return [AGENT_FAST_TRACK_SKILL_ID];

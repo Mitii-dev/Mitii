@@ -103,10 +103,9 @@ export function serializePlanExecutionPack(
   if (pack.phase.verify.length > 0) {
     lines.push(`Verify: ${pack.phase.verify.join("; ")}`);
   }
-  if (pack.skillIds.length > 0 || pack.mcpIds.length > 0) {
-    lines.push(
-      `Capabilities: skills=${pack.skillIds.join(",") || "—"}; mcp=${pack.mcpIds.join(",") || "—"}`,
-    );
+  // Execute-time skills come from enrichment; plan-time skill ids are stale here.
+  if (pack.mcpIds.length > 0) {
+    lines.push(`Capabilities: mcp=${pack.mcpIds.join(",")}`);
   }
   if (pack.helpers.length > 0) {
     lines.push(`Helpers: ${pack.helpers.join("; ")}`);

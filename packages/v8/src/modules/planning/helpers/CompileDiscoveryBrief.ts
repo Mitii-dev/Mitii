@@ -22,6 +22,7 @@ import { retainDiscoveryExcerpt } from "./retainDiscoveryExcerpt";
 import { declaredVerificationHints } from "./declaredVerificationHints";
 import { extractDeclaredSymbols } from "./extractDeclaredSymbols";
 import { edgeVerificationHints } from "./edgeVerificationHints";
+import { resolveObservedPackageManager } from "./resolveObservedPackageManager";
 import { boundDiscoveryObservation } from "./boundDiscoveryObservation";
 
 const FILE_LIKE = /\.\w{1,16}$/;
@@ -92,11 +93,18 @@ export function compileDiscoveryBrief(
     }),
     filesRead,
   );
+  const listings = (parsed.listings ?? []).slice(0, 12);
+  const manager = resolveObservedPackageManager({
+    filesRead,
+    listings,
+    targets,
+    objective: parsed.objective,
+  });
   const verificationHints = uniqueHints([
     ...parsed.verificationHints,
     ...inferVerificationHints(filesRead),
-    ...declaredVerificationHints(filesRead),
-    ...edgeVerificationHints(filesRead),
+    ...declaredVerificationHints(filesRead, manager),
+    ...edgeVerificationHints(filesRead, manager),
   ]);
   const openQuestions = inferOpenQuestions({
     filesRead,
@@ -108,7 +116,6 @@ export function compileDiscoveryBrief(
     surfaces: proposedChangeSurfaces,
     targets,
   });
-  const listings = (parsed.listings ?? []).slice(0, 12);
   const observedFacts = collectObservedFacts({
     filesRead,
     listings,

@@ -8,7 +8,7 @@ import {
   discoveredPlanDraftSchema,
   type DiscoveredPlanDraft,
 } from "../../contracts";
-import { DISCOVERED_PLAN_POLICY } from "../../rules";
+import { DISCOVERED_PLAN_POLICY, PLAN_STEP_PATH_LIMITS } from "../../rules";
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -131,11 +131,17 @@ function coerceStep(raw: unknown): Record<string, unknown> | undefined {
     asString(step.outcome) ??
     asString(step.rationale) ??
     actionSummary;
-  const targetRefs = asStringArray(step.targetRefs).slice(0, 16);
+  const targetRefs = asStringArray(step.targetRefs).slice(
+    0,
+    PLAN_STEP_PATH_LIMITS.draftPaths,
+  );
   const write = Array.isArray(step.write)
-    ? asStringArray(step.write).slice(0, 16)
+    ? asStringArray(step.write).slice(0, PLAN_STEP_PATH_LIMITS.draftPaths)
     : undefined;
-  const mustRead = asStringArray(step.mustRead).slice(0, 8);
+  const mustRead = asStringArray(step.mustRead).slice(
+    0,
+    PLAN_STEP_PATH_LIMITS.mustRead,
+  );
   const verification = asString(step.verification);
   const expectedExit =
     typeof step.expectedExit === "number" &&

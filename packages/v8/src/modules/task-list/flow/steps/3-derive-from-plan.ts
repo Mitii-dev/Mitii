@@ -10,6 +10,7 @@ import {
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_TITLE_CHARS,
   DEFAULT_MAX_TASK_VERIFY_CHARS,
+  DEFAULT_MAX_TASK_WRITE_PATHS,
 } from "../../defaults";
 import { resolveMaxTasks, TASK_LIST_POLICY } from "../../rules";
 import type { TaskItem, TaskListApplyResult } from "../../contracts";
@@ -319,7 +320,7 @@ export function buildTaskItem(params: {
     params.step.write !== undefined
       ? uniquePaths(params.step.write)
       : uniquePaths(params.step.targetRefs)
-  ).slice(0, DEFAULT_MAX_TASK_PATHS);
+  ).slice(0, DEFAULT_MAX_TASK_WRITE_PATHS);
   const writeSet = new Set(write);
   const mustRead = uniquePaths(params.step.mustRead ?? [])
     .filter((path) => !writeSet.has(path))

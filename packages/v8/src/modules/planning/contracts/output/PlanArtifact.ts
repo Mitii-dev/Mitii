@@ -6,6 +6,7 @@ import {
   PLAN_STEP_RISK_LEVELS,
   PLANNING_SCHEMA_VERSION,
 } from "../../constants";
+import { PLAN_STEP_PATH_LIMITS } from "../../rules";
 import { discoveryReadinessSchema } from "../input/DiscoveryBrief";
 
 export const planStepRiskLevelSchema = z.enum(PLAN_STEP_RISK_LEVELS);
@@ -34,12 +35,18 @@ export const planStepSchema = z
      * Scope / grounding paths (display + discovery). Not settlement.
      * Settlement uses `write`. Omitted write still falls back to targetRefs.
      */
-    targetRefs: z.array(z.string().min(1).max(500)).max(32).default([]),
+    targetRefs: z
+      .array(z.string().min(1).max(500))
+      .max(PLAN_STEP_PATH_LIMITS.targetRefs)
+      .default([]),
     /**
      * Paths this Change step must mutate to settle. Prefer over targetRefs.
      * Moves list the source (and optional destination) paths here.
      */
-    write: z.array(z.string().min(1).max(500)).max(16).optional(),
+    write: z
+      .array(z.string().min(1).max(500))
+      .max(PLAN_STEP_PATH_LIMITS.write)
+      .optional(),
     actionSummary: z.string().min(1).max(4_000),
     expectedOutcome: z.string().min(1).max(2_000),
     verification: z.string().min(1).max(1_000).optional(),
@@ -54,7 +61,10 @@ export const planStepSchema = z
      */
     retrySafe: z.boolean().optional(),
     /** Files to load before writing this step. Optional; filled from graph dependencies. */
-    mustRead: z.array(z.string().min(1).max(500)).max(8).optional(),
+    mustRead: z
+      .array(z.string().min(1).max(500))
+      .max(PLAN_STEP_PATH_LIMITS.mustRead)
+      .optional(),
     /** Declared symbols this step edits or calls. */
     symbols: z.array(z.string().min(1).max(200)).max(8).optional(),
     /** Production dependents likely to need coordinated edits. */

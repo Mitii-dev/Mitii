@@ -112,7 +112,7 @@ Prefer importing from `@mitii/host`. Do not import `internal/`.
 | `loadRecipeSpec` | Parameterized recipes | Load `.mitii/recipes/<id>.json` (schemaVersion: 1) |
 | `loadProjectRules` | SDK `projectRules` | `AGENTS.md`, `.mitii/rules`, `MITTII.local.md` |
 | `PROVIDER_PRESETS` / `getProviderPreset` | Host config only | Prefills base URL / model / adapter |
-| `createHostLlmPorts` | Host composition | Echo, OpenAI-compatible, Anthropic, Gemini. Presets may set `defaultCapabilities` (e.g. disable forced tool choice + structured output for thinking endpoints). |
+| `createHostLlmPorts` | Host composition | Echo, OpenAI-compatible, Anthropic, Gemini. Provider and model-family traits come from `config/model-traits` (e.g. the documented reasoning-off body, or disabling forced tool choice for thinking endpoints) and merge under user capabilities. |
 | `testProviderConnection` | Host UX | Probe without starting a run |
 
 ## `createHostClient`

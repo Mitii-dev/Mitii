@@ -63,8 +63,19 @@ function verifyStepNamesCommand(
     if (step.phaseHint !== "verify") return false;
     return [step.verification, step.actionSummary, step.intent, step.expectedOutcome]
       .filter((text): text is string => Boolean(text))
-      .some((text) => text.includes(needle));
+      .some((text) => namesCommandWhole(text, needle));
   });
+}
+
+/** `pnpm test` names `pnpm test` or `pnpm test -- x`, never `pnpm test:smoke`. */
+function namesCommandWhole(text: string, needle: string): boolean {
+  let from = text.indexOf(needle);
+  while (from >= 0) {
+    const next = text[from + needle.length];
+    if (next === undefined || /[\s`'"]/.test(next)) return true;
+    from = text.indexOf(needle, from + 1);
+  }
+  return false;
 }
 
 function uniqueStrings(values: readonly string[]): string[] {

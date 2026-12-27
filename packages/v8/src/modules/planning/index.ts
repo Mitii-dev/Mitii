@@ -20,7 +20,7 @@ export {
   DEFAULT_MAX_OPEN_QUESTIONS,
 } from "./defaults";
 
-export { PLANNING_WORKING_SET_POLICY } from "./rules";
+export { PLAN_STEP_PATH_LIMITS, PLANNING_WORKING_SET_POLICY } from "./rules";
 
 export { PlanningPipeline } from "./flow/PlanningPipeline";
 export {

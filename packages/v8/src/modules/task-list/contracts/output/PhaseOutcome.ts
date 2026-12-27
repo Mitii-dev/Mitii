@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import {
   DEFAULT_MAX_TASK_PATH_CHARS,
-  DEFAULT_MAX_TASK_PATHS,
+  DEFAULT_MAX_TASK_WRITE_PATHS,
 } from "../../defaults";
 
 /**
@@ -48,7 +48,7 @@ export const phaseOutcomeClaimSchema = z.discriminatedUnion("outcome", [
       /** Declared write targets that legitimately need no edit. */
       unchanged: z
         .array(phaseUnchangedDeclarationSchema)
-        .max(DEFAULT_MAX_TASK_PATHS)
+        .max(DEFAULT_MAX_TASK_WRITE_PATHS)
         .optional(),
       /** Command line that was run and passed, for verification rows. */
       verifiedBy: z.string().trim().min(1).max(400).optional(),

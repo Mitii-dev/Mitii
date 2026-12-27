@@ -286,4 +286,22 @@ describe("clipTaskTitle", () => {
     expect(clipped.title.split(" ").length).toBeLessThanOrEqual(7);
     expect(clipped.title).toMatch(/session\.ts/);
   });
+
+  it("keeps a split-step (part k/n) marker whole instead of treating it as a path", () => {
+    const clipped = clipTaskTitle(
+      "Tag existing specs with profile tags across all suites (part 2/2)",
+    );
+    expect(clipped.clipped).toBe(true);
+    expect(clipped.title).toBe("Tag existing specs with profile tags across (part 2/2)");
+    expect(clipTaskTitle("Tag existing specs (part 1/2)").title).toBe(
+      "Tag existing specs (part 1/2)",
+    );
+  });
+
+  it("does not treat numeric ratios or versions as path tokens", () => {
+    const clipped = clipTaskTitle(
+      "Raise coverage of the billing flow to 3/4 of cases in version 1.5x",
+    );
+    expect(clipped.title).toBe("Raise coverage of the billing flow to");
+  });
 });

@@ -408,4 +408,19 @@ describe("getPhase", () => {
     expect(text).not.toContain("legacy.ts");
     expect(text).not.toContain("secret details");
   });
+
+  it("omits plan-time skill ids from the execute pack and keeps mcp ids", () => {
+    const pack = getPhase({ plan: multiPhasePlan(), n: 1 })!;
+    const text = serializePlanExecutionPack({
+      ...pack,
+      skillIds: ["planning-visible"],
+      mcpIds: ["docs"],
+    });
+    expect(text).not.toContain("skills=");
+    expect(text).not.toContain("planning-visible");
+    expect(text).toContain("Capabilities: mcp=docs");
+    expect(
+      serializePlanExecutionPack({ ...pack, skillIds: ["planning-visible"], mcpIds: [] }),
+    ).not.toContain("Capabilities:");
+  });
 });

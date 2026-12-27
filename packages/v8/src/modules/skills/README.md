@@ -4,6 +4,7 @@ A librarian for playbooks: it picks the few skill instructions that fit this req
 
 ## Does
 - Resolves required and preferred skills, and matches others from the request, route, mode, and repository evidence. `alwaysApply` still honors declared routes.
+- Honors skill `stages` (`SKILL_USE_STAGES`: `plan_draft`, `tool_loop`). When the input names a `stage`, skills declaring other stages are left out, including required ones (omission reason `stage_mismatch`). Skills without stages apply everywhere.
 - Parses skill mentions and maps understanding/repository evidence into match signals.
 - Merges candidates, resolves conflicts, then packs skills under the token budget.
 - Formats prompt-ready instruction text.
@@ -11,7 +12,7 @@ A librarian for playbooks: it picks the few skill instructions that fit this req
 ## Contract
 Works on a contract: validated input in → pipeline/steps → validated output out. Reason codes explain outcomes.
 
-**Input:** `SkillsSelectInput` (`query`, `mode`, `route`, `evidence`, `requiredSkillIds`, `preferredSkillIds`, `budgetTokens`, `maxSkills`).
+**Input:** `SkillsSelectInput` (`query`, `mode`, `route`, `evidence`, `requiredSkillIds`, `preferredSkillIds`, `budgetTokens`, `maxSkills`, optional `stage`).
 **Output:** `SkillsSelectResult` (`status` selected | empty, `instructions`, `omissions`, `reasonCodes`, `usedTokens`).
 **Pipeline:** `SkillsPipeline` stages: `1-resolve-required` → `2-resolve-preferred` → `3-match-skills` → `4-merge-candidates` → `5-resolve-conflicts` → `6-apply-budget` (plus helper steps for mentions, evidence mapping, and prompt formatting)
 **Ports we offer / need:** needs `SkillsCatalogPort` (list skills, optionally load bodies); optional `SkillSimilarityPort` and `ModuleLoggerPort`. Adapters fulfill them (`InMemorySkillsCatalog`, `KeywordSkillSimilarity`).

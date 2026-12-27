@@ -55,7 +55,15 @@ export function orientSituation(ctx: StepContext): SituationPack {
     keepPaths: ctx.input.pinnedPaths,
     paths: [
       ...isolation.focusHints,
-      ...extractFocusPaths(message),
+      ...extractFocusPaths(message, undefined, {
+        knownPaths: [
+          ...(catalog?.projects ?? []).flatMap((project) => [
+            project.id,
+            ...(project.testRoots ?? []),
+          ]),
+          ...(ctx.input.pinnedPaths ?? []),
+        ],
+      }),
       ...(host?.selection?.path ? [host.selection.path] : []),
       ...dirtyPaths,
     ],

@@ -1,6 +1,7 @@
 import type { DiscoveryFileRef, DiscoveryVerificationHint } from "../contracts";
 import { extractDeclaredCommands } from "./extractDeclaredCommands";
 import { declaredVerificationHints } from "./declaredVerificationHints";
+import type { ObservedPackageManager } from "./resolveObservedPackageManager";
 
 const BOOLEAN_FLAGS = /^--(?:json|open|dry-run|check|verbose|list)$/;
 
@@ -9,8 +10,9 @@ const BOOLEAN_FLAGS = /^--(?:json|open|dry-run|check|verbose|list)$/;
  */
 export function edgeVerificationHints(
   filesRead: readonly DiscoveryFileRef[],
+  manager?: ObservedPackageManager,
 ): DiscoveryVerificationHint[] {
-  const base = declaredVerificationHints(filesRead)[0]?.command;
+  const base = declaredVerificationHints(filesRead, manager)[0]?.command;
   if (!base) return [];
   const flags = [
     ...new Set(

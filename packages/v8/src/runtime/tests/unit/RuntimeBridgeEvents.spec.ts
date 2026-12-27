@@ -109,3 +109,110 @@ describe("runtime bridge events", () => {
     });
   });
 });
+
+type VerifySketch = {
+  ranVerify: boolean;
+  invalidated: boolean;
+  finished: boolean;
+  runnerStatus?: "passed" | "failed" | "skipped" | "unavailable" | "blocked";
+  agentVerifyPassed?: boolean;
+  agentVerifyFailed?: boolean;
+  agentVerifyUnavailable?: boolean;
+  agentVerifyEnvironmentLimited?: boolean;
+};
+
+async function verificationEvent(verify: VerifySketch) {
+  const handle = createAgentRunHandleFromRuntimeResult({
+    schemaVersion: 1,
+    runId: "declared-verify",
+    status: "completed",
+    route: "agent_execute",
+    answer: "done",
+    verify,
+    reasonCodes: ["runtime_start_completed"],
+  });
+  for await (const event of handle.events) {
+    expect(() => runEventSchema.parse(event)).not.toThrow();
+    if (event.type === "verification_completed") return event;
+  }
+  return undefined;
+}
+
+describe("declared verify commands in the bridge verdict", () => {
+  const base = { ranVerify: true, invalidated: false, finished: true };
+
+  it("reports verified when every declared command passed and the runner had nothing to run", async () => {
+    const event = await verificationEvent({
+      ...base,
+      runnerStatus: "skipped",
+      agentVerifyPassed: true,
+    });
+    expect(event).toMatchObject({
+      status: "verified_success",
+      reasonCodes: ["checks_passed"],
+    });
+    expect(event?.warnings).toContain("verify_declared_commands_passed");
+  });
+
+  it("stays unverified when only part of the declared commands ran", async () => {
+    const event = await verificationEvent({
+      ...base,
+      agentVerifyUnavailable: true,
+    });
+    expect(event).toMatchObject({
+      status: "implemented_unverified",
+      reasonCodes: ["checks_unavailable"],
+    });
+  });
+
+  it("stays unverified when a declared command failed", async () => {
+    const event = await verificationEvent({
+      ...base,
+      agentVerifyPassed: true,
+      agentVerifyFailed: true,
+    });
+    expect(event).toMatchObject({
+      status: "implemented_unverified",
+      reasonCodes: ["checks_failed"],
+    });
+  });
+
+  it("stays unverified when files changed after the declared commands passed", async () => {
+    const event = await verificationEvent({
+      ...base,
+      invalidated: true,
+      agentVerifyPassed: true,
+    });
+    expect(event).toMatchObject({
+      status: "implemented_unverified",
+      reasonCodes: ["stale_state_risk"],
+    });
+    expect(event?.warnings).not.toContain("verify_declared_commands_passed");
+  });
+
+  it("reports checks_unavailable with an environment warning when a declared command could not run", async () => {
+    const event = await verificationEvent({
+      ...base,
+      runnerStatus: "skipped",
+      agentVerifyUnavailable: true,
+      agentVerifyEnvironmentLimited: true,
+    });
+    expect(event).toMatchObject({
+      status: "implemented_unverified",
+      reasonCodes: ["checks_unavailable"],
+    });
+    expect(event?.warnings).toContain("verify_environment_limited");
+  });
+
+  it("does not override a runner that reported a failure", async () => {
+    const event = await verificationEvent({
+      ...base,
+      runnerStatus: "failed",
+      agentVerifyPassed: true,
+    });
+    expect(event).toMatchObject({
+      status: "implemented_unverified",
+      reasonCodes: ["checks_failed"],
+    });
+  });
+});

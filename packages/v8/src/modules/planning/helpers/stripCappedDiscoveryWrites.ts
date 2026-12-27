@@ -1,4 +1,5 @@
 import type { PlanStep } from "../contracts";
+import { PLAN_STEP_PATH_LIMITS } from "../rules";
 import {
   askNamesPath,
   isFollowOrFocusReadReason,
@@ -52,9 +53,14 @@ export function stripCappedDiscoveryWrites(params: {
 
   return {
     ...params.step,
-    targetRefs: unique([...write, ...targetRefs]).slice(0, 32),
-    write: write.slice(0, 16),
-    ...(mustRead.length > 0 ? { mustRead: mustRead.slice(0, 8) } : {}),
+    targetRefs: unique([...write, ...targetRefs]).slice(
+      0,
+      PLAN_STEP_PATH_LIMITS.targetRefs,
+    ),
+    write,
+    ...(mustRead.length > 0
+      ? { mustRead: mustRead.slice(0, PLAN_STEP_PATH_LIMITS.mustRead) }
+      : {}),
   };
 }
 

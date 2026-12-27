@@ -12,6 +12,8 @@ export const RUNTIME_REASON_CODES = {
   not_implemented: "runtime_not_implemented",
   store_missing: "runtime_store_missing",
   cancel_requested: "runtime_cancel_requested",
+  /** The turn had no content; its reasoning text stands in as the answer. */
+  model_reasoning_as_answer: "runtime_model_reasoning_as_answer",
 } as const;
 
 export type RuntimeReasonCode =

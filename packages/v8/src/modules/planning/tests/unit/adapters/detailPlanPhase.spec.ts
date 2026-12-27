@@ -87,6 +87,29 @@ describe("detailPlanPhase", () => {
     expect(detailed.phases[0]?.steps[1]?.targetRefs).toContain("package.json");
   });
 
+  it("strips in-file locators from detailed step paths", async () => {
+    const llm = fakeLlm([
+      {
+        content: JSON.stringify({
+          steps: [
+            {
+              intent: "Add the profile scripts",
+              actionSummary: "Edit scripts",
+              targetRefs: ["package.json#scripts", "test/shared/config/runProfiles.ts:12"],
+              expectedOutcome: "Scripts exist",
+            },
+          ],
+        }),
+        finishReason: "stop",
+      },
+    ]);
+    const detailed = await detailPlanPhase({ plan: outlinePlan(), phaseId: "phase-1", llm });
+    expect(detailed.phases[0]?.steps[0]?.targetRefs).toEqual([
+      "package.json",
+      "test/shared/config/runProfiles.ts",
+    ]);
+  });
+
   it("gives the Verify detail call only declared commands that exit", async () => {
     const base = outlinePlan();
     const plan: PlanArtifact = {
@@ -142,5 +165,56 @@ describe("detailPlanPhase", () => {
     await detailPlanPhase({ plan, phaseId: "phase-verify", llm: llm as never });
     const sent = JSON.parse(prompts[0]!) as { verificationCommands?: string[] };
     expect(sent.verificationCommands).toEqual(["npm run profile:list"]);
+  });
+
+  const detailJson = JSON.stringify({
+    steps: [
+      {
+        intent: "Create the run profile registry",
+        actionSummary: "Add runProfiles.ts",
+        targetRefs: ["test/shared/config/runProfiles.ts", "package.json"],
+        expectedOutcome: "Profiles are registered",
+      },
+    ],
+  });
+
+  it("asks for reasoning off on the phase detail call", async () => {
+    const requests: Array<{ reasoning?: unknown }> = [];
+    const inner = fakeLlm([{ content: detailJson, finishReason: "stop" }]);
+    const llm = {
+      ...inner,
+      async *complete(request: { reasoning?: unknown }) {
+        requests.push(request);
+        yield* inner.complete(request as never);
+      },
+    };
+    await detailPlanPhase({ plan: outlinePlan(), phaseId: "phase-1", llm: llm as never });
+    expect(requests[0]?.reasoning).toEqual({
+      enabled: false,
+      effort: "none",
+      includeInResponse: false,
+    });
+  });
+
+  it("regression: ignores reasoning-only answers and retries once", async () => {
+    const llm = fakeLlm([
+      { content: "", reasoning: detailJson, finishReason: "stop" },
+      { content: detailJson, finishReason: "stop" },
+    ]);
+    const detailed = await detailPlanPhase({ plan: outlinePlan(), phaseId: "phase-1", llm });
+    expect(detailed.phases[0]?.steps.map((step) => step.id)).toEqual([
+      "phase-1_detail_1",
+    ]);
+  });
+
+  it("keeps the outline phase instead of throwing when no attempt answers in content", async () => {
+    const llm = fakeLlm([
+      { content: "", reasoning: detailJson, finishReason: "stop" },
+      { content: "", reasoning: detailJson, finishReason: "stop" },
+    ]);
+    const plan = outlinePlan();
+    await expect(
+      detailPlanPhase({ plan, phaseId: "phase-1", llm }),
+    ).resolves.toBe(plan);
   });
 });

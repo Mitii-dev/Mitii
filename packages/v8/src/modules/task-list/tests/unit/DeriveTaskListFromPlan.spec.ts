@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { PLANNING_SCHEMA_VERSION, type PlanArtifact } from "../../../planning";
-import { DEFAULT_MAX_TASKS, TaskListPipeline } from "../../index";
+import {
+  PLAN_STEP_PATH_LIMITS,
+  PLANNING_SCHEMA_VERSION,
+  type PlanArtifact,
+} from "../../../planning";
+import {
+  buildTaskBrief as buildTaskBriefFromList,
+  DEFAULT_MAX_TASK_WRITE_PATHS,
+  DEFAULT_MAX_TASKS,
+  TaskListPipeline,
+} from "../../index";
 
 function planWithSteps(stepCount: number): PlanArtifact {
   const phases = [];
@@ -430,6 +439,30 @@ describe("deriveTaskListFromPlan", () => {
     expect(result.taskList?.items[0]?.detail).toContain(
       "Scope: src/auth/Login.ts, src/auth/types.ts",
     );
+  });
+
+  it("keeps the full write list of a plan step (up to the plan's write limit)", () => {
+    const write = Array.from({ length: 16 }, (_, index) => `test/specs/s${index + 1}.spec.ts`);
+    const plan = planWithSteps(1);
+    plan.phases[0] = {
+      ...plan.phases[0]!,
+      name: "Change",
+      steps: [
+        {
+          id: "tag-specs-1",
+          intent: "Tag existing specs (part 1/2)",
+          targetRefs: write,
+          write,
+          actionSummary: "Add profile tags",
+          expectedOutcome: "Specs carry tags",
+          riskLevel: "low",
+        },
+      ],
+    };
+    const result = pipeline.deriveFromPlan(plan);
+    expect(DEFAULT_MAX_TASK_WRITE_PATHS).toBe(PLAN_STEP_PATH_LIMITS.write);
+    expect(result.taskList?.items[0]?.write).toEqual(write);
+    expect(buildTaskBriefFromList(result.taskList)?.write).toEqual(write);
   });
 
   it("copies plan step mustRead and affected onto the derived task item", () => {

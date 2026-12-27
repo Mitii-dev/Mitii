@@ -59,6 +59,7 @@ export function createSkillsPipelineRetrieval(
         },
         requiredSkillIds: [...input.skillIds],
         maxSkills: max,
+        stage: "tool_loop",
       });
 
       const items = result.instructions

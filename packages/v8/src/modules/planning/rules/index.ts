@@ -33,6 +33,18 @@ export const DISCOVERED_PLAN_POLICY = {
 } as const;
 
 /**
+ * Path-list sizes on one plan step. A step whose `write` list is longer is
+ * split into "(part k/n)" steps instead of dropping paths.
+ */
+export const PLAN_STEP_PATH_LIMITS = {
+  write: 16,
+  targetRefs: 32,
+  mustRead: 8,
+  /** Ceiling on one path list of a model draft step, before splitting. */
+  draftPaths: 96,
+} as const;
+
+/**
  * Hop-1 working-set annotation for follow_evidence only.
  * Engine walks the graph; Planning only compiles these caps onto Change steps.
  */

@@ -1,14 +1,23 @@
 import type { TaskList } from "../../../modules/task-list";
 
-/** Remaining open titles for a partial campaign ending. */
+/** Remaining open titles for a partial campaign ending; blocked rows name their blocker. */
 export function collectOpenTaskTitles(
   taskList: TaskList | undefined,
 ): string[] {
   return (
     taskList?.items
-      .filter((item) => item.status === "pending" || item.status === "active")
-      .map((item) => item.title)
-      .filter((title): title is string => Boolean(title?.trim()))
+      .filter(
+        (item) =>
+          item.status === "pending" ||
+          item.status === "active" ||
+          item.status === "blocked",
+      )
+      .filter((item) => Boolean(item.title?.trim()))
+      .map((item) => {
+        if (item.status !== "blocked") return item.title;
+        const detail = item.detail?.trim();
+        return detail ? `${item.title} (blocked: ${detail})` : `${item.title} (blocked)`;
+      })
       .slice(0, 12) ?? []
   );
 }

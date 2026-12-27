@@ -4,7 +4,12 @@
  */
 
 import { z } from "zod";
-import type { PlanArtifact, PlanPhase, PlanStep } from "../../../modules/planning";
+import {
+  PLAN_STEP_PATH_LIMITS,
+  type PlanArtifact,
+  type PlanPhase,
+  type PlanStep,
+} from "../../../modules/planning";
 import {
   resolveActivePlanPhaseId,
   verificationStepsOwnedByPhase,
@@ -50,8 +55,8 @@ export const planExecutionPackSchema = z
               intent: z.string(),
               actionSummary: z.string(),
               targetRefs: z.array(z.string()),
-              write: z.array(z.string()).max(16).optional(),
-              mustRead: z.array(z.string()).max(8).optional(),
+              write: z.array(z.string()).max(PLAN_STEP_PATH_LIMITS.write).optional(),
+              mustRead: z.array(z.string()).max(PLAN_STEP_PATH_LIMITS.mustRead).optional(),
               symbols: z.array(z.string()).max(8).optional(),
               expectedOutcome: z.string(),
               riskLevel: z.string(),

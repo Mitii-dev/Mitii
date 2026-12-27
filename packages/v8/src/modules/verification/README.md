@@ -7,6 +7,10 @@ The inspector: after a change, it runs the right trusted checks and says whether
 - Discovers trusted checks from manifests, selects them under a cap, and executes them through a tool port.
 - Normalizes diagnostics (new vs baseline), inspects the diff, and recommends completion.
 - Captures and compares build state, builds records, and writes a user summary.
+- Owns two data-driven registries in `rules/` that other modules read through the public index:
+  - `ENVIRONMENT_FAILURE_SIGNATURES` / `matchEnvironmentFailure(text)`: output lines that mean the environment refused or could not host a command (OS permission, sandbox, missing program, unreachable local service, browser or device runtime that would not start). Such a run proves nothing about the change, so callers report it as blocked or unavailable, never failed.
+  - `EXTERNAL_RUNTIME_RUNNERS` / `matchExternalRuntimeRunner(text)`: command or script-body signatures of checks that need a live browser or device. Flags that only list or describe checks (`--list`, `--dry-run`) never match.
+  - Add or remove an entry to tune either one; no caller hard-codes a tool name.
 
 ## Contract
 Works on a contract: validated input in → pipeline/steps → validated output out. Reason codes explain outcomes.

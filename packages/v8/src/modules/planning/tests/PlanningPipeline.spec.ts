@@ -115,12 +115,14 @@ describe("PlanningPipeline", () => {
     const verifyStep = result.plan?.phases
       .find((phase) => phase.name === "Verify")
       ?.steps[0];
-    expect(verifyStep?.verification).toMatch(/lint/);
-    expect(verifyStep?.verification).toMatch(/typecheck/);
+    expect(verifyStep?.verification).toBeUndefined();
+    expect(verifyStep?.write).toEqual([]);
+    expect(verifyStep?.actionSummary).toMatch(/lint/);
+    expect(verifyStep?.actionSummary).toMatch(/typecheck/);
     expect(verifyStep?.actionSummary).toMatch(/focused tests/);
   });
 
-  it("expands Verify into one step per discovery command", async () => {
+  it("keeps fallback Verify as one read-only row listing discovery commands", async () => {
     const result = await pipeline.plan(
       baseInput({
         query: "Add SSO login without breaking password login",
@@ -173,10 +175,13 @@ describe("PlanningPipeline", () => {
     );
     const verifySteps =
       result.plan?.phases.find((phase) => phase.name === "Verify")?.steps ?? [];
-    expect(verifySteps.map((step) => step.intent)).toEqual([
-      "Run pnpm typecheck in src/auth/login.ts",
-      "Run pnpm test -- src/auth in src/auth/login.ts",
-    ]);
+    expect(verifySteps).toHaveLength(1);
+    const [verifyStep] = verifySteps;
+    expect(verifyStep?.write).toEqual([]);
+    expect(verifyStep?.verification).toBeUndefined();
+    expect(verifyStep?.actionSummary).toContain("`pnpm typecheck`");
+    expect(verifyStep?.actionSummary).toContain("`pnpm test -- src/auth`");
+    expect(result.plan?.verification.commands ?? []).toEqual([]);
   });
 
   it("keeps destination package path in port/create objectives", async () => {

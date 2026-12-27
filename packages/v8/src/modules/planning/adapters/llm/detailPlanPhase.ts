@@ -4,8 +4,11 @@ import {
   type ModelRequest,
 } from "../../../model-gateway";
 import type { PlanArtifact, PlanPhase } from "../../contracts";
-import { collectCompletionTextAllowPartial, parseDraftJson } from "./modelJson";
+import { PLAN_JSON_REASONING } from "../../defaults";
+import { collectPlanJson, parseDraftJson } from "./modelJson";
 import { isNonTerminatingCommand } from "../../helpers/nonTerminatingCommand";
+import { uniquePlanStepPaths } from "../../helpers/sanitizePlanStepPaths";
+import { splitOversizedWriteStep } from "../../helpers/splitOversizedWriteSteps";
 
 const DETAIL_SYSTEM = `Detail ONE plan phase.
 Return JSON: { "steps": [{ "intent", "actionSummary", "targetRefs", "expectedOutcome" }] }.
@@ -57,18 +60,14 @@ export async function detailPlanPhase(params: {
     maximumOutputTokens: 4_000,
     stream: false,
     toolChoice: "none",
+    reasoning: PLAN_JSON_REASONING,
   }) as ModelRequest;
 
-  let collected = await collectCompletionTextAllowPartial({
-    llm: params.llm,
-    request,
-  });
-  if (collected.truncated) {
-    collected = await collectCompletionTextAllowPartial({
-      llm: params.llm,
-      request,
-    });
+  let collected = await collectPlanJson(params.llm, request);
+  if (!collected || collected.truncated || !collected.text) {
+    collected = await collectPlanJson(params.llm, request);
   }
+  if (!collected?.text) return params.plan;
   try {
     const raw = parseDraftJson(collected.text) as {
       steps?: Array<{
@@ -86,16 +85,20 @@ export async function detailPlanPhase(params: {
           id: `${phase.id ?? "phase"}_detail_${index + 1}`,
           intent: step.intent!,
           actionSummary: step.actionSummary!,
-          targetRefs: step.targetRefs ?? [],
+          targetRefs: uniquePlanStepPaths(step.targetRefs ?? []),
           expectedOutcome: step.expectedOutcome ?? "Phase step done",
           riskLevel: "low" as const,
         })),
     );
     if (steps.length === 0) return params.plan;
+    // The plan is executing: split long write lists, but keep the phase list.
+    const detailed = isVerifyPhase(phase)
+      ? steps
+      : steps.flatMap((step) => splitOversizedWriteStep(step));
     return {
       ...params.plan,
       phases: params.plan.phases.map((item) =>
-        item === phase ? { ...item, steps } : item,
+        item === phase ? { ...item, steps: detailed } : item,
       ),
     };
   } catch {
@@ -112,7 +115,7 @@ function phaseFileRefs(phase: PlanPhase): string[] {
       ...(step.write ?? []),
       ...(step.likelyModify ?? []),
     ]) {
-      const trimmed = ref.trim();
+      const trimmed = uniquePlanStepPaths([ref])[0];
       if (!trimmed || seen.has(trimmed)) continue;
       seen.add(trimmed);
       refs.push(trimmed);

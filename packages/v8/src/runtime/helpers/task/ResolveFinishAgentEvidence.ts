@@ -41,6 +41,14 @@ export function resolveFinishAgentEvidence(input: {
       scope: "broad",
     };
   }
+  if (score.environmentLimitedCommand) {
+    return {
+      note: `Could not run \`${score.environmentLimitedCommand}\` here (environment)`,
+      outcome: "could_not_run",
+      command: score.environmentLimitedCommand,
+      scope: "broad",
+    };
+  }
   if (score.unavailable) {
     return extractAgentVerifyEvidence(input.journal);
   }

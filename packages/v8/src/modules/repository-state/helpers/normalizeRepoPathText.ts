@@ -8,7 +8,15 @@ export interface NormalizeRepoPathTextOptions {
   readonly stripAtPrefix?: boolean;
   /** Value returned when the normalized path is empty. Default `""`. */
   readonly emptyFallback?: string;
+  /**
+   * Drop a trailing in-file locator: `#section`, `:12`, `:12:3`, or `:12-20`.
+   * Default false.
+   */
+  readonly stripLocator?: boolean;
 }
+
+const SECTION_LOCATOR = /#[^/\\]*$/;
+const LINE_LOCATOR = /:\d+(?::\d+|-\d+)?$/;
 
 export function normalizeRepoPathText(
   value: string,
@@ -17,6 +25,9 @@ export function normalizeRepoPathText(
   let text = value.trim();
   if (options.stripAtPrefix === true) {
     text = text.replace(/^@+/, "");
+  }
+  if (options.stripLocator === true) {
+    text = text.replace(SECTION_LOCATOR, "").replace(LINE_LOCATOR, "");
   }
   const normalized = text
     .replace(/\\/g, "/")

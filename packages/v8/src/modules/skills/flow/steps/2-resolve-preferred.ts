@@ -1,4 +1,6 @@
+import type { SkillUseStage } from "../../constants";
 import type { SkillIndexEntry, SkillOmission } from "../../contracts";
+import { skillAppliesAtStage } from "../../helpers/skillStage";
 import { normalizeSkillId } from "./7-parse-mentions";
 
 import type { ScoredSkill } from "./3-match-skills";
@@ -10,6 +12,7 @@ import type { ScoredSkill } from "./3-match-skills";
 export function resolvePreferredSkills(params: {
   catalog: readonly SkillIndexEntry[];
   preferredSkillIds: readonly string[];
+  stage?: SkillUseStage;
 }): {
   scored: ScoredSkill[];
   resolvedIds: string[];
@@ -26,7 +29,7 @@ export function resolvePreferredSkills(params: {
     seen.add(id);
 
     const skill = params.catalog.find((entry) => entry.id === id);
-    if (!skill) {
+    if (!skill || !skillAppliesAtStage(skill, params.stage)) {
       continue;
     }
 

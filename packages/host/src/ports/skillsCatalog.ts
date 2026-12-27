@@ -56,6 +56,8 @@ export interface DiskSkillManifest {
   priority?: number | string;
   conflictGroup?: string;
   alwaysApply?: boolean | string;
+  /** `plan_draft` and/or `tool_loop`. Omitted = every stage. */
+  stages?: readonly string[] | string;
   enabled?: boolean | string;
   when?: readonly string[] | string;
   instruction?: string;
@@ -84,6 +86,8 @@ const VALID_ROUTES = new Set([
   'plan',
   'execute',
 ]);
+
+const VALID_STAGES = new Set(['plan_draft', 'tool_loop']);
 
 export function createFileSystemSkillsCatalog(
   options: LoadDiskSkillsOptions = {},
@@ -226,6 +230,9 @@ function buildSkillIndex(
     contentMode === 'body'
       ? body.trim() || compactSkillContent({ title, description, manifest })
       : compactSkillContent({ title, description, manifest, body });
+  const stages = normalizeList(manifest.stages).filter((stage) =>
+    VALID_STAGES.has(stage),
+  ) as NonNullable<SkillDescriptor['stages']>;
 
   return {
     id,
@@ -251,6 +258,7 @@ function buildSkillIndex(
       ? { requireTagEvidence: true }
       : {}),
     alwaysApply: normalizeBoolean(manifest.alwaysApply, false),
+    ...(stages.length > 0 ? { stages } : {}),
     resources: findSkillResources(filePath),
   };
 }

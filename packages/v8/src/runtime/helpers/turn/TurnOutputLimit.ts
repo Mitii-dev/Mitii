@@ -1,3 +1,4 @@
+import { RUNTIME_REASON_CODES } from "../../constants";
 import type { PromptBudgetSketch } from "../store/PackTurn";
 import { clampTurnMaximumOutputTokens } from "../budgets/ClampTurnMaximumOutputTokens";
 import { resolveToolLoopMaxOutputTokens } from "../../../modules/window-budget";
@@ -66,22 +67,31 @@ export function outputLimitField(
   return limit === undefined ? {} : { maximumOutputTokens: limit };
 }
 
-export function isReasoningBurn(
-  response: Pick<RuntimeModelResponse, "finishReason" | "text" | "toolCalls">,
-): boolean {
+type BurnCheckedResponse = Pick<
+  RuntimeModelResponse,
+  "finishReason" | "text" | "toolCalls"
+> &
+  Partial<Pick<RuntimeModelResponse, "reasonCodes">>;
+
+/**
+ * A length stop with no tool call whose answer is empty, or is only the
+ * model's reasoning standing in for missing content.
+ */
+export function isReasoningBurn(response: BurnCheckedResponse): boolean {
+  if (response.finishReason !== "length" || response.toolCalls.length > 0) {
+    return false;
+  }
   return (
-    response.finishReason === "length" &&
-    response.toolCalls.length === 0 &&
-    response.text.trim().length === 0
+    response.text.trim().length === 0 ||
+    (response.reasonCodes ?? []).includes(
+      RUNTIME_REASON_CODES.model_reasoning_as_answer,
+    )
   );
 }
 
 export function nextLastTurn(
   previous: LastTurnOutput,
-  response: Pick<
-    RuntimeModelResponse,
-    "finishReason" | "text" | "toolCalls" | "usage"
-  >,
+  response: BurnCheckedResponse & Pick<RuntimeModelResponse, "usage">,
 ): LastTurnOutput {
   return {
     inputTokens: response.usage?.inputTokens ?? previous.inputTokens,

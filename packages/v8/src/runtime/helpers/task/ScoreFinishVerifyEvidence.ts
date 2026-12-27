@@ -5,6 +5,7 @@
  */
 
 import type { PlanArtifact } from "../../../modules/planning";
+import { matchEnvironmentFailure } from "../../../modules/verification";
 import {
   commandLineSatisfies,
   expectedVerifyExit,
@@ -38,16 +39,28 @@ export type DeclaredVerifyCommand = {
 export type FinishVerifyScore = {
   failed: boolean;
   unavailable: boolean;
+  /** Declared commands exist and each latest run met its expectation. */
+  passed?: boolean;
   failedCommand?: string;
+  /** A declared command whose latest run its environment refused. */
+  environmentLimitedCommand?: string;
 };
 
 export function finishAgentVerifyFlags(score: FinishVerifyScore): {
   agentVerifyFailed?: true;
   agentVerifyUnavailable?: true;
+  agentVerifyPassed?: true;
+  agentVerifyEnvironmentLimited?: true;
 } {
   return {
     ...(score.failed ? { agentVerifyFailed: true as const } : {}),
     ...(score.unavailable ? { agentVerifyUnavailable: true as const } : {}),
+    ...(score.passed && !score.failed && !score.unavailable
+      ? { agentVerifyPassed: true as const }
+      : {}),
+    ...(score.environmentLimitedCommand && !score.failed
+      ? { agentVerifyEnvironmentLimited: true as const }
+      : {}),
   };
 }
 
@@ -78,20 +91,31 @@ export function scoreFinishVerifyEvidence(input: {
   const runs = collectRecordedFinishRuns(input.journal);
   let failed = false;
   let unavailable = false;
+  let allMet = true;
   let failedCommand: string | undefined;
+  let environmentLimitedCommand: string | undefined;
   for (const item of declared) {
     const match = lastMatchingRun(runs, item.command);
     if (!match) {
       unavailable = true;
+      allMet = false;
+      continue;
+    }
+    const met = verifyRunMeetsExpectation({
+      exitCode: match.exitCode,
+      outputExcerpt: match.outputExcerpt,
+      expectedExit: item.expectedExit,
+      expectOutput: item.expectOutput,
+    });
+    if (!met) allMet = false;
+    // The environment refused the run: it proves nothing about the change.
+    if (!met && matchEnvironmentFailure(match.outputExcerpt)) {
+      unavailable = true;
+      environmentLimitedCommand ??= item.command;
       continue;
     }
     if (
-      !verifyRunMeetsExpectation({
-        exitCode: match.exitCode,
-        outputExcerpt: match.outputExcerpt,
-        expectedExit: item.expectedExit,
-        expectOutput: item.expectOutput,
-      }) &&
+      !met &&
       !isLeftoverDeclaredFailure({
         item,
         first: firstMatchingRun(runs, item.command),
@@ -106,7 +130,9 @@ export function scoreFinishVerifyEvidence(input: {
   return {
     failed,
     unavailable: failed ? false : unavailable,
+    passed: allMet,
     ...(failedCommand ? { failedCommand } : {}),
+    ...(environmentLimitedCommand ? { environmentLimitedCommand } : {}),
   };
 }
 
@@ -123,23 +149,50 @@ export function collectDeclaredVerifyCommands(
   };
 
   for (const phase of plan.phases) {
-    for (const step of phase.steps) {
-      const command = step.verification?.trim();
-      if (!command || !isDeclaredVerifyCommand(command)) continue;
-      push({
-        command,
-        ...(typeof step.expectedExit === "number"
-          ? { expectedExit: step.expectedExit }
-          : {}),
-        ...(step.expectOutput ? { expectOutput: step.expectOutput } : {}),
-      });
-    }
+    for (const item of stepVerifyCommands(phase.steps)) push(item);
   }
   for (const command of plan.verification.commands) {
     if (!isDeclaredVerifyCommand(command)) continue;
     push({ command });
   }
   return declared;
+}
+
+/** Runnable verify commands declared by the steps of one plan phase. */
+export function collectPhaseVerifyCommands(
+  plan: PlanArtifact,
+  phaseId: string,
+): DeclaredVerifyCommand[] {
+  const phase = plan.phases.find((candidate) => candidate.id === phaseId);
+  if (!phase) return [];
+  const seen = new Set<string>();
+  return stepVerifyCommands(
+    phase.steps.filter((step) => !/^check:/i.test(step.verification?.trim() ?? "")),
+  )
+    .map((item) => ({ ...item, command: normalizeCommandLine(item.command) }))
+    .filter((item) => {
+      if (seen.has(item.command)) return false;
+      seen.add(item.command);
+      return true;
+    });
+}
+
+function stepVerifyCommands(
+  steps: PlanArtifact["phases"][number]["steps"],
+): DeclaredVerifyCommand[] {
+  const commands: DeclaredVerifyCommand[] = [];
+  for (const step of steps) {
+    const command = step.verification?.trim();
+    if (!command || !isDeclaredVerifyCommand(command)) continue;
+    commands.push({
+      command,
+      ...(typeof step.expectedExit === "number"
+        ? { expectedExit: step.expectedExit }
+        : {}),
+      ...(step.expectOutput ? { expectOutput: step.expectOutput } : {}),
+    });
+  }
+  return commands;
 }
 
 function isDeclaredVerifyCommand(text: string): boolean {

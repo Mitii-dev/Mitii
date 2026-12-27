@@ -126,6 +126,24 @@ export {
 export { BROWSER_E2E_TEST_PATTERN } from "./rules";
 
 export {
+  ENVIRONMENT_FAILURE_KINDS,
+  ENVIRONMENT_FAILURE_SIGNATURES,
+  matchEnvironmentFailure,
+  type EnvironmentFailureKind,
+  type EnvironmentFailureMatch,
+  type EnvironmentFailureSignature,
+} from "./rules/environmentFailureSignatures";
+
+export {
+  EXTERNAL_RUNTIME_KINDS,
+  EXTERNAL_RUNTIME_RUNNERS,
+  matchExternalRuntimeRunner,
+  type ExternalRuntimeKind,
+  type ExternalRuntimeMatch,
+  type ExternalRuntimeRunner,
+} from "./rules/externalRuntimeRunners";
+
+export {
   InMemoryManifestReader,
   WorkspaceFileSystemManifestReader,
   InMemoryVerificationRecordStore,

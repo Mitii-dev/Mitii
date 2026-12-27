@@ -1,5 +1,4 @@
 import type { OpenAiCompatibleAuthHeader } from '@mitii/sdk';
-import type { ModelCapabilities } from '@mitii/v8';
 
 /**
  * UI / config preset id. `type` selects the host-constructed LlmPort adapter.
@@ -42,21 +41,6 @@ export interface ProviderPreset {
   authHeader?: OpenAiCompatibleAuthHeader;
   chatCompletionsPath?: string;
   notes?: string;
-  /**
-   * Default model capabilities for this preset. Host merges these under
-   * user/profile overrides so V8 stays provider-agnostic.
-   */
-  defaultCapabilities?: Partial<
-    Pick<
-      ModelCapabilities,
-      | 'supportsStructuredOutput'
-      | 'supportsReasoning'
-      | 'supportsForcedToolChoice'
-      | 'reasoningOffBody'
-      | 'supportsPromptCaching'
-      | 'supportsTools'
-    >
-  >;
 }
 
 export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
@@ -119,9 +103,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     ],
     requiresApiKey: true,
     notes: 'Route Claude, Gemini, and other vendors through one OpenAI-compatible key.',
-    defaultCapabilities: {
-      reasoningOffBody: { reasoning: { enabled: false } },
-    },
   },
   {
     id: 'deepseek',
@@ -133,12 +114,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     requiresApiKey: true,
     notes:
       'Thinking/reasoner endpoints reject tool_choice=required and some response_format types; Mitii disables forced tools and structured output for this preset.',
-    defaultCapabilities: {
-      supportsReasoning: true,
-      supportsForcedToolChoice: false,
-      supportsStructuredOutput: false,
-      reasoningOffBody: { thinking: { type: 'disabled' } },
-    },
   },
   {
     id: 'grok',
@@ -150,10 +125,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     requiresApiKey: true,
     notes:
       'OpenAI-compatible xAI Chat Completions (console.x.ai). Prefer Responses API features later if Mitii adds a native xAI adapter.',
-    defaultCapabilities: {
-      supportsTools: true,
-      supportsReasoning: true,
-    },
   },
   {
     id: 'xai',
@@ -164,10 +135,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     models: ['grok-4', 'grok-4.7', 'grok-3', 'grok-3-mini'],
     requiresApiKey: true,
     notes: 'Alias of the grok preset — same https://api.x.ai/v1 endpoint.',
-    defaultCapabilities: {
-      supportsTools: true,
-      supportsReasoning: true,
-    },
   },
   {
     id: 'groq',
@@ -182,9 +149,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     ],
     requiresApiKey: true,
     notes: 'Fast OpenAI-compatible inference (console.groq.com).',
-    defaultCapabilities: {
-      supportsTools: true,
-    },
   },
   {
     id: 'mistral',
@@ -200,9 +164,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     ],
     requiresApiKey: true,
     notes: 'OpenAI-compatible Mistral API (console.mistral.ai).',
-    defaultCapabilities: {
-      supportsTools: true,
-    },
   },
   {
     id: 'together',
@@ -216,9 +177,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     ],
     requiresApiKey: true,
     notes: 'Open models via Together’s OpenAI-compatible API.',
-    defaultCapabilities: {
-      supportsTools: true,
-    },
   },
   {
     id: 'fireworks',
@@ -232,9 +190,6 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     ],
     requiresApiKey: true,
     notes: 'OpenAI-compatible Fireworks inference API.',
-    defaultCapabilities: {
-      supportsTools: true,
-    },
   },
   {
     id: 'azure-openai',

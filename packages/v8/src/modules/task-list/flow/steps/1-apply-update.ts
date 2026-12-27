@@ -365,9 +365,15 @@ function validateStatusTransition(
   return { ok: isValidStatusTransition(from, to) };
 }
 
+/** Split-step marker such as "(part 2/3)"; it names which slice a row covers. */
+const PART_MARKER = /\s*\((?:part|step)\s+\d+\s*\/\s*\d+\)$/i;
+const PATH_WITH_EXTENSION = /[A-Za-z0-9_@+-]\.[A-Za-z][\w+-]{0,15}\b/;
+const PATH_WITH_SEPARATOR = /[A-Za-z][\w.@+-]*[/\\]|[/\\][\w.@+-]*[A-Za-z]/;
+
 /**
  * Soft short-title clip. Keeps path tokens intact when present so file-scoped
- * rows stay concrete after word-budget trimming.
+ * rows stay concrete after word-budget trimming, and keeps a split-step
+ * "(part k/n)" marker whole so sibling rows stay distinguishable.
  */
 export function clipTaskTitle(
   raw: string,
@@ -377,17 +383,22 @@ export function clipTaskTitle(
   if (trimmed.length === 0) {
     return { title: trimmed, clipped: false };
   }
-  const words = trimmed.split(" ");
+  const marker = trimmed.match(PART_MARKER)?.[0]?.trim();
+  const body = marker ? trimmed.replace(PART_MARKER, "").trim() : trimmed;
+  const words = body.split(" ");
   if (words.length <= maxWords) {
     return { title: trimmed, clipped: false };
   }
-  const pathToken = words.find((word) => /\.\w{1,16}\b/.test(word) || /[/\\]/.test(word));
+  const pathToken = words.find(
+    (word) => PATH_WITH_EXTENSION.test(word) || PATH_WITH_SEPARATOR.test(word),
+  );
   const head = words.slice(0, maxWords);
   if (pathToken && !head.some((word) => word === pathToken)) {
     head[head.length - 1] = pathToken;
   }
+  const title = marker ? `${head.join(" ")} ${marker}` : head.join(" ");
   return {
-    title: head.join(" ").slice(0, DEFAULT_MAX_TASK_TITLE_CHARS),
+    title: title.slice(0, DEFAULT_MAX_TASK_TITLE_CHARS),
     clipped: true,
   };
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { executionRouteSchema } from "../../../decision-policy";
+import { SKILL_USE_STAGES } from "../../constants";
 
 export const skillResourceManifestSchema = z
   .object({
@@ -54,6 +55,8 @@ export const skillIndexEntrySchema = z
     conflictGroup: z.string().min(1).optional(),
     /** Loaded whenever score thresholds are otherwise unmet. */
     alwaysApply: z.boolean().default(false),
+    /** Stages this skill's text is for. Omitted or empty = every stage. */
+    stages: z.array(z.enum(SKILL_USE_STAGES)).optional(),
     resources: skillResourceManifestSchema.optional(),
   })
   .strict();

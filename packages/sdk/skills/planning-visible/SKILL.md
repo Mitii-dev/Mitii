@@ -9,6 +9,7 @@ sizeClass: L
 priority: 200
 conflictGroup: planning
 alwaysApply: true
+stages: [plan_draft]
 when: [Plan mode needs a reviewable plan, Agent medium or large work seals a visible plan before Build]
 instruction: Draft from discovery evidence only. Follow the artifact contract and the matching depth. Name write paths, mustRead paths, and declared verify commands. Do not implement during planning.
 ---

@@ -56,6 +56,10 @@ export const runtimeVerifySketchSchema = z
     agentVerifyFailed: z.boolean().optional(),
     /** Declared plan verify commands that never ran. */
     agentVerifyUnavailable: z.boolean().optional(),
+    /** Every declared plan verify command ran and met its expectation. */
+    agentVerifyPassed: z.boolean().optional(),
+    /** A declared plan verify command could not run in this environment. */
+    agentVerifyEnvironmentLimited: z.boolean().optional(),
   })
   .strict();
 

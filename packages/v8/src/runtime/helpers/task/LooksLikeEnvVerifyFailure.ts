@@ -1,13 +1,15 @@
 /**
- * Detect sandbox / OS permission failures that are not product defects.
- * Used so Fix→Re-verify is not sealed for EPERM mkdtemp / listen noise.
+ * Detect environment failures (sandbox, OS permission, missing program, a
+ * runtime that would not start) that are not product defects.
+ * Used so Fix→Re-verify is not sealed for that noise.
  */
+
+import { matchEnvironmentFailure } from "../../../modules/verification";
 
 export function looksLikeEnvVerifyFailure(text: string | undefined): boolean {
   const blob = text?.trim() ?? "";
   if (blob.length === 0) return false;
-  if (/\bEPERM\b/i.test(blob)) return true;
-  if (/\boperation not permitted\b/i.test(blob)) return true;
+  if (matchEnvironmentFailure(blob)) return true;
   if (/\bmkdtemp\b/i.test(blob) && /\b(?:EPERM|not permitted|sandbox)\b/i.test(blob)) {
     return true;
   }

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PLAN_STEP_PATH_LIMITS } from "../../rules";
+
 /**
  * One-shot model draft for `discover_and_plan`, emitted after the read-only
  * discovery loop already looked. Change+Verify only — no Discover phaseHint,
@@ -11,11 +13,22 @@ export const discoveredPlanStepSchema = z
     intent: z.string().min(1).max(1_000),
     actionSummary: z.string().min(1).max(4_000),
     /** Scope / grounding. Prefer `write` for paths the step must mutate. */
-    targetRefs: z.array(z.string().min(1).max(500)).max(16),
-    /** Paths this Change step must mutate (patch/move/delete). */
-    write: z.array(z.string().min(1).max(500)).max(16).optional(),
+    targetRefs: z
+      .array(z.string().min(1).max(500))
+      .max(PLAN_STEP_PATH_LIMITS.draftPaths),
+    /**
+     * Paths this Change step must mutate (patch/move/delete). Lists longer
+     * than a plan step's write limit are split, never truncated.
+     */
+    write: z
+      .array(z.string().min(1).max(500))
+      .max(PLAN_STEP_PATH_LIMITS.draftPaths)
+      .optional(),
     /** Read-only context for the step — never settlement writes. */
-    mustRead: z.array(z.string().min(1).max(500)).max(8).optional(),
+    mustRead: z
+      .array(z.string().min(1).max(500))
+      .max(PLAN_STEP_PATH_LIMITS.mustRead)
+      .optional(),
     expectedOutcome: z.string().min(1).max(2_000),
     /** Declared verify command for Verify steps. */
     verification: z.string().min(1).max(1_000).optional(),

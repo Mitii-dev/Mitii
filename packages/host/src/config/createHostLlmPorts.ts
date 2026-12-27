@@ -12,6 +12,7 @@ import {
   inferMaximumOutputTokensFromModelId,
   resolveEffectiveContextWindow,
 } from './resolveEffectiveContextWindow.js';
+import { resolveModelTraits } from './model-traits/index.js';
 import {
   getProviderPreset,
   isHostProviderType,
@@ -69,7 +70,7 @@ export function createHostLlmPorts(
     ) ||
     preset?.model ||
     'echo';
-  const presetCapabilities = preset?.defaultCapabilities ?? {};
+  const presetCapabilities = resolveModelTraits({ presetId: preset?.id, model });
   // Hosts that omit the window must not silently inherit the adapter default
   // (32_768): infer it from the model family / provider like every other host.
   const contextWindowTokens =

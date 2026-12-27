@@ -18,7 +18,16 @@ export const SKILL_OMISSION_REASONS = [
   "disabled",
   "duplicate",
   "empty_content",
+  "stage_mismatch",
 ] as const;
+
+/**
+ * Where a skill's text is used. `plan_draft` = the calls that write a plan;
+ * `tool_loop` = the agent turn loop. A skill without stages applies to both.
+ */
+export const SKILL_USE_STAGES = ["plan_draft", "tool_loop"] as const;
+
+export type SkillUseStage = (typeof SKILL_USE_STAGES)[number];
 
 export const SKILL_SELECTION_KINDS = [
   "required",

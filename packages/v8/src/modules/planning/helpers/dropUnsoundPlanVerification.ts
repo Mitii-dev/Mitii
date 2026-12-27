@@ -3,6 +3,7 @@ import type {
   PlanStep,
   PlanningParsedInput,
 } from "../contracts";
+import { demoteExternalRuntimeVerify } from "./demoteExternalRuntimeVerify";
 import { isHollowVerificationCommand } from "./hollowVerificationCommand";
 import { isNonTerminatingCommand } from "./nonTerminatingCommand";
 
@@ -16,8 +17,9 @@ const GENERATED_REPORT =
 
 /**
  * Drop verify commands that cannot prove this change: package-wide checks
- * that already fail on untouched files, and missing-report expectations that
- * sit after a declared command that writes that report.
+ * that already fail on untouched files, missing-report expectations that sit
+ * after a declared command that writes that report, and live browser/device
+ * suites when another runnable Verify check exists (moved to manual QA).
  */
 export function dropUnsoundPlanVerification(
   plan: PlanArtifact,
@@ -27,13 +29,14 @@ export function dropUnsoundPlanVerification(
   const dropTypecheck = leftoverPackageWideTypecheck(input, touched);
   const writers = collectReportWriters(plan, input);
   let seenWriter = false;
-  const phases = plan.phases.map((phase) => ({
-    ...phase,
-    steps: phase.steps.map((step) => {
+  const phases = plan.phases.map((phase) => {
+    const kept: PlanStep[] = [];
+    const emptied: PlanStep[] = [];
+    for (const step of phase.steps) {
       const command = step.verification?.trim();
       if (command && TEST_COMMAND.test(command)) seenWriter = true;
       if (command && writers.has(normalizeCommand(command))) seenWriter = true;
-      const rewritten = rewriteVerifyStep(step, {
+      let rewritten = rewriteVerifyStep(step, {
         dropTypecheck,
         dropMissingReport: seenWriter,
       });
@@ -43,11 +46,18 @@ export function dropUnsoundPlanVerification(
         (isHollowVerificationCommand(commandAfter) ||
           isNonTerminatingCommand(commandAfter))
       ) {
-        return stripVerifyCommand(rewritten);
+        rewritten = stripVerifyCommand(rewritten);
       }
-      return rewritten;
-    }),
-  }));
+      // A Verify row whose only command was removed has nothing left to run.
+      if (isVerifyPhase(phase) && command && !rewritten.verification?.trim()) {
+        emptied.push(rewritten);
+        continue;
+      }
+      kept.push(rewritten);
+    }
+    // A phase keeps at least one row; schema requires a non-empty step list.
+    return { ...phase, steps: kept.length > 0 ? kept : emptied.slice(0, 1) };
+  });
   const commands = plan.verification.commands.filter((command) => {
     if (isHollowVerificationCommand(command)) return false;
     if (isNonTerminatingCommand(command)) return false;
@@ -61,14 +71,18 @@ export function dropUnsoundPlanVerification(
     }
     return true;
   });
-  return {
-    ...plan,
-    phases,
-    verification: {
-      ...plan.verification,
-      commands,
+  return demoteExternalRuntimeVerify(
+    {
+      ...plan,
+      phases,
+      verification: {
+        ...plan.verification,
+        commands,
+      },
     },
-  };
+    input,
+    isVerifyPhase,
+  );
 }
 
 function rewriteVerifyStep(
@@ -92,6 +106,10 @@ function rewriteVerifyStep(
     };
   }
   return step;
+}
+
+function isVerifyPhase(phase: PlanArtifact["phases"][number]): boolean {
+  return phase.id === "phase-verify" || /^verify\b/i.test(phase.name.trim());
 }
 
 function stripVerifyCommand(step: PlanStep): PlanStep {

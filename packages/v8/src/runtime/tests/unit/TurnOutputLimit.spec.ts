@@ -9,6 +9,9 @@ import {
   resolveTurnOutputLimit,
 } from "../../helpers/turn/TurnOutputLimit";
 import { resolveToolLoopMaxOutputTokens } from "../../../modules/window-budget";
+import type { LlmPort } from "../../../modules/model-gateway";
+import { completeViaLlmPort } from "../../adapters/model/CompleteViaLlmPort";
+import { RUNTIME_REASON_CODES } from "../../constants";
 
 const budget = (window: number, reserve: number, used = 2_000) => ({
   contextWindowTokens: window,
@@ -91,5 +94,51 @@ describe("reasoning burn tracking", () => {
     expect(recovered).toEqual({ inputTokens: 40_000, reasoningBurn: false });
     expect(outputLimitField(budget(80_000, 8_000), recovered).maximumOutputTokens).toBe(8_000);
     expect(reasoningBurnNote(recovered)).toEqual([]);
+  });
+
+  it("flags a length stop whose answer is only reasoning standing in for content", () => {
+    const standIn = {
+      ...burn,
+      text: "Let me think about which file to edit first...",
+      reasonCodes: ["runtime_model_via_llm_port", RUNTIME_REASON_CODES.model_reasoning_as_answer],
+    };
+    expect(isReasoningBurn(standIn)).toBe(true);
+    expect(isReasoningBurn({ ...standIn, finishReason: "stop" })).toBe(false);
+    expect(
+      isReasoningBurn({ ...standIn, toolCalls: [{ callId: "c", toolId: "read_file", args: {} }] }),
+    ).toBe(false);
+    expect(isReasoningBurn({ ...standIn, reasonCodes: ["runtime_model_via_llm_port"] })).toBe(false);
+  });
+
+  it("regression: a thinking-only length stop through completeViaLlmPort widens the next turn", async () => {
+    const llm: LlmPort = {
+      id: "thinking-only",
+      capabilities: {
+        modelId: "thinking/test",
+        supportsStreaming: true,
+        supportsTools: true,
+        supportsParallelToolCalls: false,
+        supportsVision: false,
+        supportsStructuredOutput: false,
+        supportsReasoning: true,
+        supportsPromptCaching: false,
+        supportsEmbeddings: false,
+        contextWindowTokens: 80_000,
+        maximumOutputTokens: 8_000,
+      },
+      async *complete() {
+        yield { type: "reasoning_delta" as const, reasoning: "I should read the config first, then..." };
+        yield { type: "completed" as const, finishReason: "length" as const };
+      },
+    };
+    const response = await completeViaLlmPort(llm).complete({
+      messages: [{ role: "user", content: "add run profiles" }],
+      tools: [],
+    });
+    expect(response.text.length).toBeGreaterThan(0);
+    const lastTurn = nextLastTurn({}, response);
+    expect(lastTurn.reasoningBurn).toBe(true);
+    expect(reasoningBurnNote(lastTurn)).toEqual([{ role: "user", content: REASONING_BURN_NOTE }]);
+    expect(outputLimitField(budget(80_000, 8_000), lastTurn).maximumOutputTokens).toBeGreaterThan(8_000);
   });
 });

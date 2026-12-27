@@ -23,7 +23,7 @@ import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import { buildRuntimeUsageSketch } from "../usage/BuildRuntimeUsageSketch";
 import type { TaskList } from "../../../modules/task-list";
 import { finalizeCampaignSliceOnFinish } from "../task/FinalizeCampaignSliceOnFinish";
-import { resolveCampaignFinishStatus } from "../campaign/FinishTaskCampaign";
+import { resolveCampaignFinishStatus, resolveCloseoutVerifyVerdict } from "../campaign/FinishTaskCampaign";
 import { settleCampaignFinishStatus } from "../campaign/SettleCampaignFinishStatus";
 import { collectOpenTaskTitles } from "../campaign/CollectOpenTaskTitles";
 import { assembleCampaignEndingAnswer } from "../campaign/AssembleCampaignEndingAnswer";
@@ -515,7 +515,7 @@ export async function assembleRuntimeStartResult(input: {
     verifyNote,
   });
   const { leftoverAnswer, ...progressForResult } = progressFields;
-  const finalAnswer = assembleCampaignEndingAnswer({ answer: usedLlmSummary ? runSummary.mergedAnswer : mergeAnswerWithLeftover(trimmed, leftoverAnswer), status: settledFinishStatus, phaseStatus: through.store.getSlice<string>("phaseStatus"), phaseName: through.store.getSlice<{ activePhaseName?: string }>("campaignState")?.activePhaseName, taskList: through.store.getSlice("taskList"), changedFiles, verifyNote, remainingTitles: openTitles });
+  const finalAnswer = assembleCampaignEndingAnswer({ answer: usedLlmSummary ? runSummary.mergedAnswer : mergeAnswerWithLeftover(trimmed, leftoverAnswer), status: settledFinishStatus, phaseStatus: through.store.getSlice<string>("phaseStatus"), phaseName: through.store.getSlice<{ activePhaseName?: string }>("campaignState")?.activePhaseName, taskList: through.store.getSlice("taskList"), changedFiles, verifyNote, verifyVerdict: resolveCloseoutVerifyVerdict({ ...(agentEvidence ? { agentEvidence } : {}), ...(runnerStatus ? { runnerStatus } : {}) }), remainingTitles: openTitles });
 
   const memory = await assembleFinishMemoryCommit({
     mode,

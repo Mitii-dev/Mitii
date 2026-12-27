@@ -9,9 +9,10 @@ These are **bundled defaults** under `packages/sdk/skills/`. Edit them in place.
 | Skill | Conflict group | Primary intents |
 |---|---|---|
 | `spec-driven-development` | define | feature, scaffold, migrate, question |
-| `planning-visible` | planning | plan / visible execute (Artifact + small/medium/large depth) |
-| `agent-internal-planning` | planning | execute internal compact plan |
-| `agent-fast-track` | — | execute named-file Change then declared Verify |
+| `planning-visible` | planning | plan drafts only (Artifact + small/medium/large depth); `stages: [plan_draft]` |
+| `agent-internal-planning` | planning | internal compact plan drafts only; `stages: [plan_draft]` |
+| `agent-plan-execution` | — | execute turn loop with an attached plan phase pack; `stages: [tool_loop]` |
+| `agent-fast-track` | — | execute without a plan: understand, change, declared check, report; `stages: [tool_loop]` |
 | `incremental-implementation` | build | feature, refactor, migrate, scaffold |
 | `test-driven-development` | verify | test, bugfix, feature, refactor |
 | `debugging-and-error-recovery` | debug | bugfix, diagnose, trace |

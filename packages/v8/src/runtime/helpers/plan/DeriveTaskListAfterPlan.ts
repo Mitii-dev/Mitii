@@ -12,6 +12,7 @@ import {
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_TITLE_CHARS,
   DEFAULT_MAX_TASK_VERIFY_CHARS,
+  DEFAULT_MAX_TASK_WRITE_PATHS,
   TASK_LIST_SCHEMA_VERSION,
   taskListSchema,
   TaskListPipeline,
@@ -147,7 +148,7 @@ export function seedExecutionTaskListFromPlanArtifact(plan: PlanArtifact): {
       )
         .map((path) => path.replace(/\\/g, "/").trim())
         .filter((path) => path.length > 0)
-        .slice(0, DEFAULT_MAX_TASK_PATHS);
+        .slice(0, DEFAULT_MAX_TASK_WRITE_PATHS);
       const writeSet = new Set(write);
       const mustRead = (step.mustRead ?? [])
         .map((path) => path.replace(/\\/g, "/").trim())

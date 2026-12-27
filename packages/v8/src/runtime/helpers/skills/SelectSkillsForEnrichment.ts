@@ -129,6 +129,7 @@ export async function selectSkillsForEnrichment(params: {
       ...understandingSkillEvidence,
       paths: skillEvidencePaths,
     },
+    stage: "tool_loop",
   });
   selectedSkills = skillsResult.instructions.map((block) => ({
     id: block.id,

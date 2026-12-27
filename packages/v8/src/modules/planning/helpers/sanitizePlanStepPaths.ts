@@ -1,4 +1,6 @@
+import { normalizeRepoPathText } from "../../repository-state";
 import type { PlanStep } from "../contracts";
+import { PLAN_STEP_PATH_LIMITS } from "../rules";
 import { constraintExcludesSurface } from "./DiscoveryEvidenceReasons";
 
 export function planStepWritePaths(step: {
@@ -6,9 +8,9 @@ export function planStepWritePaths(step: {
   targetRefs: readonly string[];
 }): string[] {
   if (step.write !== undefined) {
-    return uniquePaths(step.write);
+    return uniquePlanStepPaths(step.write);
   }
-  return uniquePaths(step.targetRefs);
+  return uniquePlanStepPaths(step.targetRefs);
 }
 
 /**
@@ -24,7 +26,7 @@ export function sanitizePlanStepPaths(params: {
 }): PlanStep | undefined {
   const { step, constraints } = params;
   const allowed = (paths: readonly string[] | undefined) =>
-    uniquePaths(paths ?? []).filter(
+    uniquePlanStepPaths(paths ?? []).filter(
       (path) => !constraintExcludesSurface(constraints, path, step.intent),
     );
 
@@ -41,19 +43,23 @@ export function sanitizePlanStepPaths(params: {
 
   const writeSet = new Set(write);
   const scopeOnly = targetRefs.filter((path) => !writeSet.has(path));
-  const mustRead = uniquePaths([...mustReadIn, ...scopeOnly])
+  const mustRead = uniquePlanStepPaths([...mustReadIn, ...scopeOnly])
     .filter((path) => !writeSet.has(path))
-    .slice(0, 8);
+    .slice(0, PLAN_STEP_PATH_LIMITS.mustRead);
 
   if (params.changeLike && write.length === 0 && targetRefs.length === 0) {
     return undefined;
   }
 
+  // `write` keeps every path; splitOversizedWriteSteps enforces the per-step limit.
   const next: PlanStep = {
     ...step,
-    targetRefs: uniquePaths([...write, ...targetRefs]).slice(0, 32),
+    targetRefs: uniquePlanStepPaths([...write, ...targetRefs]).slice(
+      0,
+      PLAN_STEP_PATH_LIMITS.targetRefs,
+    ),
     ...(params.verifyPhase || writeExplicit || write.length > 0
-      ? { write: write.slice(0, 16) }
+      ? { write }
       : {}),
     ...(mustRead.length > 0 ? { mustRead } : { mustRead: undefined }),
   };
@@ -66,11 +72,12 @@ export function sanitizePlanStepPaths(params: {
   return next;
 }
 
-function uniquePaths(paths: readonly string[]): string[] {
+/** Repo-relative step paths without in-file locators (`#section`, `:12`), deduplicated. */
+export function uniquePlanStepPaths(paths: readonly string[]): string[] {
   return [
     ...new Set(
       paths
-        .map((path) => path.replace(/\\/g, "/").trim())
+        .map((path) => normalizeRepoPathText(path, { stripLocator: true }))
         .filter((path) => path.length > 0),
     ),
   ];

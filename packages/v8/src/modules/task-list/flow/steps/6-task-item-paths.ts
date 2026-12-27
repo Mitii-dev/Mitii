@@ -1,3 +1,4 @@
+import { normalizeRepoPathText } from "../../../repository-state";
 import type { TaskList } from "../../contracts";
 import {
   mutationsFromChangedPaths,
@@ -57,9 +58,10 @@ export function collectCompletedTaskPaths(taskList?: TaskList): string[] {
 /**
  * Normalize workspace-relative paths for checklist matching.
  * `src/a.ts` and `packages/mui-builder/src/a.ts` compare equal via suffix.
+ * In-file locators (`README.md#Run`, `src/a.ts:12`) name the same file.
  */
 export function normalizeTaskPath(path: string): string {
-  return path.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+  return normalizeRepoPathText(path, { stripLocator: true });
 }
 
 /**

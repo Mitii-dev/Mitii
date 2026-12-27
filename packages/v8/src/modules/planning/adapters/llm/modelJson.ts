@@ -56,6 +56,25 @@ export async function collectCompletionTextAllowPartial(params: {
   return { text, truncated };
 }
 
+/**
+ * Plan JSON from assistant content only. Reasoning text is never a plan, so
+ * an empty or failed answer yields undefined instead of throwing.
+ */
+export async function collectPlanJson(
+  llm: LlmPort,
+  request: ModelRequest,
+): Promise<{ text: string; truncated: boolean } | undefined> {
+  try {
+    return await collectCompletionTextAllowPartial({
+      llm,
+      request,
+      contentOnly: true,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 export function parseLastJsonObject(text: string): unknown {
   const objects = extractJsonObjects(text);
   let lastError: unknown;

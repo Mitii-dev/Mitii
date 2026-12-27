@@ -229,4 +229,89 @@ describe("dropUnsoundPlanVerification", () => {
         ?.verification,
     ).toBeUndefined();
   });
+
+  it("drops a Verify row whose only command was removed", () => {
+    const base = plan();
+    const next = dropUnsoundPlanVerification(
+      {
+        ...base,
+        phases: base.phases.map((phase) =>
+          phase.id === "phase-verify"
+            ? {
+                ...phase,
+                steps: [
+                  ...phase.steps,
+                  {
+                    id: "verify-dev",
+                    intent: "Start dev server",
+                    targetRefs: ["package.json"],
+                    actionSummary: "Run the dev server",
+                    expectedOutcome: "Server up",
+                    verification: "npm run dev",
+                    riskLevel: "low" as const,
+                  },
+                ],
+              }
+            : phase,
+        ),
+      },
+      input(),
+    );
+    const ids = next.phases[1]?.steps.map((step) => step.id) ?? [];
+    expect(ids).not.toContain("verify-dev");
+    expect(ids).toContain("verify-unit");
+  });
+
+  it("keeps one Verify row when every command was removed", () => {
+    const base = plan();
+    const next = dropUnsoundPlanVerification(
+      {
+        ...base,
+        phases: base.phases.map((phase) =>
+          phase.id === "phase-verify"
+            ? {
+                ...phase,
+                steps: [
+                  {
+                    id: "verify-list",
+                    intent: "List scripts",
+                    targetRefs: ["package.json"],
+                    actionSummary: "List scripts",
+                    expectedOutcome: "Scripts listed",
+                    verification: "npm run",
+                    riskLevel: "low" as const,
+                  },
+                ],
+              }
+            : phase,
+        ),
+      },
+      input(),
+    );
+    const steps = next.phases[1]?.steps ?? [];
+    expect(steps.map((step) => step.id)).toEqual(["verify-list"]);
+    expect(steps[0]?.verification).toBeUndefined();
+  });
+
+  it("does not drop non-Verify rows whose command was removed", () => {
+    const base = plan();
+    const next = dropUnsoundPlanVerification(
+      {
+        ...base,
+        phases: base.phases.map((phase) =>
+          phase.id === "phase-change"
+            ? {
+                ...phase,
+                steps: phase.steps.map((step) => ({
+                  ...step,
+                  verification: "npm run",
+                })),
+              }
+            : phase,
+        ),
+      },
+      input(),
+    );
+    expect(next.phases[0]?.steps.map((step) => step.id)).toEqual(["change-1"]);
+  });
 });

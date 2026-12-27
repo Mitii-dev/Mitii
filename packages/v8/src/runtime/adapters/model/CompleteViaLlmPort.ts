@@ -12,6 +12,7 @@ import type {
   RuntimeModelUsage,
   RuntimeToolCall,
 } from "../../ports/RuntimeModelPort";
+import { RUNTIME_REASON_CODES } from "../../constants";
 import { PHASE_OUTCOME_TOOL_DEFINITION } from "../../tools/PhaseOutcomeTool";
 import { REVISE_TASK_SIZE_TOOL_DEFINITION } from "../../tools/ReviseTaskSizeTool";
 
@@ -127,7 +128,7 @@ export function completeViaLlmPort(
       let answer = trimmedText;
       if (!answer && trimmedReasoning) {
         answer = trimmedReasoning;
-        reasonCodes.push("runtime_model_reasoning_as_answer");
+        reasonCodes.push(RUNTIME_REASON_CODES.model_reasoning_as_answer);
       }
       if (!answer) {
         reasonCodes.push("runtime_model_empty_answer");

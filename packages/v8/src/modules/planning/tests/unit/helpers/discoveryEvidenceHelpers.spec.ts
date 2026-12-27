@@ -202,7 +202,7 @@ describe("discovery evidence helpers", () => {
   });
 
   it("prefers declared scripts and revises grounded dimensions", () => {
-    const commands = preferDeclaredVerificationCommands(["pnpm --dir src test"], {
+    const nestedBrief = (extra: Array<{ path: string; reason: string }>) => ({
       schemaVersion: PLANNING_SCHEMA_VERSION,
       objective: "Add tests",
       filesRead: [
@@ -211,15 +211,23 @@ describe("discovery evidence helpers", () => {
           reason: "discovery_tool_read",
           excerpt: `{ "scripts": { "test": "vitest run" } }`,
         },
+        ...extra,
       ],
       targets: [],
       proposedChangeSurfaces: [],
       discoveredConstraints: [],
       verificationHints: [],
       openQuestions: [],
-      confidence: "medium",
+      confidence: "medium" as const,
     });
+    const commands = preferDeclaredVerificationCommands(
+      ["pnpm --dir src test"],
+      nestedBrief([{ path: "pnpm-lock.yaml", reason: "discovery_root_peek" }]),
+    );
     expect(commands).toContain("pnpm --dir src test");
+    expect(
+      preferDeclaredVerificationCommands(["pnpm --dir src test"], nestedBrief([])),
+    ).toContain("npm --prefix src run test");
 
     const npmCommands = preferDeclaredVerificationCommands([], {
       schemaVersion: PLANNING_SCHEMA_VERSION,

@@ -123,10 +123,17 @@ not the full handoff history.
   (`RunCreatedPaths`, `ObserveWorkspaceRoot`) and anything beneath them may be
   deleted without asking. Nested files a command writes under an existing
   directory count as run-created when they were born after the run started.
-- **Environment refusals.** A failed command whose output carries an OS
-  refusal line is recorded as `environmentDenied`; a verify row then rejects
-  with `outcome_rejected_environment_limited`, directing the agent to report
+- **Environment refusals.** A failed command (non-zero or no exit status)
+  whose output matches the verification module's
+  `ENVIRONMENT_FAILURE_SIGNATURES` (OS permission, sandbox, missing program,
+  unreachable local service, browser or device runtime that would not start)
+  is recorded as `environmentDenied`; a verify row then rejects with
+  `outcome_rejected_environment_limited`, directing the agent to report
   `blocked` rather than retry variants.
+- **Missing verify evidence names every command.** `outcome_rejected_verify_missing`
+  guidance names the active row's command and every other runnable command the
+  phase declares that has no passing run yet, each with its expected exit and
+  output. Prose `Check: …` text is never presented as a command.
 - **Commands stopped at their limit.** A command that produced no exit status
   is still recorded (`exitCode: null`); a verify row whose own command did
   that rejects with `outcome_rejected_verify_timed_out`, directing the agent to
@@ -150,7 +157,21 @@ not the full handoff history.
   command that missed its expected result stamps `checks_failed`. Finish does
   not re-run plan commands. With no plan, a failed recorded verify-shaped
   command such as `pnpm typecheck` still blocks `verified_success`. Diagnostics
-  and diff remain the pipeline checks.
+  and diff remain the pipeline checks. A declared command whose latest run the
+  environment refused scores as unavailable, not failed
+  (`agentVerifyEnvironmentLimited`), and stamps `checks_unavailable` with the
+  warning `verify_environment_limited`.
+- **Honest closeout.** The campaign ending says `Verified:` only for a recorded
+  pass, `Not verified: <cmd> could not run here (environment)` for an
+  environment-limited run, `Verification failed: <cmd>` for a failed check, and
+  `Not verified this run.` otherwise. Changed files past the first eight are
+  counted (`and N more`). Open titles include blocked rows with their blocker.
+- **Focus paths.** Orient takes a path from the ask when it names a file
+  (letter-led extension), is marked (`@`, `./`, trailing `/`), nests at least
+  three segments, or matches a catalog project / test root / pinned path. Prose
+  pairs such as `pass/fail` and abbreviations such as `e.g.` are not focus.
+- **Execute pack.** The pack lists MCP capabilities only; execute-time skills
+  come from enrichment, so plan-time skill ids are not repeated there.
 - **Cached reads are inspection.** A read answered from the tool cache still
   records the path as read for the active task row.
 - **Stopping during an approved call.** If the host aborts while the approved

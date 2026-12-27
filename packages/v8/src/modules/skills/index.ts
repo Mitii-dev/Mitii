@@ -16,10 +16,12 @@ export {
   SKILLS_STAGES,
   MAX_REQUIRED_SKILLS,
   MAX_PREFERRED_SKILLS,
+  SKILL_USE_STAGES,
 } from "./constants";
 export type {
   SkillReasonCodeConst,
   SkillsStageName,
+  SkillUseStage,
 } from "./constants";
 
 export {

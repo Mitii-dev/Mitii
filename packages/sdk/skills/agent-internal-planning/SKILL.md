@@ -9,6 +9,7 @@ sizeClass: M
 priority: 210
 conflictGroup: planning
 alwaysApply: false
+stages: [plan_draft]
 enabled: true
 when: [Agent execute needs an internal plan, The change surface must be sealed before mutation]
 instruction: Draft a compact internal plan from discovery evidence. Use the same artifact fields as a visible plan, with a short step list. Verify with declared repo commands. Do not write a review essay.

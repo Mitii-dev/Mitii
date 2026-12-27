@@ -87,6 +87,7 @@ export function formatCampaignEnding(input: {
   complete?: boolean;
   changedFiles?: readonly string[];
   verifyNote?: string;
+  verifyVerdict?: CloseoutVerifyVerdict;
   remainingTitles?: readonly string[];
 }): string | undefined {
   if (input.phaseStatus === "paused") {
@@ -113,16 +114,68 @@ export function formatCampaignEnding(input: {
     const files = (input.changedFiles ?? [])
       .map((path) => path.trim())
       .filter((path) => path.length > 0 && !path.startsWith(".mitii"));
+    const more =
+      files.length > CLOSEOUT_FILE_LIMIT
+        ? ` and ${files.length - CLOSEOUT_FILE_LIMIT} more`
+        : "";
     const changed =
       files.length > 0
-        ? `Changed ${files.slice(0, 8).join(", ")}.`
+        ? `Changed ${files.slice(0, CLOSEOUT_FILE_LIMIT).join(", ")}${more}.`
         : "Campaign complete.";
-    const verified = input.verifyNote?.trim()
-      ? ` Verified: ${input.verifyNote.trim()}.`
-      : " Verification recorded from the run evidence.";
-    return `${changed}${verified}`;
+    return `${changed}${verifiedSentence(input.verifyVerdict, input.verifyNote)}`;
   }
   return undefined;
+}
+
+const CLOSEOUT_FILE_LIMIT = 8;
+
+export type CloseoutVerifyVerdict = {
+  outcome: "passed" | "failed" | "environment_limited" | "unverified";
+  command?: string;
+};
+
+/** Closeout verdict from the finish evidence; only a recorded pass says Verified. */
+export function resolveCloseoutVerifyVerdict(input: {
+  agentEvidence?: { outcome: string; command?: string };
+  runnerStatus?: string;
+}): CloseoutVerifyVerdict {
+  const command = input.agentEvidence?.command?.trim();
+  const withCommand = command ? { command } : {};
+  const agent = input.agentEvidence?.outcome;
+  if (agent === "failed" || input.runnerStatus === "failed") {
+    return { outcome: "failed", ...withCommand };
+  }
+  if (agent === "could_not_run") {
+    return { outcome: "environment_limited", ...withCommand };
+  }
+  if (agent === "passed" || input.runnerStatus === "passed") {
+    return { outcome: "passed", ...withCommand };
+  }
+  return { outcome: "unverified", ...withCommand };
+}
+
+function verifiedSentence(
+  verdict: CloseoutVerifyVerdict | undefined,
+  note: string | undefined,
+): string {
+  const trimmedNote = note?.trim();
+  const command = verdict?.command ? `\`${verdict.command}\`` : "";
+  switch (verdict?.outcome) {
+    case undefined:
+      return trimmedNote
+        ? ` Verified: ${trimmedNote}.`
+        : " Verification recorded from the run evidence.";
+    case "passed":
+      return ` Verified: ${trimmedNote || command || "checks passed"}.`;
+    case "environment_limited":
+      return command
+        ? ` Not verified: ${command} could not run here (environment).`
+        : " Not verified: the check could not run here (environment).";
+    case "failed":
+      return command ? ` Verification failed: ${command}.` : " Verification failed.";
+    case "unverified":
+      return " Not verified this run.";
+  }
 }
 
 /** Append the campaign ending that matches the finish state. */

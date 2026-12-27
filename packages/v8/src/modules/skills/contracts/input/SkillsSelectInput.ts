@@ -4,7 +4,11 @@ import { executionRouteSchema } from "../../../decision-policy";
 import { agentModeSchema } from "../../../request-intake";
 
 import { SKILLS_SCHEMA_VERSION } from "../../constants";
-import { MAX_PREFERRED_SKILLS, MAX_REQUIRED_SKILLS } from "../../constants";
+import {
+  MAX_PREFERRED_SKILLS,
+  MAX_REQUIRED_SKILLS,
+  SKILL_USE_STAGES,
+} from "../../constants";
 import {
   DEFAULT_MAX_SKILLS,
   DEFAULT_SKILLS_BUDGET_TOKENS,
@@ -94,6 +98,11 @@ export const skillsSelectInputSchema = z
      * Does not change L2 body selection. Default false (30k-friendly).
      */
     includeCatalogL1: z.boolean().default(false),
+    /**
+     * Stage the selected text is for. Skills declaring other stages are
+     * omitted, required ones included. Unset = no stage filter.
+     */
+    stage: z.enum(SKILL_USE_STAGES).optional(),
   })
   .strict();
 

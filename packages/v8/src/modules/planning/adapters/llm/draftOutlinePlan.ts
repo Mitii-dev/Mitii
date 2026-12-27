@@ -4,7 +4,9 @@ import {
   type ModelRequest,
 } from "../../../model-gateway";
 import type { DiscoveryBrief, DiscoveredPlanDraft, PlanningParsedInput } from "../../contracts";
-import { collectCompletionTextAllowPartial, parseDraftJson } from "./modelJson";
+import { PLAN_JSON_REASONING } from "../../defaults";
+import { PLAN_STEP_PATH_LIMITS } from "../../rules";
+import { collectPlanJson, parseDraftJson } from "./modelJson";
 import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
 import { isNonTerminatingCommand } from "../../helpers/nonTerminatingCommand";
 
@@ -36,23 +38,14 @@ export async function draftOutlinePlan(params: {
     maximumOutputTokens: 4_000,
     stream: false,
     toolChoice: "none",
+    reasoning: PLAN_JSON_REASONING,
   }) as ModelRequest;
 
-  let collected: { text: string; truncated: boolean };
-  try {
-    collected = await collectCompletionTextAllowPartial({
-      llm: params.llm,
-      request,
-    });
-    if (collected.truncated || !collected.text) {
-      collected = await collectCompletionTextAllowPartial({
-        llm: params.llm,
-        request,
-      });
-    }
-  } catch {
-    return undefined;
+  let collected = await collectPlanJson(params.llm, request);
+  if (!collected || collected.truncated || !collected.text) {
+    collected = await collectPlanJson(params.llm, request);
   }
+  if (!collected?.text) return undefined;
   try {
     const raw = parseDraftJson(collected.text) as {
       objective?: string;
@@ -65,7 +58,9 @@ export async function draftOutlinePlan(params: {
     );
     const steps = (raw.phases ?? []).flatMap((phase) => {
       const verify = /verify/i.test(phase.name ?? "");
-      const files = (phase.files ?? []).filter(Boolean).slice(0, 16);
+      const files = (phase.files ?? [])
+        .filter(Boolean)
+        .slice(0, PLAN_STEP_PATH_LIMITS.draftPaths);
       if (files.length === 0) return [];
       const label = outlinePhaseLabel(phase.name, verify);
       if (!verify) changeIndex += 1;

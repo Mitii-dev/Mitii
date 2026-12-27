@@ -39,6 +39,23 @@ describe("sanitizePlanStepPaths", () => {
     );
   });
 
+  it("strips in-file locators from step paths and collapses duplicates", () => {
+    const sanitized = sanitizePlanStepPaths({
+      step: step({
+        intent: "Add profile scripts",
+        targetRefs: ["package.json#scripts", "src/a.ts:12", "src/a.ts"],
+        write: ["package.json#scripts", "package.json", "src/a.ts:12:3"],
+        mustRead: ["README.md#Run"],
+      }),
+      constraints: [],
+      changeLike: true,
+      verifyPhase: false,
+    });
+    expect(sanitized?.write).toEqual(["package.json", "src/a.ts"]);
+    expect(sanitized?.targetRefs).toEqual(["package.json", "src/a.ts"]);
+    expect(sanitized?.mustRead).toEqual(["README.md"]);
+  });
+
   it("drops a Change step when every path is excluded", () => {
     expect(
       sanitizePlanStepPaths({

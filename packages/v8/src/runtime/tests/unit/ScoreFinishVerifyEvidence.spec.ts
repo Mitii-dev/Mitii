@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { PLANNING_SCHEMA_VERSION, type PlanArtifact } from "../../../modules/planning";
 import { resolveFinishAgentEvidence } from "../../helpers/task/ResolveFinishAgentEvidence";
-import { scoreFinishVerifyEvidence } from "../../helpers/task/ScoreFinishVerifyEvidence";
+import {
+  finishAgentVerifyFlags,
+  scoreFinishVerifyEvidence,
+} from "../../helpers/task/ScoreFinishVerifyEvidence";
 
 function planWithVerify(step: PlanArtifact["phases"][number]["steps"][number]): PlanArtifact {
   return {
@@ -73,7 +76,7 @@ describe("scoreFinishVerifyEvidence", () => {
       }),
       journal: [run(["npm", "test"], 1, "1 failed")],
     });
-    expect(score).toEqual({ failed: false, unavailable: false });
+    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
   });
 
   it("fails finish when a declared smoke command exits 1", () => {
@@ -106,7 +109,7 @@ describe("scoreFinishVerifyEvidence", () => {
       }),
       journal: [],
     });
-    expect(score).toEqual({ failed: false, unavailable: true });
+    expect(score).toEqual({ failed: false, unavailable: true, passed: false });
   });
 
   it("blocks a no-plan finish when typecheck failed", () => {
@@ -136,7 +139,7 @@ describe("scoreFinishVerifyEvidence", () => {
       journal: [leftover, leftover],
       changedFiles: ["scripts/runProfile.ts"],
     });
-    expect(score).toEqual({ failed: false, unavailable: false });
+    expect(score).toEqual({ failed: false, unavailable: false, passed: false });
   });
 
   it("fails finish when a declared typecheck reports a new error in a changed file", () => {
@@ -195,7 +198,7 @@ describe("scoreFinishVerifyEvidence", () => {
         },
       ],
     });
-    expect(score).toEqual({ failed: false, unavailable: false });
+    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
   });
 
   it("fails when a truncated hint misses expectOutput and no excerpt carries the substring", () => {
@@ -259,7 +262,7 @@ describe("scoreFinishVerifyEvidence", () => {
         },
       ],
     });
-    expect(score).toEqual({ failed: false, unavailable: false });
+    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
   });
 
   it("does not score a later npm run script as a declared npm run listing", () => {
@@ -302,7 +305,102 @@ describe("scoreFinishVerifyEvidence", () => {
         },
       ],
     });
-    expect(score).toEqual({ failed: false, unavailable: false });
+    expect(score).toEqual({ failed: false, unavailable: false, passed: true });
+  });
+
+  it("passes only when every declared command met its expectation", () => {
+    const plan = planWithVerify({
+      id: "verify-tsc",
+      intent: "Typecheck",
+      targetRefs: ["tsconfig.json"],
+      actionSummary: "Compile",
+      expectedOutcome: "Clean",
+      verification: "npx tsc --noEmit",
+      expectedExit: 0,
+      riskLevel: "low",
+    });
+    plan.verification.commands = ["pnpm test:unit"];
+    const partial = scoreFinishVerifyEvidence({
+      plan,
+      journal: [run(["npx", "tsc", "--noEmit"], 0, "ok")],
+    });
+    expect(partial).toEqual({ failed: false, unavailable: true, passed: false });
+    expect(finishAgentVerifyFlags(partial)).toEqual({
+      agentVerifyUnavailable: true,
+    });
+
+    const all = scoreFinishVerifyEvidence({
+      plan,
+      journal: [
+        run(["npx", "tsc", "--noEmit"], 0, "ok"),
+        run(["pnpm", "test:unit"], 0, "12 passed"),
+      ],
+    });
+    expect(finishAgentVerifyFlags(all)).toEqual({ agentVerifyPassed: true });
+  });
+
+  it("scores an environment-refused declared command as unavailable, not failed", () => {
+    const plan = planWithVerify({
+      id: "verify-desktop",
+      intent: "Run desktop suite",
+      targetRefs: ["package.json"],
+      actionSummary: "Run desktop suite",
+      expectedOutcome: "Suite passes",
+      verification: "npm run desktop:test",
+      riskLevel: "low",
+    });
+    const journal = [
+      {
+        toolId: "run_readonly_command",
+        status: "succeeded",
+        outputPreview: productionPreview(["npm", "run", "desktop:test"], 1, "WARN webdriver"),
+        outputExcerpt:
+          "WARN webdriver: WebDriverError: session not created: Chrome instance exited.",
+        exitCode: 1,
+      },
+    ];
+    const score = scoreFinishVerifyEvidence({ plan, journal });
+    expect(score).toMatchObject({
+      failed: false,
+      unavailable: true,
+      passed: false,
+      environmentLimitedCommand: "npm run desktop:test",
+    });
+    expect(finishAgentVerifyFlags(score)).toEqual({
+      agentVerifyUnavailable: true,
+      agentVerifyEnvironmentLimited: true,
+    });
+    expect(resolveFinishAgentEvidence({ journal, plan })).toMatchObject({
+      outcome: "could_not_run",
+      command: "npm run desktop:test",
+    });
+  });
+
+  it("still fails a declared command that failed on its own logic", () => {
+    const plan = planWithVerify({
+      id: "verify-unit",
+      intent: "Unit tests",
+      targetRefs: ["package.json"],
+      actionSummary: "Run unit tests",
+      expectedOutcome: "Pass",
+      verification: "npm test",
+      riskLevel: "low",
+    });
+    const score = scoreFinishVerifyEvidence({
+      plan,
+      journal: [run(["npm", "test"], 1, "1 failing\nAssertionError: 1 !== 2")],
+    });
+    expect(score.failed).toBe(true);
+    expect(score.environmentLimitedCommand).toBeUndefined();
+    expect(finishAgentVerifyFlags(score)).toEqual({ agentVerifyFailed: true });
+  });
+
+  it("never reports passed without declared commands", () => {
+    const score = scoreFinishVerifyEvidence({
+      journal: [run(["pnpm", "test"], 0, "ok")],
+    });
+    expect(score.passed).toBeUndefined();
+    expect(finishAgentVerifyFlags(score)).toEqual({});
   });
 
   it("does not let an undeclared expected-fail probe own finish evidence", () => {

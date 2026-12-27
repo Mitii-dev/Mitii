@@ -2,6 +2,7 @@ import type { TaskList } from "../../../modules/task-list";
 import {
   appendCampaignEnding,
   finishTaskCampaign,
+  type CloseoutVerifyVerdict,
 } from "./FinishTaskCampaign";
 import { findBlockedTask } from "./CollectOpenTaskTitles";
 
@@ -14,6 +15,7 @@ export function assembleCampaignEndingAnswer(input: {
   completeList?: TaskList;
   changedFiles?: readonly string[];
   verifyNote?: string;
+  verifyVerdict?: CloseoutVerifyVerdict;
   remainingTitles?: readonly string[];
 }): string | undefined {
   const blockedItem = findBlockedTask(input.taskList);
@@ -27,6 +29,7 @@ export function assembleCampaignEndingAnswer(input: {
     complete: finishTaskCampaign(input.completeList ?? input.taskList).complete,
     changedFiles: input.changedFiles,
     verifyNote: input.verifyNote,
+    ...(input.verifyVerdict ? { verifyVerdict: input.verifyVerdict } : {}),
     remainingTitles: input.remainingTitles,
   });
 }

@@ -14,7 +14,7 @@ import type {
 } from "../contracts";
 import { DEFAULT_MAX_STEPS_PER_PHASE } from "../defaults";
 import { filterBuildEvidenceToAskScope } from "./evidenceScope";
-import { PLANNING_WORKING_SET_POLICY } from "../rules";
+import { PLAN_STEP_PATH_LIMITS, PLANNING_WORKING_SET_POLICY } from "../rules";
 import {
   remapPathThroughScaffoldMapping,
   resolveScaffoldPackageMapping,
@@ -46,6 +46,7 @@ import { sanitizePlanStepPaths } from "./sanitizePlanStepPaths";
 import { stripCappedDiscoveryWrites } from "./stripCappedDiscoveryWrites";
 import { askNamedAllowlistPaths } from "./askNamedAllowlistPaths";
 import { dropEmptyPlanPhases } from "./dropEmptyPlanPhases";
+import { splitOversizedWriteSteps } from "./splitOversizedWriteSteps";
 
 /**
  * Apply a `discover_and_plan` model draft onto the deterministic discovery
@@ -225,7 +226,9 @@ export function applyDiscoveredPlanDraft(params: {
     delete applied.rollback;
   }
 
-  applied = dropEmptyPlanPhases(applied);
+  applied = dropEmptyPlanPhases(
+    splitOversizedWriteSteps(applied, { overflowPhases: true }),
+  );
 
   return attachPlanEvidenceFindings(
     attachStepSymbols(
@@ -390,9 +393,15 @@ function groupByPhase(
     if (isDiscoveryEvidenceOnlyDraft(step, input.query)) {
       continue;
     }
+    // Write and scope lists keep every allowed path; steps split later.
     const targetRefs = filterTargetRefs(step.targetRefs, allowlist, input);
     const write = filterTargetRefs(step.write ?? [], allowlist, input);
-    const mustRead = filterTargetRefs(step.mustRead ?? [], allowlist, input);
+    const mustRead = filterTargetRefs(
+      step.mustRead ?? [],
+      allowlist,
+      input,
+      PLAN_STEP_PATH_LIMITS.mustRead,
+    );
     const entry: DiscoveredPlanStep = {
       phaseHint: step.phaseHint,
       intent: step.intent.trim(),
@@ -492,6 +501,7 @@ function filterTargetRefs(
   targetRefs: readonly string[],
   allowlist: readonly string[],
   input?: PlanningParsedInput,
+  limit?: number,
 ): string[] {
   const mapping = input ? resolveScaffoldMappingForInput(input) : undefined;
   const normalized = targetRefs
@@ -500,14 +510,14 @@ function filterTargetRefs(
     .map((path) =>
       mapping ? remapPathThroughScaffoldMapping(path, mapping) : path,
     );
-  if (allowlist.length === 0) {
-    return uniqueStrings(normalized).slice(0, 8);
-  }
-  return uniqueStrings(
-    normalized.filter((targetRef) =>
-      allowlist.some((allowed) => pathOverlaps(targetRef, allowed)),
-    ),
-  ).slice(0, 8);
+  const kept = uniqueStrings(
+    allowlist.length === 0
+      ? normalized
+      : normalized.filter((targetRef) =>
+          allowlist.some((allowed) => pathOverlaps(targetRef, allowed)),
+        ),
+  );
+  return limit === undefined ? kept : kept.slice(0, limit);
 }
 
 function resolveScaffoldMappingForInput(input: PlanningParsedInput) {
@@ -545,7 +555,7 @@ function pathOverlaps(a: string, b: string): boolean {
 }
 
 function normalizePath(value: string): string {
-  return normalizeRepoPathText(value, { stripAtPrefix: true });
+  return normalizeRepoPathText(value, { stripAtPrefix: true, stripLocator: true });
 }
 
 function uniqueStrings(values: readonly string[]): string[] {

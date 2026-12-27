@@ -2,6 +2,7 @@ import { isAnswerRoute } from "../../../decision-policy";
 import { DEFAULT_CHARACTERS_PER_TOKEN } from "../../defaults";
 import type { SkillIndexEntry, SkillsSelectParsedInput } from "../../contracts";
 import type { SkillSimilarityPort } from "../../ports/SkillSimilarityPort";
+import { skillAppliesAtStage } from "../../helpers/skillStage";
 import { SKILLS_THRESHOLDS } from "../../rules";
 import type { SKILL_SELECTION_KINDS } from "../../constants";
 
@@ -40,7 +41,10 @@ export async function matchSkills(params: {
   let nonMatchedCount = 0;
 
   for (const skill of catalog) {
-    if (!isPathGateSatisfied(skill, input)) {
+    if (
+      !skillAppliesAtStage(skill, input.stage) ||
+      !isPathGateSatisfied(skill, input)
+    ) {
       nonMatchedCount += 1;
       continue;
     }

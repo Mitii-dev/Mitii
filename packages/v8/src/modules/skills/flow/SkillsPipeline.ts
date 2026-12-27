@@ -134,6 +134,7 @@ export class SkillsPipeline {
     const required = resolveRequiredSkills({
       catalog,
       requiredSkillIds: parsed.requiredSkillIds,
+      stage: parsed.stage,
     });
     if (required.resolvedIds.length > 0) {
       reasonCodes.push(SKILL_REASON.required);
@@ -164,6 +165,7 @@ export class SkillsPipeline {
     const preferred = resolvePreferredSkills({
       catalog,
       preferredSkillIds: parsed.preferredSkillIds,
+      stage: parsed.stage,
     });
     if (preferred.resolvedIds.length > 0) {
       reasonCodes.push(SKILL_REASON.preferred);

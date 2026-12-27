@@ -100,6 +100,7 @@ export function enrichContext(
         taskSize: ctx.store.getSlice<TaskSizeState>("taskSize")?.band,
         route: decision?.route,
         planningDepth: decision?.planningDepth,
+        planAttached: Boolean(phasePack),
       }),
     ]),
   ];
@@ -249,6 +250,7 @@ export async function enrichContextWithRetrieval(
         taskSize: ctx.store.getSlice<TaskSizeState>("taskSize")?.band,
         route: decision?.route,
         planningDepth: decision?.planningDepth,
+        planAttached: Boolean(phasePack),
       }),
     ]),
   ];

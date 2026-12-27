@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  AGENT_PLAN_EXECUTION_SKILL_ID,
   PLANNING_VISIBLE_SKILL_ID,
   resolvePreferredSkillIdsForRun,
   selectSkillsForEnrichment,
@@ -42,6 +43,22 @@ describe("skills helpers", () => {
     ).toEqual(["agent-internal-planning"]);
     expect(
       resolvePreferredSkillIdsForRun({ taskSize: "large", route: "plan" }),
+    ).toEqual([PLANNING_VISIBLE_SKILL_ID]);
+  });
+
+  it("prefers agent-plan-execution on execute when a plan phase is attached", () => {
+    for (const planningDepth of ["visible", "internal", "none"]) {
+      expect(
+        resolvePreferredSkillIdsForRun({
+          taskSize: "medium",
+          route: "execute",
+          planningDepth,
+          planAttached: true,
+        }),
+      ).toEqual([AGENT_PLAN_EXECUTION_SKILL_ID]);
+    }
+    expect(
+      resolvePreferredSkillIdsForRun({ taskSize: "large", route: "plan", planAttached: true }),
     ).toEqual([PLANNING_VISIBLE_SKILL_ID]);
   });
 

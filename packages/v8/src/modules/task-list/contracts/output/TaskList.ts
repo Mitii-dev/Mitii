@@ -15,6 +15,7 @@ import {
   DEFAULT_MAX_TASK_PATHS,
   DEFAULT_MAX_TASK_TITLE_CHARS,
   DEFAULT_MAX_TASK_VERIFY_CHARS,
+  DEFAULT_MAX_TASK_WRITE_PATHS,
   MAX_TASKS_CAP,
 } from "../../defaults";
 
@@ -45,7 +46,7 @@ export const taskItemSchema = z
     /** Optional plan step/phase id this task was derived from. */
     sourceRef: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS).optional(),
     /** Files this row must mutate to settle. From plan step.write (or targetRefs − mustRead). */
-    write: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_PATHS).optional(),
+    write: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_WRITE_PATHS).optional(),
     /** Files to load before writing — never settlement blockers. */
     mustRead: z.array(taskItemPathSchema).max(DEFAULT_MAX_TASK_PATHS).optional(),
     /** Files likely to break after the write. Filled from hop-1 dependents. */

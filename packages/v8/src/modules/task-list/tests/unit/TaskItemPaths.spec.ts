@@ -45,6 +45,24 @@ describe("taskPathsMatch", () => {
 });
 
 describe("itemWriteTargetsMatchChangedFiles", () => {
+  it("settles a write target carrying an in-file locator once the file changes", () => {
+    expect(
+      itemWriteTargetsMatchChangedFiles(
+        { title: "Document profiles", write: ["README.md#Run"] },
+        ["README.md"],
+      ),
+    ).toBe(true);
+    expect(
+      itemWriteTargetsMatchChangedFiles(
+        { title: "Fix handler", write: ["src/a.ts:12-20"] },
+        ["src/a.ts"],
+      ),
+    ).toBe(true);
+    expect(
+      taskItemPaths({ title: "x", write: ["src/a.ts:12", "src/a.ts", "README.md#Run"] }),
+    ).toEqual(["src/a.ts", "README.md"]);
+  });
+
   it("matches only the explicit write target, not sibling package files", () => {
     expect(
       itemWriteTargetsMatchChangedFiles(
