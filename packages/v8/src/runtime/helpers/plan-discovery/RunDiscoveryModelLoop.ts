@@ -28,6 +28,7 @@ import {
 } from "./scoreDiscoveryLoopProgress";
 import { discoveryCoverageIncomplete } from "./DiscoveryCoverage";
 import {
+  advanceStableReady,
   decideDiscoveryDigAction,
   isDiscoveryDigFloorMet,
   renderDiscoveryDigNudge,
@@ -35,6 +36,7 @@ import {
   resolveKeepDiggingSafetyLimits,
   type DigTaskSize,
   type DiscoveryLlmProgress,
+  type StableReadyTracker,
 } from "./DiscoveryDigPolicy";
 import { allowsDiscoveryDryRunChecks } from "./BuildReadonlyDiscoveryGrant";
 import {
@@ -210,6 +212,7 @@ export async function runDiscoveryModelLoop(
   let lastProgress: DiscoveryLlmProgress | undefined;
   let lastGaps: string[] = [];
   let lastScoredEvidenceKey: string | undefined;
+  let stableReady: StableReadyTracker = { turns: 0 };
   /** Same coverage as the last score → same verdict; skip the model call. */
   const scoreIfEvidenceChanged = async () => {
     const key = discoveryEvidenceKey(observation);
@@ -293,6 +296,7 @@ export async function runDiscoveryModelLoop(
       if (scored) {
         lastProgress = scored.progress;
         lastGaps = scored.gaps;
+        if (lastProgress) stableReady = advanceStableReady(stableReady, { readyToDraft: lastProgress.readyToDraft, gaps: lastGaps });
       }
 
       const evidence = snapshotDiscoveryEvidence(observation, searches);
@@ -312,6 +316,7 @@ export async function runDiscoveryModelLoop(
         searches,
         maxSearches: limits.maxSearches,
         llmProgress: lastProgress,
+        stableReadyTurns: stableReady.turns,
       });
       reasonCodes.push(decision.reasonCode);
       if (decision.action === "stop") {
@@ -416,6 +421,9 @@ export async function runDiscoveryModelLoop(
       ].slice(0, 4);
       reasonCodes.push("discovery_dig_need_tests");
     }
+    if (scored && lastProgress) {
+      stableReady = advanceStableReady(stableReady, { readyToDraft: lastProgress.readyToDraft, gaps: lastGaps });
+    }
 
     const decision = decideDiscoveryDigAction({
       keepDigging,
@@ -433,6 +441,7 @@ export async function runDiscoveryModelLoop(
       searches,
       maxSearches: limits.maxSearches,
       llmProgress: lastProgress,
+      stableReadyTurns: stableReady.turns,
     });
     reasonCodes.push(decision.reasonCode);
     if (decision.action === "stop") {

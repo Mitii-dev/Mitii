@@ -155,6 +155,20 @@ describe("analyzeRunEvents", () => {
     });
   });
 
+  it("lists plan drafts the plan gate refused", () => {
+    const rejection = {
+      reasonCode: "plan_hollow_open_questions",
+      qualityCodes: [],
+      concreteTargets: 0,
+    };
+    const report = analyzeRunEvents([
+      line({ kind: "event", type: "stage_completed", stage: "plan_ready", planRejection: rejection }),
+      line({ kind: "event", type: "stage_completed", stage: "plan_ready" }),
+      line({ kind: "event", type: "stage_completed", stage: "discovery" }),
+    ]);
+    expect(report.planRejections).toEqual([rejection]);
+  });
+
   it("counts suspensions and skips malformed lines", () => {
     const report = analyzeRunEvents([
       "not json",

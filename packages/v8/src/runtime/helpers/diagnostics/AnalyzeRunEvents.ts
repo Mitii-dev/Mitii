@@ -1,13 +1,24 @@
 import { z } from "zod";
 
 import {
+  runHealthCheckSchema,
+  runHealthChecks,
+  type RunHealthSignals,
+  type RunHealthVerification,
+} from "./RunHealthChecks";
+import {
+  readDeclaredOutcomes,
+  readDiscoveryStop,
+  readPlanRejection,
   readRunDecision,
   readRunVerification,
   repeatedToolCalls,
   runDecisionSchema,
+  runPlanRejectionSchema,
   runRepeatedToolCallSchema,
   runVerificationSchema,
   type RunDecision,
+  type RunPlanRejection,
   type RunVerification,
 } from "./RunEventsSignals";
 
@@ -44,6 +55,7 @@ const toolCompletedSchema = z.object({
   reasonCode: z.string().optional(),
   toolName: z.string().optional(),
   summary: z.string().optional(),
+  effect: z.string().optional(),
 });
 
 export const RUN_EVENTS_NO_ACTIVE_TASK = "(no active task)";
@@ -86,9 +98,13 @@ export const runEventsReportSchema = z.object({
   repeatedToolCalls: z.array(runRepeatedToolCallSchema),
   /** Routing decisions in log order, with the request-understanding vote. */
   decisions: z.array(runDecisionSchema),
+  /** Plan drafts the plan gate refused, in log order. */
+  planRejections: z.array(runPlanRejectionSchema),
   /** Last verification verdict in the log. */
   verification: runVerificationSchema.optional(),
   phases: z.array(runEventsPhaseStatsSchema),
+  /** Pass/fail run health checks (see RunHealthChecks). */
+  health: z.array(runHealthCheckSchema),
 });
 
 export type RunEventsPhaseStats = z.infer<typeof runEventsPhaseStatsSchema>;
@@ -115,9 +131,14 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
   const phases = new Map<string, RunEventsPhaseStats>();
   const failuresByReason: Record<string, number> = {};
   const skipsByReason: Record<string, number> = {};
-  const toolCallKeys: { toolName: string; summary: string }[] = [];
+  const toolCallKeys: { toolName: string; summary: string; effect?: string }[] = [];
   const decisions: RunDecision[] = [];
+  const planRejections: RunPlanRejection[] = [];
   let verification: RunVerification | undefined;
+  const healthVerifications: RunHealthVerification[] = [];
+  const closeouts: { answer: string; verificationStatus?: string }[] = [];
+  const discoveryStops: RunHealthSignals["discoveryStops"][number][] = [];
+  let runVerdict: string | undefined;
   let eventCount = 0;
   let invalidLineCount = 0;
   let modelCalls = 0;
@@ -168,6 +189,23 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
 
     if (kind === "run_start") {
       runStarts += 1;
+      runVerdict = undefined;
+      continue;
+    }
+    if (kind === "run_end") {
+      const answer = (json as { answer?: unknown }).answer;
+      closeouts.push({
+        answer: typeof answer === "string" ? answer : "",
+        ...(runVerdict ? { verificationStatus: runVerdict } : {}),
+      });
+      runVerdict = undefined;
+      continue;
+    }
+    if (kind === "stage_completed") {
+      const stop = readDiscoveryStop(event);
+      if (stop) discoveryStops.push(stop);
+      const rejection = readPlanRejection(event);
+      if (rejection) planRejections.push(rejection);
       continue;
     }
     if (kind === "suspended") {
@@ -180,7 +218,17 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
       continue;
     }
     if (kind === "verification_completed") {
-      verification = readRunVerification(event) ?? verification;
+      const read = readRunVerification(event);
+      if (read) {
+        verification = read;
+        runVerdict = read.status;
+        healthVerifications.push({
+          status: read.status,
+          ...(read.runnerStatus ? { runnerStatus: read.runnerStatus } : {}),
+          reasonCodes: read.reasonCodes,
+          declaredOutcomes: readDeclaredOutcomes(event),
+        });
+      }
       continue;
     }
     if (kind === "task_list_updated") {
@@ -223,6 +271,7 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
         toolCallKeys.push({
           toolName: tool.data.toolName,
           summary: tool.data.summary ?? "",
+          ...(tool.data.effect ? { effect: tool.data.effect } : {}),
         });
       }
       const bucket = phase(activeId);
@@ -239,6 +288,7 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
     }
   }
 
+  const repeated = repeatedToolCalls(toolCallKeys);
   return runEventsReportSchema.parse({
     schemaVersion: 1,
     eventCount,
@@ -258,9 +308,16 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
     suspensions,
     runStarts,
     taskReentries,
-    repeatedToolCalls: repeatedToolCalls(toolCallKeys),
+    repeatedToolCalls: repeated,
     decisions,
+    planRejections,
     ...(verification ? { verification } : {}),
     phases: [...phases.values()].filter((p) => p.modelCalls + p.toolCalls > 0),
+    health: runHealthChecks({
+      verifications: healthVerifications,
+      closeouts,
+      discoveryStops,
+      repeatedToolCalls: repeated,
+    }),
   });
 }

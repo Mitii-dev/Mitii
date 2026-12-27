@@ -11,6 +11,7 @@ The live work brief the agent carries: plan step body, files, done-when, verify,
 - Settles completion from typed evidence, never from prose. The write list is authoritative (from plan `write`, or `targetRefs` minus `mustRead`). Typed mutation evidence (write / delete / move) satisfies those paths — including directory moves covering files under `from`/`to`. `mustRead` is context only and never blocks settle. A file already mutated earlier in the campaign satisfies a write target this step shares. A write target that needs no edit is declared explicitly through the runtime's `record_phase_outcome` claim (`PhaseOutcomeClaim`: `complete` with `unchanged[{path, reason}]` / `blocked`); `evaluatePhaseOutcome` accepts it only when each unchanged path is a declared target that was inspected this phase, and returns stable `PHASE_OUTCOME_REASON_CODES` otherwise. A phase with no declared write targets (an operation that acts through a program rather than a file edit) settles on a passing command the runtime recorded as able to change the workspace (`outcome_accepted_command_evidence`); observation-only or failing runs do not count, and `unchanged` claims are ignored because there is nothing to declare. A recorded command run carries `commandLine` as executed and, for an interpreter wrapper such as `bash -c "…"`, `programLine` as the program it ran; a `verify` declaration or `verifiedBy` claim matches either spelling. Verification rows settle when a recorded command matches the row's declared `verify` command (`commandLineSatisfies`, including a leading `Check: ` on already-derived desks) or the claim's `verifiedBy` names such a run, and the run meets the declared expected result (`expectedExit` defaults to 0; optional `expectOutput` must appear in the recorded output excerpt). A listing such as `npm run` matches only that exact listing, not a later `npm run <script>`. Finish and auto-settle use that same command excerpt. A compact first-line preview is not the verify body. A non-zero exit settles only when that expected result was declared.
 - Enforces limits (default 8 items, cap 12; at most one active; empty replace rejected). A row keeps up to `DEFAULT_MAX_TASK_WRITE_PATHS` write targets, which equals planning's `PLAN_STEP_PATH_LIMITS.write` so a split plan step reaches the desk whole; `mustRead`, `affected`, and `likelyModify` keep `DEFAULT_MAX_TASK_PATHS` (8).
 - Row paths drop in-file locators (`README.md#Run`, `src/a.ts:12`) before matching, so a target saved with a section or line still settles when the file changes.
+- A blocked row may carry `blockedBy: "environment"` (`TASK_BLOCKED_BY`): this machine refused its check, so retrying cannot change the outcome. `isEnvironmentLimitedRow` identifies such rows. `environmentBlockScope({taskList, refusedTaskId, command, sameRuntime?})` returns the pending Verify rows in the refused row's phase that need the same check: the same command (`commandLineSatisfies` either way), the same program or script (`commandProgramKey`: `npm run test:profile -- smoke` → `npm run test:profile`, `npx wdio run x` → `npx wdio`), or a caller-supplied runtime match.
 - Title clipping keeps a split-step `(part k/n)` marker whole and only keeps a word as a path token when it carries a letter-led extension or a separator next to a letter.
 
 ## Contract
@@ -26,7 +27,7 @@ Works on a contract: validated input in → pipeline/steps → validated output 
 **Downstream (who uses this):** the runtime campaign, prompt packing, and host phase progress.
 
 ## Exports
-`TaskListPipeline`, apply contracts, `TaskBrief`, `buildTaskBrief`, `seedAgentBrief`, `bindTaskEvidence`, and brief serialization helpers.
+`TaskListPipeline`, apply contracts, `TaskBrief`, `buildTaskBrief`, `seedAgentBrief`, `bindTaskEvidence`, brief serialization helpers, and the environment block helpers (`TASK_BLOCKED_BY`, `isEnvironmentLimitedRow`, `environmentBlockScope`, `commandProgramKey`).
 
 `seedAgentTasks` records paths named in an ad-hoc ask as `affected` scope only (scoped package names like `@scope/pkg` are not paths). It never declares required `write`/`mustRead` targets: wording cannot prove an ask needs writes, so the row settles from recorded mutation evidence (`task_evidence_edits`) or the phase outcome.
 
@@ -66,7 +67,7 @@ Output (illustrative, abbreviated):
 Host progress uses `activePhaseId`, `completedPhaseIds`, and phase status from evidence. `update_todos` is not the progress owner. The live brief stays on Continue turns and on execute follow-ups that continue the open work. New asks, steers, and unrelated follow-ups drop leftover campaign focus. Leftover rows do not ask Continue.
 
 ## Failure modes
-Hollow plans do not derive live rows. Path mismatch leaves the active row open. Blocked rows stay incomplete.
+Hollow plans do not derive live rows. Path mismatch leaves the active row open. Blocked rows stay incomplete, except environment-limited rows, which runtime treats as terminal.
 
 ## Non-responsibilities
 Does not plan, run tools, verify work, or persist host UI state.

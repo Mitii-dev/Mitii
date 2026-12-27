@@ -33,6 +33,21 @@ export const EXTERNAL_RUNTIME_RUNNERS: readonly ExternalRuntimeRunner[] = [
   },
 ];
 
+/**
+ * File-path signatures of runner configuration. A plan that writes one of
+ * these, or a step that names one, wires a live-runtime suite; a script the
+ * same plan creates and then runs belongs to that suite.
+ */
+export const EXTERNAL_RUNTIME_CONFIGS: readonly ExternalRuntimeRunner[] = [
+  { id: "webdriverio_config", kind: "browser", pattern: /(?:^|[\\/])wdio(?:\.[\w-]+)*\.conf\.[cm]?[jt]s$/ },
+  { id: "playwright_config", kind: "browser", pattern: /(?:^|[\\/])playwright(?:\.[\w-]+)*\.config\.[cm]?[jt]s$/ },
+  { id: "cypress_config", kind: "browser", pattern: /(?:^|[\\/])cypress(?:\.[\w-]+)*\.config\.[cm]?[jt]s$/ },
+  { id: "nightwatch_config", kind: "browser", pattern: /(?:^|[\\/])nightwatch(?:\.[\w-]+)*\.conf(?:ig)?\.[cm]?[jt]s$/ },
+  { id: "testcafe_config", kind: "browser", pattern: /(?:^|[\\/])\.testcaferc\.(?:json|[cm]?js)$/ },
+  { id: "detox_config", kind: "device", pattern: /(?:^|[\\/])(?:\.detoxrc(?:\.json|\.[cm]?js)?|detox\.config\.[cm]?[jt]s)$/ },
+  { id: "appium_config", kind: "device", pattern: /(?:^|[\\/])\.appiumrc(?:\.json|\.ya?ml|\.[cm]?js)?$/ },
+];
+
 /** Flags that list, plan, or describe checks without starting a runtime. */
 const NON_LAUNCHING_FLAG = /(?:^|\s)--(?:list|dry-run|help|version)\b/;
 
@@ -45,5 +60,16 @@ export function matchExternalRuntimeRunner(
   const value = text?.trim();
   if (!value || NON_LAUNCHING_FLAG.test(value)) return undefined;
   const hit = runners.find((runner) => runner.pattern.test(value));
+  return hit ? { id: hit.id, kind: hit.kind } : undefined;
+}
+
+/** Runner configuration a path names (`wdio.desktop.conf.ts`, `playwright.config.ts`, …). */
+export function matchExternalRuntimeConfig(
+  path: string | undefined,
+  configs: readonly ExternalRuntimeRunner[] = EXTERNAL_RUNTIME_CONFIGS,
+): ExternalRuntimeMatch | undefined {
+  const value = path?.trim().replace(/^['"`]+|['"`,.;:)]+$/g, "");
+  if (!value) return undefined;
+  const hit = configs.find((config) => config.pattern.test(value));
   return hit ? { id: hit.id, kind: hit.kind } : undefined;
 }

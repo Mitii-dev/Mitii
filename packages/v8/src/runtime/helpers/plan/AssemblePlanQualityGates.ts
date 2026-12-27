@@ -53,6 +53,7 @@ export function assemblePlanQualityGates(
           name: phase.name,
           steps: phase.steps?.map((step) => ({
             targetRefs: step.targetRefs,
+            write: step.write,
             actionSummary: step.actionSummary,
             intent: step.intent,
           })),

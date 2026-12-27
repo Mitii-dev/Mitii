@@ -4,10 +4,13 @@ Composer, post-run review strip, chronological activity timeline, markdown, ment
 
 ## Assistant turn composition
 
-1. **ActivityTimeline** — chronological flow of thinking → tools → thinking. Live “Brainstorming” uses a soft typewriter catch-up (`thinkingTypeReveal`) with a thin caret; settled segments show “Thought for Xs” (expandable). No full-chat enter animations.
+1. **ActivityTimeline** — chronological flow of thinking → tools → answer text → thinking. Live “Brainstorming” uses a soft typewriter catch-up (`thinkingTypeReveal`) with a thin caret; settled segments show “Thought for Xs” (expandable). No full-chat enter animations.
+   - **Answer text lives in the tree.** Each stretch of streamed text sits after the activity row it followed, one branch per line (`narration.ts`; code fences, tables, quotes and indented lines stay whole). `ChatMessage.textAnchors` records where each stretch began; `useRunStream` updates it per delta, and submit / resume settle it when the final answer trims, extends or joins the streamed text. Text without usable anchors (older history, a rewritten answer) sits at the end of the tree, above the live row, so the live row always stays last.
+   - **Applied edits show as code blocks.** Once a turn's `fileChanges` arrive, each file's git diff renders under the last successful edit row that touched it (`patchBlocks.ts` → `PatchBlock`): file header with +/− counts, highlighted added/removed lines, folded past 14 lines. History drops `patchPreview`, so reloaded chats show the edit rows without the blocks.
 2. **McpAppCard** — diagram cards when present (not inlined in the timeline list).
-3. **MarkdownBody** — answer text after the timeline (only once content exists).
-4. **FileChangesCard** — write-tool mutations after the answer.
+3. **Copy** — a hover copy control under a finished answer copies the whole reply; user messages have the same control (`CopyButton`).
+
+`FileChangesCard` is not mounted in the feed; the composer review strip owns the turn's file list.
 
 Stream paints update immediately as events arrive; typing reveal is local presentation only. `prefers-reduced-motion` skips typing/caret motion.
 

@@ -11,34 +11,14 @@ import {
 } from '@mitii/ui-core';
 
 import { highlightFence } from '../explorer/codeHighlight.js';
-import { IconCheck, IconCopy } from '../shell/ActivityIcons.js';
+import { CopyButton } from './CopyButton.js';
 
 interface MarkdownBodyProps {
   text: string;
   streaming?: boolean;
   onOpenFile?: (path: string, line?: number, column?: number) => void;
-}
-
-/** Icon-only copy control; label feeds the tooltip and accessible name. */
-function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
-  const name = copied ? 'Copied' : label === 'Copy' ? 'Copy' : `Copy ${label.toLowerCase()}`;
-  return (
-    <button
-      type="button"
-      className={`md-copy-button${copied ? ' is-copied' : ''}`}
-      title={name}
-      aria-label={name}
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1400);
-        });
-      }}
-    >
-      {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-    </button>
-  );
+  /** Hover copy control under the body; off when the host renders its own. */
+  toolbar?: boolean;
 }
 
 function normalizeLanguage(language?: string): string {
@@ -209,7 +189,12 @@ function MermaidBlock({ text }: { text: string }) {
   );
 }
 
-export function MarkdownBody({ text, streaming, onOpenFile }: MarkdownBodyProps) {
+export function MarkdownBody({
+  text,
+  streaming,
+  onOpenFile,
+  toolbar = true,
+}: MarkdownBodyProps) {
   if (!text.trim()) {
     return streaming ? <p className="md-pending">Working…</p> : null;
   }
@@ -306,7 +291,7 @@ export function MarkdownBody({ text, streaming, onOpenFile }: MarkdownBodyProps)
       >
         {text}
       </ReactMarkdown>
-      {streaming ? null : (
+      {streaming || !toolbar ? null : (
         <div className="md-toolbar">
           <CopyButton text={text} label="Copy" />
         </div>

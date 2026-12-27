@@ -3,6 +3,7 @@ import {
   impactReportsFromImports,
   type DiscoveryBrief,
   type PlanningInput,
+  type PlanningPriorRejection,
   type PlanningSkillHint,
 } from "../../../modules/planning";
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
@@ -30,6 +31,8 @@ export function buildPlanningInputFromRuntime(params: {
   runtimeTaskSize?: "small" | "medium" | "large";
   /** Catalog bodies loaded before the draft. Id-only pins stay unused. */
   skills?: readonly PlanningSkillHint[];
+  /** Why the plan gate refused this run's previous draft (one replan only). */
+  priorRejection?: PlanningPriorRejection;
 }): PlanningInput {
   const { pack, assessment, decision, mode } = params;
   const query = pack?.request?.text ?? pack?.requestText ?? "";
@@ -101,6 +104,7 @@ export function buildPlanningInputFromRuntime(params: {
     ...(impactReports.length > 0
       ? { impactReports: impactReports.slice(0, 40) }
       : {}),
+    ...(params.priorRejection ? { priorRejection: params.priorRejection } : {}),
     ...(params.skipDiscover || params.discoveryBrief
       ? {
           strategyOverride: {

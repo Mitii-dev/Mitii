@@ -21,6 +21,8 @@ export interface HostStartLoose {
   requiredMcpServerIds?: string[];
   mcpServerIds?: string[];
   turnKind?: RuntimeStartInput["turnKind"];
+  /** Who started the run; unattended origins never wait on a clarify card. */
+  origin?: string;
   /** Prior-turn campaign checklist (SDK / desktop). */
   taskList?: RuntimeStartInput["taskList"];
   completedPlanStepIds?: string[];
@@ -33,6 +35,8 @@ export interface HostStartLoose {
     conversation?: Array<{ role?: string; content?: string }>;
     sessionId?: string;
     referencedArtifacts?: Array<{ path?: string; name?: string }>;
+    /** SDK hosts carry the start origin on the request. */
+    origin?: string;
   };
   conversation?: Array<{ role?: string; content?: string }>;
   /** Explicit composer pins (SDK `pinnedPaths`). */
@@ -245,6 +249,9 @@ export function adaptHostStartToRuntime(
   ].filter((id, i, all) => id.length > 0 && all.indexOf(id) === i);
 
   const userSafetyRuleIds = extractUserSafetyRuleIds(input.userSafetyRules);
+  const origin = runtimeStartInputSchema.shape.origin.safeParse(
+    input.origin ?? input.request?.origin,
+  ).data;
   const pinnedPaths = collectPinnedPaths(input);
   // Keep the user message intact for Decide / continue signals. Pins travel
   // as structured `pinnedPaths` into Orient + Briefcase (MapSketch).
@@ -291,6 +298,7 @@ export function adaptHostStartToRuntime(
     ...(projectRuleIds.length > 0 ? { projectRuleIds } : {}),
     ...(userSafetyRuleIds.length > 0 ? { userSafetyRuleIds } : {}),
     ...(turnKind ? { turnKind } : {}),
+    ...(origin ? { origin } : {}),
     ...(conversation ? { conversation } : {}),
     ...(input.taskList ? { taskList: input.taskList } : {}),
     ...(input.completedPlanStepIds?.length

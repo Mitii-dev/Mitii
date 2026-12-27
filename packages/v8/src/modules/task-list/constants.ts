@@ -11,6 +11,9 @@ export const TASK_ITEM_STATUSES = [
   "blocked",
 ] as const;
 
+/** Why a blocked row is blocked, when the engine knows; `environment` = this machine refused its check. */
+export const TASK_BLOCKED_BY = ["environment"] as const;
+
 export const TASK_LIST_SOURCES = ["plan", "agent", "user", "discovery"] as const;
 
 export const TASK_LIST_PURPOSES = ["discovery", "execution"] as const;

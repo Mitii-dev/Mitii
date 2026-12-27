@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  TASK_BLOCKED_BY,
   TASK_ITEM_STATUSES,
   TASK_LIST_PURPOSES,
   TASK_LIST_SCHEMA_VERSION,
@@ -61,6 +62,8 @@ export const taskItemSchema = z
     phaseId: z.string().min(1).max(DEFAULT_MAX_TASK_ID_CHARS).optional(),
     /** Evidence that closes this row. Plan rows set this from the phase role. */
     settleOn: z.enum(["writes", "verify"]).optional(),
+    /** Set on a blocked row when the engine knows why; hosts must not reopen `environment` rows. */
+    blockedBy: z.enum(TASK_BLOCKED_BY).optional(),
   })
   .strict();
 
@@ -81,6 +84,7 @@ export interface TaskItem {
   expectOutput?: string;
   phaseId?: string;
   settleOn?: "writes" | "verify";
+  blockedBy?: (typeof TASK_BLOCKED_BY)[number];
 }
 
 /**

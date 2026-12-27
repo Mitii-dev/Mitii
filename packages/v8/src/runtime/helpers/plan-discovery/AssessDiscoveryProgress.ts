@@ -173,6 +173,7 @@ function coerceAssessment(
  * Drop assessor gaps already covered by dig evidence. When leftover gaps are
  * empty and dig coverage is solid, allow readyToDraft even if the model was
  * overly cautious (mitii-bench false "cases/ unread" after reading cases/).
+ * A ready verdict with at most one leftover gap is lifted to the ready bar.
  */
 export function refineAssessmentAgainstEvidence(
   assessment: Omit<DiscoveryProgressAssessment, "reasonCodes">,
@@ -204,6 +205,10 @@ export function refineAssessmentAgainstEvidence(
   ) {
     // Broad coverage with only a polish leftover — draft, don't clarify.
     readyToDraft = true;
+    progressPct = Math.max(progressPct, 75);
+  } else if (readyToDraft && gaps.length <= 1) {
+    // The scorer already says ready and evidence covers all but one gap; a
+    // cautious 70-74 must not hold the dig open below the ready bar.
     progressPct = Math.max(progressPct, 75);
   }
   return { progressPct, readyToDraft, gaps: gaps.slice(0, 4) };

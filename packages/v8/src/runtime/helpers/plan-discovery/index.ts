@@ -44,6 +44,9 @@ export {
   decideDiscoveryDigAction,
   renderDiscoveryDigNudge,
   resolveKeepDiggingSafetyLimits,
+  resolveDiscoveryStop,
+  advanceStableReady,
+  DISCOVERY_STABLE_READY_TURNS,
 } from "./DiscoveryDigPolicy";
 export type {
   DigTaskSize,
@@ -51,6 +54,7 @@ export type {
   DiscoveryDigEvidence,
   DiscoveryDigDecision,
   DiscoveryLlmProgress,
+  StableReadyTracker,
 } from "./DiscoveryDigPolicy";
 export {
   assessDiscoveryProgress,

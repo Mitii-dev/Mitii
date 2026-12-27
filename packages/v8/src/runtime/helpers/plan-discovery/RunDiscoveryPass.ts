@@ -16,6 +16,7 @@ import type { SituationPack } from "../../contracts/orient/SituationPack";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
 import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import { buildReadonlyDiscoveryGrant } from "./BuildReadonlyDiscoveryGrant";
+import { isDependencyManifestPath } from "./DependencyManifests";
 import { peekDiscoveryFromWorkspaceRoot } from "./DiscoveryRootPeeks";
 import {
   enforceDiscoveryQualityFloor,
@@ -63,6 +64,8 @@ export interface RunDiscoveryPassInput {
    * Used when preferLiveResearch keeps digging past early natural stops.
    */
   taskSize?: "small" | "medium" | "large" | string;
+  /** Assessed primary intent; a `dependency` ask also peeks its root manifest. */
+  primaryIntent?: string;
   eventSink?: RuntimeEventSink;
   runId?: string;
 }
@@ -186,7 +189,10 @@ export async function runDiscoveryPass(
   // Plan live research and medium+ execute must read beyond frozen focus
   // (package.json, tests, newly created files). Write fences stay separate.
   // W8b: medium+ unlocks dig dry-run checks (run_readonly_command).
-  const namedPaths = extractObjectivePeekPaths(input.objective);
+  const namedPaths = extractObjectivePeekPaths(input.objective, {
+    primaryIntent: input.primaryIntent,
+    knownPaths: input.pack?.navigation?.surroundings,
+  });
   const grant = buildReadonlyDiscoveryGrant({
     readPaths: workspaceWideReads
       ? ["."]
@@ -418,6 +424,9 @@ export async function runDiscoveryPass(
     brief: compiled,
     requireFloor: input.requireQualityFloor === true && toolCalls > 0,
     searchCount: searches,
+    ...(input.primaryIntent === "dependency"
+      ? { isChangeSurface: isDependencyManifestPath }
+      : {}),
   });
 
   const readiness =

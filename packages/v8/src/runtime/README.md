@@ -111,6 +111,20 @@ not the full handoff history.
   turn loop continues from the saved conversation; with none saved, the run
   ends `cancelled`.
 - **Clarification card.** Every `clarification_required` pause forwards context, one recommended option first, remaining options, and host-owned custom input last. After `maxClarifySuspends` (2), runtime assumes the recommended option and continues. A remaining hollow-plan pause uses the ask and observed files instead of process chips.
+  The prompt and every context line are clamped to the result schema's limits
+  (`ClarificationLimits`), and the hollow-plan card quotes a short form of the
+  ask, so a long ask never fails result validation. Unattended origins
+  (`origin` passes through `AdaptHostStartToRuntime`) assume the recommended
+  option for an internal hollow plan instead of waiting; a visible plan keeps
+  the clean clarification stop.
+- **Hollow plan retry.** The internal hollow-plan retry runs before any
+  after-plan gate (one checkpoint, no spent clarify suspend). The rejection is
+  stored as `planHollowRejection` and passed to planning as `priorRejection`,
+  so the retry prompt names why the first plan was refused. Every plan pass
+  emits `stage_completed` stage `plan_ready`; a refused pass carries
+  `planRejection {reasonCode, qualityCodes, concreteTargets}`. A step that
+  names a package-manager mutation or a concrete `write` path counts as
+  concrete, so command-only tasks plan.
 - **Suspension rationale.** A clarification suspension's rationale is the
   question itself, so logs show what was asked.
 - **Superseded failures.** A failed test command stops counting once a later
@@ -130,6 +144,21 @@ not the full handoff history.
   is recorded as `environmentDenied`; a verify row then rejects with
   `outcome_rejected_environment_limited`, directing the agent to report
   `blocked` rather than retry variants.
+- **Environment-limited Verify.** When the agent reports `blocked` on a Verify
+  row whose command the environment refused (or the same refused claim stalls),
+  the blocker is `environment_limited:<kind>` with an `environment {kind, line,
+  command}` record, and the row plus every pending Verify row in the same phase
+  that needs the same command, script, or live runtime is marked
+  `blockedBy: "environment"` in one step (`EnvironmentLimitedBlock`). Those rows
+  are terminal: with nothing else open the run ends `completed`, finish scores
+  their commands as `environment` (`checks_unavailable`), and the closeout says
+  `Not verified: <cmd> could not run here (environment)`. Continue never
+  reopens them; it moves to the next pending row.
+- **Verify approval budget.** While the active row needs Verify evidence, the
+  third approval ask for a command outside the workspace with no new passing
+  run in between does not suspend; the row is recorded environment-limited
+  (`verify_approval_budget_exhausted`, `VerifyApprovalBudget`,
+  `SuspendForCommandApproval`).
 - **Missing verify evidence names every command.** `outcome_rejected_verify_missing`
   guidance names the active row's command and every other runnable command the
   phase declares that has no passing run yet, each with its expected exit and
@@ -138,6 +167,10 @@ not the full handoff history.
   is still recorded (`exitCode: null`); a verify row whose own command did
   that rejects with `outcome_rejected_verify_timed_out`, directing the agent to
   run a narrower form or report `blocked` instead of repeating the same line.
+- **Results survive approval resumes.** Per-call tool summaries (command,
+  exit code, output excerpt) persist with the tool journal (`ToolSummariesStore`),
+  and a call approved on resume replaces its `pending_approval` summary with the
+  real result, so finish scores a declared command run before or after a pause.
 - **Declared verify results.** Recorded command runs keep a stdout/stderr
   excerpt long enough for CLI tables and expected substrings. Finish and
   auto-settle score `expectOutput` against that same command excerpt. The
@@ -221,11 +254,35 @@ events (hosts show warnings as failures):
   expected exit and output, actual exit, outcome (`met`, `not_run`,
   `wrong_exit`, `missing_output`, `environment`, `leftover`), and output tail.
   The same `declaredChecks` are on `RuntimeRunResult.verify`.
+- `verification_completed.checks`: each check the verify runner executed
+  (`checkId`, `kind`, `outcome`, `summary` clamped to 500 characters, with
+  `truncated: true` when one was cut). Copied from `RuntimeRunResult.verify.checks`.
+- `stage_completed.discoveryStop` (stage `discovery`): the dig stop code and
+  model turns, e.g. `discovery_dig_verdict_stable` after 4 turns.
 
-`node scripts/analyze-run-events.mjs <session.jsonl>` (after a build) prints
-tokens, cache hits, largest request, compacted turns, routes, the verify
-verdict with declared command outcomes, and identical tool calls repeated in a
-loop.
+**One verify verdict.** `helpers/verify/ResolveRunVerifyVerdict` decides the
+status and reason code of `verification_completed` and the closeout's
+"Verified" line from the same inputs (runner status, declared-command outcome,
+invalidated, inline stub). A runner `failed`, `blocked`, `repair_requested` or
+`repair_capped` is `checks_failed`; a declared-command pass stands in only when
+the runner reported neither a pass nor a failure; a declared-command failure
+always wins. Runner reason code `residual_out_of_scope_preexisting` adds the
+warning `verify_preexisting_out_of_scope`.
+
+`node scripts/analyze-run-events.mjs <session.jsonl> [--json] [--strict]`
+prints tokens, cache hits, largest request, compacted turns, routes, the verify
+verdict with declared command outcomes, identical tool calls repeated in a
+loop, and a HEALTH section of pass/fail checks (`helpers/diagnostics/RunHealthChecks`):
+
+| Check | Fails when |
+| --- | --- |
+| `declared_met_but_unverified` | every declared check is `met` but the verdict is not `verified_success` (stale verdicts excepted) |
+| `closeout_contradicts_verdict` | a run's final answer says "Verified:" while that run's verdict is not `verified_success` |
+| `discovery_hit_cap` | a `discoveryStop.reasonCode` ends in `_cap` |
+| `tool_loop` | an identical non-edit call, with a summary that names more than the tool, ran 5+ times |
+| `runner_mislabel` | runner `repair_*` reported as `no_applicable_checks` |
+
+`--strict` exits 1 when any check fails.
 
 ## Resuming an approved command
 

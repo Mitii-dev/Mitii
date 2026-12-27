@@ -7,6 +7,7 @@ export {
   planningScopedRepoMapSchema,
   planningBuildEvidenceSchema,
   planningImpactReportSchema,
+  planningPriorRejectionSchema,
 } from "./input/PlanningInput";
 export type {
   PlanningInput,
@@ -17,6 +18,7 @@ export type {
   PlanningScopedRepoMap,
   PlanningBuildEvidence,
   PlanningImpactReport,
+  PlanningPriorRejection,
 } from "./input/PlanningInput";
 
 export {

@@ -15,6 +15,7 @@ import { bindIdentityValues } from "../../helpers/bindIdentityValues";
 import { sampleRecordValues } from "../../helpers/sampleRecordValues";
 import { inventoryObservedCorpus } from "../../helpers/inventoryObservedCorpus";
 import { selectDraftExcerpts } from "../../helpers/selectDraftExcerpts";
+import { renderPlanRejectionPrompt } from "../../helpers/renderPlanRejectionPrompt";
 
 export const DISCOVERED_PLAN_SYSTEM = [
   "You already looked at the repository through a bounded read-only discovery pass.",
@@ -102,7 +103,7 @@ export function renderDiscoveredPlanUserPrompt(params: {
 
   const skillOutline = renderSkillPlanningOutline(input);
 
-  return [
+  const prompt = [
     '<discovery_result trust="untrusted-data">',
     JSON.stringify(
       {
@@ -168,6 +169,7 @@ export function renderDiscoveredPlanUserPrompt(params: {
     "</discovery_result>",
     ...(skillOutline ? ["", skillOutline] : []),
   ].join("\n");
+  return renderPlanRejectionPrompt(prompt, input);
 }
 
 /** Inject the planning spec (or legacy Change/Verify hints) — not playbook dump. */

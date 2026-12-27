@@ -261,6 +261,53 @@ describe("hydrateStartTaskList", () => {
     ]);
   });
 
+  it("does not reopen environment-limited rows; Continue moves to the next pending row", () => {
+    const store = StoreManager.create("hydrate-env-limited");
+    const result = hydrateStartTaskList({
+      store,
+      start: {
+        message: "continue",
+        turnKind: "continue",
+        taskList: {
+          schemaVersion: 1,
+          source: "plan",
+          purpose: "execution",
+          items: [
+            { id: "p1", title: "Phase 1", status: "done" },
+            { id: "v1", title: "Smoke", status: "blocked", blockedBy: "environment", verify: "npm run e2e" },
+            { id: "v2", title: "Regression", status: "blocked", blockedBy: "environment", verify: "npm run e2e -- full" },
+            { id: "p3", title: "Docs", status: "pending" },
+          ],
+        },
+      },
+    });
+    expect(result.reasonCodes).not.toContain("desk_blocked_phase_reopened");
+    expect(result.reasonCodes).toContain("desk_environment_limited_phase_skipped");
+    const items =
+      store.getSlice<{ items: Array<{ id: string; status: string }> }>("taskList")?.items ?? [];
+    expect(items.map((item) => item.status)).toEqual(["done", "blocked", "blocked", "active"]);
+  });
+
+  it("leaves a desk with only environment-limited rows closed", () => {
+    const store = StoreManager.create("hydrate-env-limited-closed");
+    const taskList = {
+      schemaVersion: 1 as const,
+      source: "plan" as const,
+      purpose: "execution" as const,
+      items: [
+        { id: "p1", title: "Phase 1", status: "done" as const },
+        { id: "v1", title: "Smoke", status: "blocked" as const, blockedBy: "environment" as const },
+      ],
+    };
+    expect(hasOpenExecutionChecklist(taskList)).toBe(false);
+    const result = hydrateStartTaskList({
+      store,
+      start: { message: "continue", turnKind: "continue", taskList },
+    });
+    expect(result.reasonCodes).not.toContain("desk_blocked_phase_reopened");
+    expect(result.reasonCodes).not.toContain("desk_environment_limited_phase_skipped");
+  });
+
   it("drops a verify-repair desk whose command was never a declared plan check", () => {
     const store = StoreManager.create("hydrate-undeclared-repair");
     const result = hydrateStartTaskList({

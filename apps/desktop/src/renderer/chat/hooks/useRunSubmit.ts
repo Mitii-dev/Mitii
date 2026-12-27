@@ -40,6 +40,7 @@ import {
   stripContinueCtaFromAnswer,
 } from '../../../shared/fileChanges.js';
 import { type ChatMessage, type HistoryThread } from '../chatTypes.js';
+import { nextNarrationAnchors } from '../narration.js';
 
 export function useRunSubmit(deps: Pick<
     ReturnType<typeof useComposerState>,
@@ -374,6 +375,7 @@ export function useRunSubmit(deps: Pick<
 
       const {
         assistant,
+        textAnchors: streamedAnchors,
         activity,
         suspension: nextSuspension,
         mutatedPaths,
@@ -443,6 +445,12 @@ export function useRunSubmit(deps: Pick<
         finalAssistant =
           'No reply from the model. Check Settings → Provider.';
       }
+      const textAnchors = nextNarrationAnchors(
+        assistant,
+        streamedAnchors,
+        finalAssistant,
+        activity,
+      );
 
       setMessages((prev) =>
         prev.map((m) =>
@@ -450,6 +458,7 @@ export function useRunSubmit(deps: Pick<
             ? {
                 ...m,
                 text: finalAssistant,
+                textAnchors,
                 activity,
                 ...(fileChanges ? { fileChanges } : {}),
                 streaming: false,
@@ -486,6 +495,7 @@ export function useRunSubmit(deps: Pick<
             ? {
                 ...m,
                 text: finalAssistant,
+                ...(textAnchors ? { textAnchors } : {}),
                 activity,
                 ...(fileChanges ? { fileChanges } : {}),
                 streaming: false,

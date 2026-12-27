@@ -73,8 +73,15 @@ export function compactEvent(
 
   switch (event.type) {
     case 'stage_started':
-    case 'stage_completed':
       return { ...base, stage: event.stage, reasonCodes: 'reasonCodes' in event ? event.reasonCodes : undefined };
+    case 'stage_completed':
+      return {
+        ...base,
+        stage: event.stage,
+        reasonCodes: event.reasonCodes,
+        discoveryStop: event.discoveryStop,
+        planRejection: event.planRejection,
+      };
     case 'decision_made':
       return {
         ...base,
@@ -106,11 +113,12 @@ export function compactEvent(
         ...(event.kind === 'tool_call' ? { preview: event.preview } : {}),
       };
     case 'tool_started':
-      return { ...base, toolName: event.toolName, summary: event.summary };
+      return { ...base, toolName: event.toolName, effect: event.effect, summary: event.summary };
     case 'tool_completed':
       return {
         ...base,
         toolName: event.toolName,
+        effect: event.effect,
         summary: event.summary,
         status: event.status,
         reasonCode: event.reasonCode,
@@ -247,6 +255,7 @@ export function compactEvent(
         checks: event.checks,
         diagnostics: event.diagnostics,
         warnings: event.warnings,
+        truncated: event.truncated,
       };
     case 'repo_build_state_captured':
       return {

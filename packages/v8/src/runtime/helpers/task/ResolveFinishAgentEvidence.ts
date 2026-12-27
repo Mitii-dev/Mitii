@@ -19,18 +19,25 @@ export function resolveFinishAgentEvidence(input: {
   journal: readonly FinishVerifyJournalEntry[];
   plan?: PlanArtifact;
   changedFiles?: readonly string[];
+  environmentLimitedCommands?: readonly string[];
 }): AgentVerifyEvidence | undefined {
   const declared = input.plan
     ? collectDeclaredVerifyCommands(input.plan)
     : [];
+  const limited = input.environmentLimitedCommands?.[0];
   if (declared.length === 0) {
-    return extractAgentVerifyEvidence(input.journal);
+    const extracted = extractAgentVerifyEvidence(input.journal);
+    if (!limited || extracted?.outcome === "failed") return extracted;
+    return couldNotRun(limited);
   }
 
   const score = scoreFinishVerifyEvidence({
     journal: input.journal,
     plan: input.plan,
     ...(input.changedFiles ? { changedFiles: input.changedFiles } : {}),
+    ...(input.environmentLimitedCommands
+      ? { environmentLimitedCommands: input.environmentLimitedCommands }
+      : {}),
   });
   if (score.failed) {
     const command = score.failedCommand ?? declared[declared.length - 1]!.command;
@@ -42,12 +49,7 @@ export function resolveFinishAgentEvidence(input: {
     };
   }
   if (score.environmentLimitedCommand) {
-    return {
-      note: `Could not run \`${score.environmentLimitedCommand}\` here (environment)`,
-      outcome: "could_not_run",
-      command: score.environmentLimitedCommand,
-      scope: "broad",
-    };
+    return couldNotRun(score.environmentLimitedCommand);
   }
   if (score.unavailable) {
     return extractAgentVerifyEvidence(input.journal);
@@ -58,6 +60,15 @@ export function resolveFinishAgentEvidence(input: {
     outcome: "passed",
     command,
     exitCode: 0,
+    scope: "broad",
+  };
+}
+
+function couldNotRun(command: string): AgentVerifyEvidence {
+  return {
+    note: `Could not run \`${command}\` here (environment)`,
+    outcome: "could_not_run",
+    command,
     scope: "broad",
   };
 }

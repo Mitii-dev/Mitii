@@ -15,6 +15,7 @@ import {
   persistClarificationGatePayload,
   recommendedClarificationLabel,
 } from "../../helpers/clarification";
+import { isUnattendedOrigin } from "../../helpers/admission";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { PlanPipelineSketch } from "./7-PlanPipeline";
@@ -292,11 +293,19 @@ export async function gatesAfterPlan(
   };
 }
 
+/**
+ * Assume the recommended answer when nobody will answer: the clarify cap is
+ * reached, or an unattended run hit a card about its internal plan. Visible
+ * plans still stop cleanly for unattended runs, which cannot Build them.
+ */
 function maybeAssumeClarifyCap(
   ctx: StepContext,
   origin: unknown,
 ): boolean {
-  if (!clarifyCapReached(ctx.store)) return false;
+  const unattendedInternal =
+    isUnattendedOrigin(ctx.input.origin) &&
+    ctx.store.getSlice<RuntimeDecisionSketch>("decision")?.planningDepth === "internal";
+  if (!clarifyCapReached(ctx.store) && !unattendedInternal) return false;
   const card = buildAfterPlanClarificationPayload({
     origin: typeof origin === "string" ? origin : undefined,
     clarifyDraft: ctx.store.getSlice("clarifyDraft"),

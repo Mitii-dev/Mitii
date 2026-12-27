@@ -118,6 +118,17 @@ export const planningImpactReportSchema = z
 
 export type PlanningImpactReport = z.infer<typeof planningImpactReportSchema>;
 
+/** Why the engine refused the previous draft of this plan; the replan must answer it. */
+export const planningPriorRejectionSchema = z
+  .object({
+    reasonCode: z.string().min(1).max(80),
+    qualityCodes: z.array(z.string().min(1).max(80)).max(12).default([]),
+    concreteTargets: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+
+export type PlanningPriorRejection = z.input<typeof planningPriorRejectionSchema>;
+
 /**
  * Boundary input for Planning.
  *
@@ -188,6 +199,8 @@ export const planningInputSchema = z
     recalledFacts: z.array(z.string().min(1).max(500)).max(16).optional(),
     /** Bounded repository-context text for paths already under review. */
     contextNotes: z.array(z.string().min(1).max(500)).max(12).optional(),
+    /** Set on the single replan after the engine's plan gate refused a draft. */
+    priorRejection: planningPriorRejectionSchema.optional(),
   })
   .strict();
 

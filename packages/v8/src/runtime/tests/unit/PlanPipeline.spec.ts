@@ -96,6 +96,57 @@ describe("runThroughPlanPipeline", () => {
   });
 });
 
+describe("discovery stage_completed", () => {
+  it("carries why discovery stopped and passes the RunEvent schema", async () => {
+    const { runEventSchema } = await import("../../contracts/host");
+    const events: unknown[] = [];
+    await runThroughPlanPipeline({
+      start: { message: "plan a refactor of packages/v8/src/runtime helpers" },
+      mode: "plan",
+      runId: "p17-stop",
+      eventSink: { push: (event) => events.push(event) },
+    });
+    const completed = events.find(
+      (event) =>
+        (event as { type?: string; stage?: string }).type === "stage_completed" &&
+        (event as { stage?: string }).stage === "discovery",
+    ) as { discoveryStop?: { reasonCode: string; modelTurns: number } } | undefined;
+    expect(completed).toBeDefined();
+    expect(() => runEventSchema.parse(completed)).not.toThrow();
+    expect(completed?.discoveryStop?.reasonCode).toMatch(/^discovery_/);
+    expect(completed?.discoveryStop?.modelTurns).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("hollow internal replan", () => {
+  it("logs why each draft was refused and replans before any gate checkpoint", async () => {
+    const { runEventSchema } = await import("../../contracts/host");
+    const events: unknown[] = [];
+    const saves: string[] = [];
+    const result = await runThroughPlanPipeline({
+      start: { message: "fix it" },
+      mode: "agent",
+      runId: "p18-replan",
+      deps: { checkpointStore: { save: async (c) => void saves.push(c.kind) } },
+      eventSink: { push: (event) => events.push(event) },
+    });
+    const planReady = events.filter(
+      (event) =>
+        (event as { type?: string }).type === "stage_completed" &&
+        (event as { stage?: string }).stage === "plan_ready",
+    ) as Array<{ planRejection?: { reasonCode: string } }>;
+    expect(planReady).toHaveLength(2);
+    for (const event of planReady) {
+      expect(() => runEventSchema.parse(event)).not.toThrow();
+      expect(event.planRejection?.reasonCode).toMatch(/^plan_/);
+    }
+    expect(result.store.getSlice("planHollowRejection")).toEqual(planReady[0]?.planRejection);
+    expect(result.planPipeline.reasonCodes).toContain("plan_hollow_survey_retry");
+    expect(saves).toHaveLength(1);
+    expect(result.planGate?.kind).toBe("clarification_required");
+  });
+});
+
 describe("planPipeline continue reuse", () => {
   it("keeps a sealed plan on continue instead of redrafting", async () => {
     const store = StoreManager.create("reuse-plan");

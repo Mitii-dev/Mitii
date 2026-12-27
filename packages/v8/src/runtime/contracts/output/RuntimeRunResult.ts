@@ -2,6 +2,15 @@ import { z } from "zod";
 
 import { taskListSchema } from "../../../modules/task-list";
 import { verificationRunnerDiagnosticsShape } from "../host/output/RunEventDiagnostics";
+import {
+  VERIFICATION_OUTCOME_CHECKS_MAX,
+  verificationOutcomeCheckSchema,
+} from "../verify/VerificationOutcome";
+import {
+  CLARIFICATION_CONTEXT_LINE_MAX,
+  CLARIFICATION_CONTEXT_LINES_MAX,
+  CLARIFICATION_PROMPT_MAX,
+} from "./ClarificationLimits";
 import { convergeReportSchema } from "./ConvergeReport";
 import { runtimeRunStatusSchema } from "./RuntimeRunStatus";
 
@@ -53,6 +62,11 @@ export const runtimeVerifySketchSchema = z
       .optional(),
     reasonCodes: z.array(z.string().min(1)).max(24).optional(),
     checksRun: z.array(z.string().min(1)).max(32).optional(),
+    /** Per-check results the runner reported. */
+    checks: z
+      .array(verificationOutcomeCheckSchema)
+      .max(VERIFICATION_OUTCOME_CHECKS_MAX)
+      .optional(),
     /** Agent verify commands whose latest recorded result missed the expectation. */
     agentVerifyFailed: z.boolean().optional(),
     /** Declared plan verify commands that never ran. */
@@ -241,11 +255,14 @@ export const runtimeRunResultSchema = z
      */
     converge: convergeReportSchema.optional(),
     /** User-facing clarification question when gateKind is clarification_required. */
-    clarificationPrompt: z.string().min(1).max(2_000).optional(),
+    clarificationPrompt: z.string().min(1).max(CLARIFICATION_PROMPT_MAX).optional(),
     /** Why clarification_required fired (hollow_plan, scope_fork, …). */
     clarifyOrigin: z.string().min(1).max(64).optional(),
     /** 1–2 findings shown above the clarification question. */
-    clarificationContext: z.array(z.string().min(1).max(240)).max(2).optional(),
+    clarificationContext: z
+      .array(z.string().min(1).max(CLARIFICATION_CONTEXT_LINE_MAX))
+      .max(CLARIFICATION_CONTEXT_LINES_MAX)
+      .optional(),
     clarificationOptions: z
       .array(
         z

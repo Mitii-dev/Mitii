@@ -9,6 +9,7 @@ import {
   type TurnLoopHubGate,
 } from "./MapGateVerdictToTurnGate";
 import { settleCallWithRiskClearance } from "./SettleCallWithRiskClearance";
+import { suspendForCommandApproval } from "./SuspendForCommandApproval";
 import { emitTaskListProgress } from "../events/EmitTaskListProgress";
 import {
   extractProcessExitCode,
@@ -333,6 +334,19 @@ export async function runTurnLoopToolCalls(
           workspaceRoot: input.workspaceRoot,
         })
       : undefined;
+    const suspendBase = {
+      store: input.store,
+      messages,
+      toolSummaries,
+      reasonCodes,
+      sink,
+      runId,
+      toolId: call.toolId,
+      invocationId,
+      args: call.args,
+      ...(summary ? { summary } : {}),
+      ...(commandCall ? { commandCall } : {}),
+    };
     const hubGate = mapGateVerdictToTurnGate(
       evaluateAfterToolGate({
         runId,
@@ -353,50 +367,14 @@ export async function runTurnLoopToolCalls(
       },
     );
     if (hubGate) {
-      gate = hubGate;
-      reasonCodes.push(...hubGate.reasonCodes);
-      messages.push({
-        role: "tool",
-        toolCallId: invocationId,
-        content: JSON.stringify({
-          ok: false,
-          reason: "pending_approval",
-          toolId: call.toolId,
-        }),
-      });
-      if (commandCall) reasonCodes.push(commandCall.reasonCode);
-      input.store.setSlice("pendingMutationApproval", {
+      gate = suspendForCommandApproval({
+        ...suspendBase,
+        gate: hubGate,
+        suspendReasonCodes: commandCall ? [commandCall.reasonCode] : [],
         // A read-only tool never runs a program it does not list; the approved
         // call is made through the program-execution tool.
-        toolId: commandExecutorFor(call.toolId) ?? call.toolId,
-        invocationId: hubGate.invocationId,
-        args: call.args,
-        ...(commandCall
-          ? {
-              commandRisk: {
-                risk: commandCall.risk,
-                reasonCode: commandCall.reasonCode,
-                detail: commandCall.detail,
-              },
-            }
-          : {}),
+        approvalToolId: commandExecutorFor(call.toolId) ?? call.toolId,
       });
-      input.store.setSlice("turnLoopMessages", messages);
-      recordToolSummary(toolSummaries, invocationId, {
-        summary,
-        reasonCode: "pending_approval",
-        outputPreview: "pending_approval",
-      });
-      if (sink) {
-        pushRuntimeToolCompletedEvent(sink, {
-          runId,
-          callId: invocationId,
-          toolName: call.toolId,
-          status: "skipped",
-          ...(summary ? { summary } : {}),
-          reasonCode: "pending_approval",
-        });
-      }
       break;
     }
 
@@ -465,51 +443,13 @@ export async function runTurnLoopToolCalls(
         )
       : undefined;
     if (policyException && exceptionGate) {
-      gate = exceptionGate;
-      reasonCodes.push(
-        ...exceptionGate.reasonCodes,
-        "command_policy_exception_requested",
-      );
-      messages.push({
-        role: "tool",
-        toolCallId: invocationId,
-        content: JSON.stringify({
-          ok: false,
-          reason: "pending_approval",
-          toolId: call.toolId,
-        }),
-      });
-      input.store.setSlice("pendingMutationApproval", {
-        toolId: policyException.toolId,
-        invocationId: exceptionGate.invocationId,
-        args: call.args,
+      gate = suspendForCommandApproval({
+        ...suspendBase,
+        gate: exceptionGate,
+        suspendReasonCodes: ["command_policy_exception_requested"],
+        approvalToolId: policyException.toolId,
         policyException,
-        ...(commandCall
-          ? {
-              commandRisk: {
-                risk: commandCall.risk,
-                reasonCode: commandCall.reasonCode,
-                detail: commandCall.detail,
-              },
-            }
-          : {}),
       });
-      input.store.setSlice("turnLoopMessages", messages);
-      recordToolSummary(toolSummaries, invocationId, {
-        summary,
-        reasonCode: "pending_approval",
-        outputPreview: "pending_approval",
-      });
-      if (sink) {
-        pushRuntimeToolCompletedEvent(sink, {
-          runId,
-          callId: invocationId,
-          toolName: call.toolId,
-          status: "skipped",
-          ...(summary ? { summary } : {}),
-          reasonCode: "pending_approval",
-        });
-      }
       break;
     }
     if (mayCreateEntries && settled.status === "succeeded") {

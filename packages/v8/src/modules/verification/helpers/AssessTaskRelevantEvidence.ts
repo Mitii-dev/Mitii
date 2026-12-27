@@ -22,6 +22,7 @@ export type TaskRelevantResidualKind =
   | "phantom_secondary"
   | "workspace_root_noise"
   | "ask_scoped_defect"
+  | "out_of_scope_preexisting"
   | "unclassified_failure";
 
 export interface TaskRelevantEvidenceAssessment {
@@ -51,6 +52,9 @@ export interface TaskRelevantEvidenceAssessment {
  * 4. Without authoritative compile, do not soft-accept failed checks.
  *    Sole workspace-root build/typecheck counts when no project-local compile
  *    check ran (single-package fixtures).
+ * 5. A failed typecheck/build whose parsed errors all sit outside the changed
+ *    and ask-scoped paths is pre-existing workspace state, not a defect of
+ *    this change. A failed compile with no parsed errors still blocks.
  */
 export function assessTaskRelevantEvidence(params: {
   verification: VerificationRequirement;
@@ -98,6 +102,23 @@ export function assessTaskRelevantEvidence(params: {
     };
   }
 
+  const outOfScope = (check: VerificationCheckResult): boolean =>
+    isOutOfScopeCompileResidual(check, diagnostics, scopePaths);
+
+  if (
+    askScopedDefects.length === 0 &&
+    failed.length > 0 &&
+    failed.every(outOfScope)
+  ) {
+    return {
+      authoritativeCompilePassed,
+      shouldAccept: true,
+      residualKind: "out_of_scope_preexisting",
+      actionableDiagnostics: filtered.actionable,
+      reasonCodes: ["residual_out_of_scope_preexisting"],
+    };
+  }
+
   if (!authoritativeCompilePassed) {
     return {
       authoritativeCompilePassed: false,
@@ -125,6 +146,7 @@ export function assessTaskRelevantEvidence(params: {
   // Every failed check must be an ignorable residual class.
   for (const check of failed) {
     if (
+      !outOfScope(check) &&
       !isIgnorableResidualCheck(check, {
         testsRequired,
         behaviorRequired,
@@ -147,6 +169,10 @@ export function assessTaskRelevantEvidence(params: {
   ];
   let residualKind: TaskRelevantResidualKind = "none";
 
+  if (failed.some(outOfScope)) {
+    residualCodes.push("residual_out_of_scope_preexisting");
+    residualKind = "out_of_scope_preexisting";
+  }
   if (failed.some((check) => check.kind === "syntax") ||
     diagnostics.some((diagnostic) =>
       isPhantomSecondaryDiagnostic({
@@ -286,6 +312,39 @@ function isIgnorableResidualCheck(
     return true;
   }
   return false;
+}
+
+/**
+ * Failed typecheck/build whose parsed errors all lie outside the change scope.
+ * Needs at least one parsed error for the check and a non-empty scope; an
+ * unparsed failure is never assumed to be pre-existing.
+ */
+function isOutOfScopeCompileResidual(
+  check: VerificationCheckResult,
+  diagnostics: readonly VerificationDiagnostic[],
+  scopePaths: readonly string[],
+): boolean {
+  if (
+    check.kind !== "typecheck" &&
+    check.kind !== "build" &&
+    check.kind !== "diagnostics"
+  ) {
+    return false;
+  }
+  if (scopePaths.length === 0) return false;
+  const errors = diagnostics.filter(
+    (diagnostic) =>
+      diagnostic.checkId === check.checkId &&
+      (diagnostic.severity === "error" ||
+        (diagnostic.severity as string | undefined) === "fatal"),
+  );
+  if (errors.length === 0) return false;
+  const unjudgeable = errors.some((diagnostic) => {
+    const path = normalizeVerificationPath(diagnostic.path);
+    return isSyntheticPath(path) || /^(\/|[A-Za-z]:\/)/.test(path);
+  });
+  if (unjudgeable) return false;
+  return selectAskScopedDefects(errors, scopePaths).length === 0;
 }
 
 function isEmptyTestHarnessFailure(

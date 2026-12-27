@@ -12,7 +12,9 @@ Persist a Desktop/VS Code–parity session timeline while a run is in progress (
 - `plan_ready` keeps objective, stepCount, and capped `stepSummaries` (not the full plan body)
 - `decision_made` keeps route, task size and its source, and the routing `direction` (intent, whether the ballot fell back to the deterministic vote, and reason codes)
 - `model_turn` keeps tokens, cache hit and miss tokens, `messageCount`, compaction pressure and stages, prompt cache class, and retry count
-- `verification_completed` keeps status, reason codes, `runnerStatus`, `runnerReasonCodes`, and `declaredChecks` (each declared command with its expected exit and output, actual exit, outcome, and output tail)
+- `verification_completed` keeps status, reason codes, `runnerStatus`, `runnerReasonCodes`, `declaredChecks` (each declared command with its expected exit and output, actual exit, outcome, and output tail), the runner's per-check `checks`, and `truncated`
+- `stage_completed` keeps `discoveryStop` (why the discovery dig ended and after how many model turns) and, on stage `plan_ready`, `planRejection` (why a plan pass was refused: reason code, failing quality codes, concrete step count)
+- `tool_started` / `tool_completed` keep the tool `effect` class (`read`, `mutate`, `process`, `external`)
 - `run_end` when the run terminates
 
 Filenames: `MM-DD-YYYY-HH-MM-<sessionId>.jsonl` (often `thread_…`).

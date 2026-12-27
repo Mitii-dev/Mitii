@@ -95,4 +95,72 @@ describe('compactEvent run diagnostics', () => {
       declaredChecks,
     });
   });
+
+  it('keeps per-check results and the truncation flag on verification_completed', () => {
+    const checks = [
+      { checkId: 'root:typecheck', kind: 'typecheck', outcome: 'failed', summary: 'TS2415 in src/old.ts' },
+    ];
+    const line = compactEvent(
+      {
+        type: 'verification_completed',
+        runId: 'r1',
+        at,
+        status: 'implemented_unverified',
+        reasonCodes: ['checks_failed'],
+        checks,
+        diagnostics: [],
+        warnings: [],
+        truncated: true,
+      } as RunEvent,
+      limits,
+    );
+    expect(line).toMatchObject({ checks, truncated: true });
+  });
+
+  it('keeps the tool effect class on tool events', () => {
+    const line = compactEvent(
+      {
+        type: 'tool_completed',
+        runId: 'r1',
+        at,
+        callId: 'c1',
+        toolName: 'apply_patch',
+        effect: 'mutate',
+        status: 'succeeded',
+        summary: 'patches=1 paths=src/a.ts',
+      } as RunEvent,
+      limits,
+    );
+    expect(line).toMatchObject({ toolName: 'apply_patch', effect: 'mutate' });
+  });
+
+  it('keeps why discovery stopped on stage_completed', () => {
+    const line = compactEvent(
+      {
+        type: 'stage_completed',
+        runId: 'r1',
+        at,
+        stage: 'discovery',
+        discoveryStop: { reasonCode: 'discovery_dig_verdict_stable', modelTurns: 4 },
+      } as RunEvent,
+      limits,
+    );
+    expect(line).toMatchObject({
+      stage: 'discovery',
+      discoveryStop: { reasonCode: 'discovery_dig_verdict_stable', modelTurns: 4 },
+    });
+  });
+
+  it('keeps why the plan gate refused a draft on stage_completed', () => {
+    const planRejection = {
+      reasonCode: 'plan_quality_failed',
+      qualityCodes: ['plan_quality_no_concrete_targets'],
+      concreteTargets: 0,
+    };
+    const line = compactEvent(
+      { type: 'stage_completed', runId: 'r1', at, stage: 'plan_ready', planRejection } as RunEvent,
+      limits,
+    );
+    expect(line).toMatchObject({ stage: 'plan_ready', planRejection });
+  });
 });

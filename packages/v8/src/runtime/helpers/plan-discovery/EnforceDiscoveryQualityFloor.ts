@@ -15,8 +15,16 @@ export function isProductiveDiscoveryPath(path: string): boolean {
 
 export function countProductiveReads(
   filesRead: readonly { path: string }[],
+  isChangeSurface?: (path: string) => boolean,
 ): number {
-  return countProductiveDiscoveryReads(filesRead);
+  if (!isChangeSurface) return countProductiveDiscoveryReads(filesRead);
+  const seen = new Set<string>();
+  for (const file of filesRead) {
+    if (isProductiveDiscoveryReadPath(file.path) || isChangeSurface(file.path)) {
+      seen.add(file.path.replace(/\\/g, "/").toLowerCase());
+    }
+  }
+  return seen.size;
 }
 
 export interface EnforceDiscoveryQualityFloorInput {
@@ -29,6 +37,11 @@ export interface EnforceDiscoveryQualityFloorInput {
   minProductiveReads?: number;
   searchCount?: number;
   minSearches?: number;
+  /**
+   * Paths the ask itself changes (e.g. the manifest for a dependency ask).
+   * They count as productive even when the generic rule treats them as padding.
+   */
+  isChangeSurface?: (path: string) => boolean;
 }
 
 export interface EnforceDiscoveryQualityFloorResult {
@@ -40,7 +53,10 @@ export interface EnforceDiscoveryQualityFloorResult {
 export function enforceDiscoveryQualityFloor(
   input: EnforceDiscoveryQualityFloorInput,
 ): EnforceDiscoveryQualityFloorResult {
-  const productiveReads = countProductiveReads(input.brief.filesRead);
+  const productiveReads = countProductiveReads(
+    input.brief.filesRead,
+    input.isChangeSurface,
+  );
   if (!input.requireFloor) {
     return {
       ok: true,

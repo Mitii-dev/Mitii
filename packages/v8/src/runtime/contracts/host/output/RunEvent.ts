@@ -37,7 +37,9 @@ import { agentRunResultSchema } from "./AgentRunResult";
 import { runEvidenceSchema } from "./RunEvidence";
 import {
   decisionDirectionSchema,
+  discoveryStopSchema,
   modelTurnDiagnosticsShape,
+  planRejectionSchema,
   verificationRunnerDiagnosticsShape,
 } from "./RunEventDiagnostics";
 
@@ -65,6 +67,8 @@ export const runEventSchema = z.discriminatedUnion("type", [
       stage: agentActiveStageSchema,
       at: z.string().datetime(),
       reasonCodes: z.array(z.enum(AGENT_REASON_CODES)).optional(),
+      discoveryStop: discoveryStopSchema.optional(),
+      planRejection: planRejectionSchema.optional(),
     })
     .strict(),
   z

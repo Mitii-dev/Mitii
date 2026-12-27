@@ -1,17 +1,30 @@
 /**
  * Thin anti-junk gate for plan artifacts already validated by modules/planning.
- * Rejects empty / title-only / generic three-phase skeletons.
+ * Rejects empty / title-only / generic three-phase skeletons. A step is
+ * concrete when it names a file or symbol, a write target, or a
+ * package-manager command that changes the workspace.
  */
-import { isConcretePlanTargetRef } from "../../../modules/planning";
+import { isConcretePlanStep, type ConcretePlanStepShape } from "../../../modules/planning";
+
+export type HollowPlanStep = ConcretePlanStepShape;
+
+/** Steps that name concrete work (see `isConcretePlanStep`). */
+export function countConcretePlanSteps(
+  phases: ReadonlyArray<{ steps?: readonly HollowPlanStep[] }> | undefined,
+): number {
+  return (phases ?? [])
+    .flatMap((phase) => phase.steps ?? [])
+    .filter((step) => step && typeof step === "object" && isConcretePlanStep(step)).length;
+}
+
+function stepText(step: HollowPlanStep): string {
+  return `${step.intent ?? ""} ${step.actionSummary ?? ""}`;
+}
 
 export function rejectHollowPlan(plan: {
   phases?: Array<{
     name?: string;
-    steps?: Array<{
-      intent?: string;
-      actionSummary?: string;
-      targetRefs?: readonly string[];
-    }>;
+    steps?: HollowPlanStep[];
   }>;
   title?: string;
   openQuestions?: readonly string[];
@@ -50,19 +63,14 @@ export function rejectHollowPlan(plan: {
   const openQuestions = (plan.openQuestions ?? []).filter(
     (question) => question.trim().length > 0,
   );
-  const concreteTargets = allSteps.some((step) => {
-    if (!step || typeof step !== "object") return false;
-    const refs = (step as { targetRefs?: readonly string[] }).targetRefs ?? [];
-    return refs.some((ref) => isConcretePlanTargetRef(ref));
-  });
+  const concreteTargets = countConcretePlanSteps(phases) > 0;
   if (openQuestions.length > 0 && !concreteTargets) {
     return { ok: false, reasonCode: "plan_hollow_open_questions" };
   }
 
   const genericChange = allSteps.every((step) => {
     if (!step || typeof step !== "object") return true;
-    const text = `${(step as { intent?: string }).intent ?? ""} ${(step as { actionSummary?: string }).actionSummary ?? ""}`;
-    return /^(change|implement|update|fix)\b/i.test(text.trim()) && !concreteTargets;
+    return /^(change|implement|update|fix)\b/i.test(stepText(step).trim()) && !concreteTargets;
   });
   if (genericChange && allSteps.length > 0 && !concreteTargets) {
     return { ok: false, reasonCode: "plan_hollow_generic_change" };
@@ -72,9 +80,8 @@ export function rejectHollowPlan(plan: {
     !concreteTargets &&
     allSteps.some((step) => {
       if (!step || typeof step !== "object") return false;
-      const text = `${(step as { intent?: string }).intent ?? ""} ${(step as { actionSummary?: string }).actionSummary ?? ""}`;
       return /\b(unclear|stated scope|as needed|appropriately|do the thing|fix it)\b/i.test(
-        text,
+        stepText(step),
       );
     });
   if (unclearWithoutTargets) {

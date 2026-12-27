@@ -5,6 +5,7 @@
 import type { PlanArtifact } from "../../../modules/planning";
 import {
   commandLineSatisfies,
+  isEnvironmentLimitedRow,
   type TaskList,
 } from "../../../modules/task-list";
 import type { RuntimeStartInput } from "../../contracts/input/RuntimeStartInput";
@@ -20,7 +21,10 @@ function isExecutionChecklist(list: TaskList | undefined): boolean {
   return true;
 }
 
-/** True when the checklist still has work the host can Continue into. */
+/**
+ * True when the checklist still has work the host can Continue into.
+ * Environment-limited rows are terminal: retrying cannot change this machine.
+ */
 export function hasOpenExecutionChecklist(
   list: TaskList | undefined,
 ): boolean {
@@ -29,23 +33,38 @@ export function hasOpenExecutionChecklist(
     (item) =>
       item.status === "pending" ||
       item.status === "active" ||
-      item.status === "blocked",
+      (item.status === "blocked" && !isEnvironmentLimitedRow(item)),
   );
 }
 
 /**
  * A blocker recorded by `record_phase_outcome` ends that run only. When the
- * user continues, the blocked phase is the active one again.
+ * user continues, the blocked phase is the active one again. Environment-limited
+ * rows stay blocked; Continue moves on to the next pending row instead.
  */
-function reopenBlockedPhase(list: TaskList | undefined): TaskList | undefined {
-  if (!list || list.items.some((item) => item.status === "active")) return list;
-  const blocked = list.items.find((item) => item.status === "blocked");
-  if (!blocked) return list;
+function reopenBlockedPhase(
+  list: TaskList | undefined,
+): { list: TaskList; reasonCode: string } | undefined {
+  if (!list || list.items.some((item) => item.status === "active")) return undefined;
+  const blocked = list.items.find(
+    (item) => item.status === "blocked" && !isEnvironmentLimitedRow(item),
+  );
+  const next =
+    blocked ??
+    (list.items.some(isEnvironmentLimitedRow)
+      ? list.items.find((item) => item.status === "pending")
+      : undefined);
+  if (!next) return undefined;
   return {
-    ...list,
-    items: list.items.map((item) =>
-      item.id === blocked.id ? { ...item, status: "active" as const } : item,
-    ),
+    list: {
+      ...list,
+      items: list.items.map((item) =>
+        item.id === next.id ? { ...item, status: "active" as const } : item,
+      ),
+    },
+    reasonCode: blocked
+      ? "desk_blocked_phase_reopened"
+      : "desk_environment_limited_phase_skipped",
   };
 }
 
@@ -126,9 +145,9 @@ export function hydrateStartTaskList(input: {
   }
   const live = input.store.getSlice<TaskList>("taskList");
   const reopened = reopenBlockedPhase(live);
-  if (reopened && reopened !== live) {
-    input.store.setSlice("taskList", reopened);
-    reasonCodes.push("desk_blocked_phase_reopened");
+  if (reopened) {
+    input.store.setSlice("taskList", reopened.list);
+    reasonCodes.push(reopened.reasonCode);
   }
 
   const completed = input.start.completedPlanStepIds;

@@ -1,5 +1,6 @@
 import type { PlanArtifact } from "../../../modules/planning";
 import {
+  isEnvironmentLimitedRow,
   TaskListPipeline,
   type TaskList,
 } from "../../../modules/task-list";
@@ -72,7 +73,12 @@ export function rematerializePlanDesk(input: {
   const completed = [
     ...(input.store.getSlice<string[]>("completedPlanStepIds") ?? []),
     ...kept.items
-      .filter((item) => item.status === "done" || item.status === "skipped")
+      .filter(
+        (item) =>
+          item.status === "done" ||
+          item.status === "skipped" ||
+          isEnvironmentLimitedRow(item),
+      )
       .map((item) => item.sourceRef?.trim() || item.id),
   ];
   const refilled = new TaskListPipeline().refillFromPlan(

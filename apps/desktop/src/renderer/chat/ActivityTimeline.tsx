@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { DesktopActivityItem } from '../../shared/activity.js';
+import type { DesktopFileChanges } from '../../shared/fileChanges.js';
 import { ActionRow, CommandRow, MetaRow } from './ActivityRows.js';
 import { describeActivityRow } from './activityView.js';
+import { MarkdownBody } from './MarkdownBody.js';
+import { interleaveNarration, type NarrationAnchor } from './narration.js';
+import { PatchBlock } from './PatchBlock.js';
+import { patchesByRow } from './patchBlocks.js';
 import {
   nextTypedLength,
   typedSlice,
@@ -18,6 +23,12 @@ interface ActivityTimelineProps {
   streaming?: boolean;
   /** When the assistant turn finished (for final thinking durations). */
   endAt?: number;
+  /** Answer text, woven into the timeline one branch per line. */
+  text?: string;
+  textAnchors?: NarrationAnchor[];
+  /** Turn diffs shown as code blocks under the edit rows that made them. */
+  fileChanges?: DesktopFileChanges;
+  onOpenFile?: (path: string, line?: number, column?: number) => void;
 }
 
 const BRANCHES = ['arc', 'elbow', 'reach', 'twig'] as const;
@@ -165,16 +176,37 @@ export function ActivityTimeline({
   items,
   streaming = false,
   endAt,
+  text = '',
+  textAnchors,
+  fileChanges,
+  onOpenFile,
 }: ActivityTimelineProps) {
   const rows = timelineRowsForPaint(items, streaming);
-  if (rows.length === 0) return null;
+  const entries = interleaveNarration(rows, text, textAnchors);
+  const patches = patchesByRow(rows, fileChanges);
+  if (entries.length === 0) return null;
 
   return (
     <ol
       className={`timeline${streaming ? ' timeline--streaming' : ''}`}
       aria-label="Agent activity"
     >
-      {rows.map((item, index) => {
+      {entries.map((entry, position) => {
+        const branch = BRANCHES[position % BRANCHES.length];
+        if (entry.kind === 'text') {
+          return (
+            <li
+              key={entry.id}
+              className={`timeline__row timeline__row--done timeline__row--kind-text timeline__row--branch-${branch}`}
+            >
+              <span className="timeline__marker" aria-hidden />
+              <div className="timeline__row-text timeline__row-text--narration">
+                <MarkdownBody text={entry.text} onOpenFile={onOpenFile} toolbar={false} />
+              </div>
+            </li>
+          );
+        }
+        const { item, index } = entry;
         const isLast = index === rows.length - 1;
         const running = Boolean(
           item.status === 'running' ||
@@ -184,8 +216,8 @@ export function ActivityTimeline({
               item.status !== 'failed'),
         );
         const state = rowState(item, running);
-        const branch = BRANCHES[index % BRANCHES.length];
         const isThinking = item.kind === 'thinking';
+        const rowPatches = patches.get(item.id) ?? [];
         const thinkingActive = isThinking && running;
         const view = isThinking ? null : describeActivityRow(item);
 
@@ -219,7 +251,16 @@ export function ActivityTimeline({
                 {view.kind === 'command' ? (
                   <CommandRow view={view} item={item} />
                 ) : view.kind === 'action' ? (
-                  <ActionRow view={view} />
+                  <>
+                    <ActionRow view={view} />
+                    {rowPatches.map((file) => (
+                      <PatchBlock
+                        key={file.path}
+                        file={file}
+                        onOpenFile={onOpenFile ? (path) => onOpenFile(path) : undefined}
+                      />
+                    ))}
+                  </>
                 ) : (
                   <MetaRow view={view} />
                 )}

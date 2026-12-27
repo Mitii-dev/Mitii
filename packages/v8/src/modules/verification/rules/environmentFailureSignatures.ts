@@ -1,7 +1,8 @@
 /**
  * Output signatures of a command its execution environment refused or could
  * not host: OS permission, sandbox, a missing program, an unreachable local
- * service, or a browser / device runtime that would not start. Such a failure
+ * service, a browser / device runtime that would not start, or configuration
+ * (environment variables, `.env` keys) the machine does not provide. Such a failure
  * says nothing about the change under test, so callers report it as blocked or
  * unavailable rather than failed. Add or remove an entry to tune detection.
  */
@@ -13,6 +14,7 @@ export const ENVIRONMENT_FAILURE_KINDS = [
   "service_unreachable",
   "browser_runtime",
   "device_runtime",
+  "missing_config",
 ] as const;
 
 export type EnvironmentFailureKind = (typeof ENVIRONMENT_FAILURE_KINDS)[number];
@@ -86,6 +88,26 @@ export const ENVIRONMENT_FAILURE_SIGNATURES: readonly EnvironmentFailureSignatur
     id: "adb_device_offline",
     kind: "device_runtime",
     pattern: /\badb\b.*\bdevice (?:offline|unauthorized|not found)\b/i,
+  },
+  {
+    id: "dotenv_key_missing",
+    kind: "missing_config",
+    pattern: /\b[A-Z][A-Z0-9_]{2,}\b[`'"]? (?:is )?(?:missing|not set|not defined|undefined) (?:from|in) (?:your |the )?\.env\b/,
+  },
+  {
+    id: "env_var_not_set",
+    kind: "missing_config",
+    pattern: /\benvironment variable [`'"]?[A-Z][A-Z0-9_]{2,}[`'"]? (?:is )?(?:not set|missing|required|undefined|not defined)\b/i,
+  },
+  {
+    id: "missing_required_env",
+    kind: "missing_config",
+    pattern: /\bmissing required env(?:ironment)?(?: var(?:iable)?s?)?\b[:\s]+[`'"]?[A-Z][A-Z0-9_]{2,}/i,
+  },
+  {
+    id: "dotenv_file_missing",
+    kind: "missing_config",
+    pattern: /\bENOENT\b.*[\\/'"\s]\.env(?:\.[\w-]+)?['"]?(?:\s|$)/,
   },
 ];
 

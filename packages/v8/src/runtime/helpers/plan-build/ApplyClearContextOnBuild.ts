@@ -11,6 +11,7 @@ const DIG_SLICE_KEYS = [
   "discoveryPass",
   "situationPack",
   "toolJournal",
+  "toolSummaries",
   "conversation",
   "modelMessages",
   "turnLoop",

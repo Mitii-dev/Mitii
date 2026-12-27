@@ -2,6 +2,7 @@
 
 import { type DesktopActivityItem } from '../../shared/activity.js';
 import { isTransientEngineNetworkError } from '../shell/engineNetwork.js';
+import type { NarrationAnchor } from './narration.js';
 
 export interface StreamProgress {
   started: boolean;
@@ -9,6 +10,7 @@ export interface StreamProgress {
   streamId?: string;
   assistant: string;
   activity: DesktopActivityItem[];
+  textAnchors?: NarrationAnchor[];
 }
 
 export function createStreamProgress(streamId?: string): StreamProgress {

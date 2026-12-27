@@ -64,7 +64,7 @@ export function commandText(summary: string | undefined): string {
   return unquote(argv ?? text).trim();
 }
 
-function toolNameOf(item: DesktopActivityItem): string {
+export function toolNameOf(item: DesktopActivityItem): string {
   if (item.toolName) return item.toolName;
   if (/^(Failed )?Apply patch\b/.test(item.title)) return 'apply_patch';
   return /^(?:Failed |Running )?([a-z][\w]*)(?: · |$)/.exec(item.title)?.[1] ?? 'tool';

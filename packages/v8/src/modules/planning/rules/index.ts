@@ -68,3 +68,10 @@ export const PLANNING_WORKING_SET_POLICY = {
   dependencyEdgeTypes: ["imports", "depends_on"] as const,
   dependentEdgeTypes: ["imports", "calls", "references"] as const,
 } as const;
+
+export {
+  PACKAGE_MANAGER_MUTATIONS,
+  type PackageManagerMutation,
+} from "./packageManagerMutations";
+
+export { PLAN_REJECTION_HINTS, PLAN_REJECTION_CONCRETE_HINT } from "./planRejectionHints";

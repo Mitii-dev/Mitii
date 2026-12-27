@@ -1,5 +1,8 @@
-import { matchExternalRuntimeRunner } from "../../verification";
-import type { PlanArtifact, PlanningParsedInput } from "../contracts";
+import {
+  matchExternalRuntimeConfig,
+  matchExternalRuntimeRunner,
+} from "../../verification";
+import type { PlanArtifact, PlanStep, PlanningParsedInput } from "../contracts";
 import {
   extractPackageScripts,
   type ObservedPackageScript,
@@ -10,38 +13,51 @@ const VALUE_FLAGS = new Set(["--dir", "--prefix", "-C", "--cwd", "--filter", "-F
 const MAX_SCRIPT_HOPS = 3;
 const MANUAL_QA_LIMIT = 12;
 
+type Phase = PlanArtifact["phases"][number];
+
 /**
- * A Verify step whose command starts a live browser or device runtime moves to
- * manual QA when the Verify phase declares another runnable check. When it is
- * the only Verify check it stays; run-time evidence then reports it honestly.
+ * A Verify check (a Verify step's command or a `verification.commands` entry)
+ * that starts a live browser or device runtime moves to manual QA when the plan
+ * declares another runnable check. When it is the only check it stays;
+ * run-time evidence then reports it honestly.
  */
 export function demoteExternalRuntimeVerify(
   plan: PlanArtifact,
   input: PlanningParsedInput,
-  isVerifyPhase: (phase: PlanArtifact["phases"][number]) => boolean,
+  isVerifyPhase: (phase: Phase) => boolean,
 ): PlanArtifact {
   const scripts = (input.discoveryBrief?.filesRead ?? []).flatMap((file) =>
     file.excerpt ? extractPackageScripts(file.path, file.excerpt) : [],
   );
-  const demoted: string[] = [];
+  const planCreated = planCreatedRuntimeScript(plan, isVerifyPhase);
+  const isExternal = (command: string | undefined) =>
+    startsExternalRuntime(command, scripts, { planCreated });
+  const verifySteps = plan.phases
+    .filter(isVerifyPhase)
+    .flatMap((phase) => phase.steps)
+    .filter((step) => step.verification?.trim());
+  const externalSteps = verifySteps.filter((step) => isExternal(step.verification));
+  const commands = plan.verification.commands.filter((command) => command.trim());
+  const externalCommands = commands.filter((command) => isExternal(command));
+  const runnable =
+    verifySteps.some((step) => !isExternal(step.verification)) ||
+    commands.some((command) => !isExternal(command));
+  if (!runnable || externalSteps.length + externalCommands.length === 0) return plan;
+
+  const demoted = [
+    ...externalSteps.map((step) => step.verification!.trim()),
+    ...externalCommands.map((command) => command.trim()),
+  ];
+  const demotedKeys = new Set(demoted.map(normalizeCommand));
   const phases = plan.phases.map((phase) => {
     if (!isVerifyPhase(phase)) return phase;
-    const external = phase.steps.filter((step) =>
-      startsExternalRuntime(step.verification, scripts),
-    );
-    const runnable = phase.steps.filter(
-      (step) =>
-        step.verification?.trim() &&
-        !startsExternalRuntime(step.verification, scripts),
-    );
-    if (external.length === 0 || runnable.length === 0) return phase;
-    demoted.push(...external.map((step) => step.verification!.trim()));
-    return { ...phase, steps: phase.steps.filter((step) => !external.includes(step)) };
+    const kept = phase.steps.filter((step) => !externalSteps.includes(step));
+    if (kept.length === phase.steps.length) return phase;
+    // Schema requires a non-empty step list; keep the row without its command.
+    return { ...phase, steps: kept.length > 0 ? kept : [stripVerifyCommand(phase.steps[0]!)] };
   });
-  if (demoted.length === 0) return plan;
-  const demotedKeys = new Set(demoted.map(normalizeCommand));
   const manualQa = [...plan.verification.manualQa];
-  for (const command of demoted) {
+  for (const command of new Set(demoted)) {
     const note = `Run \`${command}\` where a browser/device is available`.slice(0, 300);
     if (!manualQa.includes(note)) manualQa.push(note);
   }
@@ -62,18 +78,64 @@ export function demoteExternalRuntimeVerify(
 export function startsExternalRuntime(
   command: string | undefined,
   scripts: readonly ObservedPackageScript[],
-  hops = 0,
+  options: { hops?: number; planCreated?: (command: string) => boolean } = {},
 ): boolean {
   const value = command?.trim();
   if (!value) return false;
   if (/(?:^|\s)--(?:list|dry-run|help|version)\b/.test(value)) return false;
   if (matchExternalRuntimeRunner(value)) return true;
+  if (options.planCreated?.(value)) return true;
+  const hops = options.hops ?? 0;
   if (hops >= MAX_SCRIPT_HOPS) return false;
   const name = scriptNameOf(value);
   if (!name) return false;
   const script = scripts.find((candidate) => candidate.name === name);
   if (!script || script.command.trim() === value) return false;
-  return startsExternalRuntime(script.command, scripts, hops + 1);
+  return startsExternalRuntime(script.command, scripts, { ...options, hops: hops + 1 });
+}
+
+/**
+ * A command that runs a file this plan writes belongs to a live-runtime suite
+ * when the writing step names a runner or runner config, or the plan writes a
+ * runner config (`wdio.*.conf.*`, `playwright.config.*`, …).
+ */
+export function planCreatedRuntimeScript(
+  plan: PlanArtifact,
+  isVerifyPhase: (phase: Phase) => boolean,
+): (command: string) => boolean {
+  const writers = plan.phases.flatMap((phase) =>
+    phase.steps.map((step) => ({
+      step,
+      paths: (step.write ?? (isVerifyPhase(phase) ? [] : step.targetRefs)).map(normalizePath),
+    })),
+  );
+  const writesConfig = writers.some(({ paths }) =>
+    paths.some((path) => matchExternalRuntimeConfig(path)),
+  );
+  return (command) => {
+    const tokens = new Set(command.split(/\s+/).map(normalizePath).filter(Boolean));
+    return writers.some(
+      ({ step, paths }) =>
+        paths.some((path) => tokens.has(path)) && (writesConfig || stepNamesRunner(step)),
+    );
+  };
+}
+
+function stepNamesRunner(step: PlanStep): boolean {
+  const text = [step.intent, step.actionSummary, step.expectedOutcome].join(" ");
+  return (
+    Boolean(matchExternalRuntimeRunner(text)) ||
+    text.split(/\s+/).some((token) => matchExternalRuntimeConfig(token))
+  );
+}
+
+function normalizePath(path: string): string {
+  return path.trim().replace(/^['"`]+|['"`]+$/g, "").replace(/^\.\//, "");
+}
+
+function stripVerifyCommand(step: PlanStep): PlanStep {
+  const { verification: _verification, expectedExit: _exit, expectOutput: _output, ...rest } = step;
+  return rest;
 }
 
 function scriptNameOf(command: string): string | undefined {

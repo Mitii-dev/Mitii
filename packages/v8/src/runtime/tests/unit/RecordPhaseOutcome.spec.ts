@@ -460,3 +460,43 @@ describe("run-created scratch deletes", () => {
     ).toBe(true);
   });
 });
+
+describe("recordPhaseOutcome environment refusals", () => {
+  it("blocks the row and its same-check sibling as environment-limited after repeated refused completion claims", () => {
+    const store = StoreManager.create("phase-outcome-env-stall");
+    store.setSlice("taskList", {
+      schemaVersion: 1,
+      source: "plan",
+      purpose: "execution",
+      items: [
+        { id: "v1", title: "Run unit suite", status: "active", settleOn: "verify", verify: "pnpm test", phaseId: "verify" },
+        { id: "v2", title: "Run unit suite again", status: "pending", settleOn: "verify", verify: "pnpm test -- --runInBand", phaseId: "verify" },
+      ],
+    } satisfies TaskList);
+    applyTaskSettleToStore({
+      store,
+      args: { command: "pnpm", args: ["test"] },
+      toolId: "run_command",
+      effect: "process",
+      status: "succeeded",
+      output: {
+        exitCode: 1,
+        argv: ["pnpm", "test"],
+        stderr: "Error: environment variable DATABASE_URL is not set",
+      },
+    });
+    const claim = { outcome: "complete", summary: "tests ran", verifiedBy: "pnpm test" };
+    const results = [1, 2, 3].map(() => recordPhaseOutcome({ store, args: claim }));
+    expect(results[0]).toMatchObject({ ok: false, reasonCode: "outcome_rejected_environment_limited" });
+    expect(results[2]).toMatchObject({ blocked: true });
+    expect(statusOf(store, "v1")).toBe("blocked");
+    expect(statusOf(store, "v2")).toBe("blocked");
+    expect(
+      store.getSlice<TaskList>("taskList")?.items.map((item) => item.blockedBy),
+    ).toEqual(["environment", "environment"]);
+    expect(store.getSlice<{ blocker?: string; environment?: { kind: string } }>(PHASE_BLOCKER_SLICE)).toMatchObject({
+      blocker: "environment_limited:missing_config",
+      environment: { kind: "missing_config", command: "pnpm test" },
+    });
+  });
+});

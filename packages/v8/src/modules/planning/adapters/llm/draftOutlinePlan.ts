@@ -9,6 +9,8 @@ import { PLAN_STEP_PATH_LIMITS } from "../../rules";
 import { collectPlanJson, parseDraftJson } from "./modelJson";
 import { coerceDiscoveredPlanDraft } from "./coerceDiscoveredPlanDraft";
 import { isNonTerminatingCommand } from "../../helpers/nonTerminatingCommand";
+import { renderPlanRejectionPrompt } from "../../helpers/renderPlanRejectionPrompt";
+import { namesPackageManagerMutation } from "../../helpers/concretePlanStep";
 
 const OUTLINE_SYSTEM = `Draft a plan OUTLINE only.
 Return JSON: { "objective": string, "verificationCommands": string[], "phases": [{ "name": string, "files": string[], "action": string }] }.
@@ -26,12 +28,15 @@ export async function draftOutlinePlan(params: {
       { role: "system", content: OUTLINE_SYSTEM },
       {
         role: "user",
-        content: JSON.stringify({
-          query: params.input.query,
-          files: params.discoveryBrief.filesRead.map((file) => file.path),
-          surfaces: params.discoveryBrief.proposedChangeSurfaces.map((s) => s.path),
-          verify: params.discoveryBrief.verificationHints,
-        }),
+        content: renderPlanRejectionPrompt(
+          JSON.stringify({
+            query: params.input.query,
+            files: params.discoveryBrief.filesRead.map((file) => file.path),
+            surfaces: params.discoveryBrief.proposedChangeSurfaces.map((s) => s.path),
+            verify: params.discoveryBrief.verificationHints,
+          }),
+          params.input,
+        ),
       },
     ],
     temperature: 0,
@@ -61,10 +66,10 @@ export async function draftOutlinePlan(params: {
       const files = (phase.files ?? [])
         .filter(Boolean)
         .slice(0, PLAN_STEP_PATH_LIMITS.draftPaths);
-      if (files.length === 0) return [];
+      const action = (phase.action ?? "").trim().slice(0, 600);
+      if (files.length === 0 && (verify || !namesPackageManagerMutation(action))) return [];
       const label = outlinePhaseLabel(phase.name, verify);
       if (!verify) changeIndex += 1;
-      const action = (phase.action ?? "").trim().slice(0, 600);
       return [
         {
           phaseHint: verify ? ("verify" as const) : ("change" as const),
@@ -74,7 +79,9 @@ export async function draftOutlinePlan(params: {
           actionSummary: verify
             ? `Verify with ${(verifyCommands.length > 0 ? verifyCommands : ["declared verify command"]).join(", ")}`
             : action
-              ? `${action} (${files.join(", ")})`
+              ? files.length > 0
+                ? `${action} (${files.join(", ")})`
+                : action
               : `Apply outline work in ${files.join(", ")}`,
           targetRefs: files,
           expectedOutcome: verify

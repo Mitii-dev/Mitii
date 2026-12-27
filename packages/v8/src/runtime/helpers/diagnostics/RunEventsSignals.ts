@@ -12,6 +12,8 @@ export const runRepeatedToolCallSchema = z.object({
   toolName: z.string(),
   summary: z.string(),
   count: z.number().int().positive(),
+  /** Tool effect class from the event (`read`, `mutate`, ...), when logged. */
+  effect: z.string().optional(),
 });
 
 export const runDecisionSchema = z.object({
@@ -87,9 +89,51 @@ export function readRunVerification(event: unknown): RunVerification | undefined
   };
 }
 
+/** Raw outcome of each declared plan verify command on a verdict event. */
+export function readDeclaredOutcomes(event: unknown): string[] {
+  const parsed = verificationEventSchema.safeParse(event);
+  if (!parsed.success) return [];
+  return (parsed.data.declaredChecks ?? []).map((check) => check.outcome);
+}
+
+const discoveryStopEventSchema = z.object({
+  stage: z.literal("discovery"),
+  discoveryStop: z.object({
+    reasonCode: z.string(),
+    modelTurns: z.number(),
+  }),
+});
+
+/** Why discovery stopped, from a `stage_completed` event for stage `discovery`. */
+export function readDiscoveryStop(
+  event: unknown,
+): { reasonCode: string; modelTurns: number } | undefined {
+  const parsed = discoveryStopEventSchema.safeParse(event);
+  return parsed.success ? parsed.data.discoveryStop : undefined;
+}
+
+export const runPlanRejectionSchema = z.object({
+  reasonCode: z.string(),
+  qualityCodes: z.array(z.string()),
+  concreteTargets: z.number(),
+});
+
+export type RunPlanRejection = z.infer<typeof runPlanRejectionSchema>;
+
+const planRejectionEventSchema = z.object({
+  stage: z.literal("plan_ready"),
+  planRejection: runPlanRejectionSchema,
+});
+
+/** Why the plan gate refused a draft, from a `stage_completed` event for stage `plan_ready`. */
+export function readPlanRejection(event: unknown): RunPlanRejection | undefined {
+  const parsed = planRejectionEventSchema.safeParse(event);
+  return parsed.success ? parsed.data.planRejection : undefined;
+}
+
 /** Tool calls with the same tool and summary seen at least three times, most first. */
 export function repeatedToolCalls(
-  calls: readonly { toolName: string; summary: string }[],
+  calls: readonly { toolName: string; summary: string; effect?: string }[],
 ): RunRepeatedToolCall[] {
   const counts = new Map<string, RunRepeatedToolCall>();
   for (const call of calls) {
@@ -97,7 +141,14 @@ export function repeatedToolCalls(
     const key = `${call.toolName}\u0000${summary}`;
     const existing = counts.get(key);
     if (existing) existing.count += 1;
-    else counts.set(key, { toolName: call.toolName, summary, count: 1 });
+    else {
+      counts.set(key, {
+        toolName: call.toolName,
+        summary,
+        count: 1,
+        ...(call.effect ? { effect: call.effect } : {}),
+      });
+    }
   }
   return [...counts.values()]
     .filter((entry) => entry.count >= REPEATED_TOOL_CALL_MIN)

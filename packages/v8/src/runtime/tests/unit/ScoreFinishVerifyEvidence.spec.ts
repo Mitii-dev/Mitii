@@ -372,6 +372,36 @@ describe("scoreFinishVerifyEvidence", () => {
     ]);
   });
 
+  it("scores a run stopped by missing .env configuration as environment, not wrong_exit", () => {
+    const argv = ["npm", "run", "test:profile", "--", "smoke", "desktop"];
+    const plan = planWithVerify({
+      id: "verify-profile",
+      intent: "Run smoke profile",
+      targetRefs: ["scripts/runProfile.ts"],
+      actionSummary: "Run smoke profile on desktop",
+      expectedOutcome: "Profile runs",
+      verification: argv.join(" "),
+      riskLevel: "low",
+    });
+    const journal = [
+      {
+        toolId: "run_command",
+        status: "succeeded",
+        outputPreview: productionPreview(argv, 1, "Error: APPIUM_HOST"),
+        outputExcerpt: [
+          "> billbuddy-test-suite@1.0.0 test:profile",
+          "Error: APPIUM_HOST is missing from your .env file.",
+          "    at requireEnv (scripts/helpers/env.ts:12:11)",
+        ].join("\n"),
+        exitCode: 1,
+      },
+    ];
+    const score = scoreFinishVerifyEvidence({ plan, journal });
+    expect(score).toMatchObject({ failed: false, unavailable: true });
+    expect(outcomes(score)).toEqual(["environment"]);
+    expect(resolveFinishAgentEvidence({ journal, plan })?.outcome).toBe("could_not_run");
+  });
+
   it("scores an environment-refused declared command as unavailable, not failed", () => {
     const plan = planWithVerify({
       id: "verify-desktop",

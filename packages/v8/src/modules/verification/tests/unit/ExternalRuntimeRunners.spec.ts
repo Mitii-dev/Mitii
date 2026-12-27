@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  EXTERNAL_RUNTIME_CONFIGS,
   EXTERNAL_RUNTIME_KINDS,
   EXTERNAL_RUNTIME_RUNNERS,
+  matchExternalRuntimeConfig,
   matchExternalRuntimeRunner,
 } from "../../index";
 
@@ -40,5 +42,42 @@ describe("matchExternalRuntimeRunner", () => {
         { id: "robot", kind: "device", pattern: /\brobot\b/ },
       ]),
     ).toEqual({ id: "robot", kind: "device" });
+  });
+});
+
+describe("matchExternalRuntimeConfig", () => {
+  it.each([
+    ["wdio.conf.ts", "webdriverio_config", "browser"],
+    ["wdio.desktop.conf.ts", "webdriverio_config", "browser"],
+    ["config/wdio.mobile.conf.mjs", "webdriverio_config", "browser"],
+    ["playwright.config.ts", "playwright_config", "browser"],
+    ["e2e/playwright.ci.config.js", "playwright_config", "browser"],
+    ["cypress.config.cjs", "cypress_config", "browser"],
+    ["nightwatch.conf.js", "nightwatch_config", "browser"],
+    [".testcaferc.json", "testcafe_config", "browser"],
+    [".detoxrc.json", "detox_config", "device"],
+    ["detox.config.js", "detox_config", "device"],
+    [".appiumrc.yaml", "appium_config", "device"],
+    ["`wdio.desktop.conf.ts`,", "webdriverio_config", "browser"],
+  ])("matches %s", (path, id, kind) => {
+    expect(matchExternalRuntimeConfig(path)).toEqual({ id, kind });
+  });
+
+  it.each([
+    "vite.config.ts",
+    "vitest.config.ts",
+    "src/wdio-helpers.ts",
+    "playwright.ts",
+    "scripts/wdio.ts",
+    "cypress/e2e/login.cy.ts",
+    "",
+  ])("ignores %s", (path) => {
+    expect(matchExternalRuntimeConfig(path)).toBeUndefined();
+  });
+
+  it("registers only known kinds", () => {
+    for (const config of EXTERNAL_RUNTIME_CONFIGS) {
+      expect(EXTERNAL_RUNTIME_KINDS).toContain(config.kind);
+    }
   });
 });

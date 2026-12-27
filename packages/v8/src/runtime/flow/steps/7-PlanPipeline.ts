@@ -12,6 +12,8 @@ import { loadClarificationSkillText } from "../../helpers/clarification";
 import {
   assemblePlanQualityGates,
   beginDiscoveryTaskList,
+  buildPlanRejection,
+  PLAN_HOLLOW_REJECTION_SLICE,
   emitPlanPhaseTelemetry,
   enforcePlanQuality,
   materializeExecutionDesk,
@@ -32,12 +34,14 @@ import { commitPlanMemoryFacts } from "../../helpers/plan/commitPlanMemoryFacts"
 import { syncCampaignStateOnStore } from "../../helpers/campaign";
 import {
   clipDiscoveryObjective,
+  resolveDiscoveryStop,
   resolvePlanDiscoveryTaskSize,
   runDiscoveryPass,
   shouldRunDiscoveryPass,
   type RunDiscoveryPassResult,
 } from "../../helpers/plan-discovery";
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
+import type { PlanRejection } from "../../contracts/host/output/RunEventDiagnostics";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
 import type { RuntimeDecisionSketch } from "./5-Decide";
 import type { StepContext } from "./StepContext";
@@ -54,6 +58,8 @@ export interface PlanPipelineSketch {
     modelTurns?: number;
   };
   hollowCheck?: ReturnType<typeof rejectHollowPlan>;
+  /** Why the plan gate refused this draft; absent when it passed. */
+  planRejection?: PlanRejection;
   quality?: ReturnType<typeof enforcePlanQuality>;
   planningStatus?: PlanningResult["status"];
   planTitle?: string;
@@ -187,6 +193,7 @@ export async function planPipeline(
         (ctx.store.getSlice<string[]>("changedFiles") ?? []).length > 0 ||
         (ctx.store.getSlice<string[]>("mutatedPaths") ?? []).length > 0,
       taskSize,
+      primaryIntent: assessment.primaryTaskIntent,
       requireQualityFloor:
         toolsAvailable &&
         (ctx.mode === "plan" ||
@@ -199,7 +206,14 @@ export async function planPipeline(
     });
     if (sink) {
       const at = new Date().toISOString();
-      sink.push({ type: "stage_completed", runId, stage: "discovery", at });
+      const discoveryStop = resolveDiscoveryStop(discoveryResult);
+      sink.push({
+        type: "stage_completed",
+        runId,
+        stage: "discovery",
+        at,
+        ...(discoveryStop ? { discoveryStop } : {}),
+      });
     }
     discoveryBrief = discoveryResult.brief;
     ctx.store.setSlice("discoveryBrief", discoveryBrief);
@@ -256,6 +270,7 @@ export async function planPipeline(
       taskSize === "small" || taskSize === "medium" || taskSize === "large"
         ? taskSize
         : undefined,
+    priorRejection: ctx.store.getSlice<PlanRejection>(PLAN_HOLLOW_REJECTION_SLICE),
   });
 
   const result = await planning.plan(input);
@@ -442,6 +457,19 @@ export async function planPipeline(
       ...telemetry.reasonCodes,
     ],
   };
+  const planRejection = buildPlanRejection({
+    hollowCheck: sketch.hollowCheck,
+    quality,
+    phases: artifact?.phases,
+  });
+  if (planRejection) sketch.planRejection = planRejection;
+  ctx.deps?.eventSink?.push({
+    type: "stage_completed",
+    runId: ctx.store.getStore().runId,
+    stage: "plan_ready",
+    at: new Date().toISOString(),
+    ...(planRejection ? { planRejection } : {}),
+  });
   ctx.store.setSlice("planPipeline", sketch);
   return sketch;
 }

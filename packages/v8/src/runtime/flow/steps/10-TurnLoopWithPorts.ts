@@ -9,18 +9,13 @@ import {
   resolveBudgetHardWall,
 } from "../../helpers/turn";
 import { applyTurnLoopMutationResume } from "../../helpers/turn/ApplyTurnLoopMutationResume";
-import {
-  completeWithAbort,
-  isRunAbortError,
-} from "../../helpers/turn/CompleteWithAbort";
+import { completeWithAbort, isRunAbortError } from "../../helpers/turn/CompleteWithAbort";
 import { nextLastTurn, outputLimitField, reasoningBurnNote, type LastTurnOutput } from "../../helpers/turn/TurnOutputLimit";
-import {
-  resolveMaxPortTurns,
-  resolvePlanCampaignTurns,
-} from "../../helpers/turn/ResolveMaxPortTurns";
+import { resolveMaxPortTurns, resolvePlanCampaignTurns } from "../../helpers/turn/ResolveMaxPortTurns";
 import { forceTurnLoopFinalAnswer } from "../../helpers/turn/ForceTurnLoopFinalAnswer";
 import { runTurnLoopToolCalls } from "../../helpers/turn/RunTurnLoopToolCalls";
 import { parseRecoveredArgs } from "../../helpers/turn/TurnLoopToolEventHelpers";
+import { persistToolJournal, restoreToolSummaries } from "../../helpers/turn/ToolSummariesStore";
 import { recoverLeakedToolCallsFromMarkup } from "../../helpers/tool-recovery";
 import {
   mergeRuntimeModelUsage,
@@ -138,7 +133,7 @@ export async function turnLoopWithPorts(
   let liveModelEvents = false;
   let liveContentDeltas = false;
   let liveToolEvents = false;
-  const toolSummaries: NonNullable<TurnLoopSketch["toolSummaries"]> = [];
+  const toolSummaries: NonNullable<TurnLoopSketch["toolSummaries"]> = restoreToolSummaries(ctx.store);
   let gate: TurnLoopGateSketch | undefined;
   const sink = deps.eventSink;
   emitTaskListProgress({ sink, runId, store: ctx.store });
@@ -544,7 +539,7 @@ export async function turnLoopWithPorts(
     }
   }
 
-  ctx.store.setSlice("toolJournal", journal);
+  persistToolJournal(ctx.store, journal, toolSummaries);
   ctx.store.setSlice("lastAssistantText", assistantText);
 
   const softRails = evaluateSoftRails({

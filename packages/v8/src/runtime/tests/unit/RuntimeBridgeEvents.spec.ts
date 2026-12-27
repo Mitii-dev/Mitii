@@ -114,7 +114,16 @@ type VerifySketch = {
   ranVerify: boolean;
   invalidated: boolean;
   finished: boolean;
-  runnerStatus?: "passed" | "failed" | "skipped" | "unavailable" | "blocked";
+  runnerStatus?:
+    | "passed"
+    | "failed"
+    | "skipped"
+    | "unavailable"
+    | "blocked"
+    | "repair_requested"
+    | "repair_capped";
+  reasonCodes?: string[];
+  checks?: { checkId: string; kind: "typecheck"; outcome: "failed"; summary: string }[];
   agentVerifyPassed?: boolean;
   agentVerifyFailed?: boolean;
   agentVerifyUnavailable?: boolean;
@@ -214,5 +223,51 @@ describe("declared verify commands in the bridge verdict", () => {
       status: "implemented_unverified",
       reasonCodes: ["checks_failed"],
     });
+  });
+
+  it.each(["repair_requested", "repair_capped"] as const)(
+    "labels runner %s as checks_failed, never no_applicable_checks",
+    async (runnerStatus) => {
+      for (const agentVerifyPassed of [undefined, true]) {
+        const event = await verificationEvent({
+          ...base,
+          runnerStatus,
+          ...(agentVerifyPassed ? { agentVerifyPassed } : {}),
+        });
+        expect(event).toMatchObject({
+          status: "implemented_unverified",
+          reasonCodes: ["checks_failed"],
+        });
+        expect(event?.reasonCodes).not.toContain("no_applicable_checks");
+      }
+    },
+  );
+
+  it("verifies with a warning when the runner accepted a pre-existing out-of-scope residual", async () => {
+    const event = await verificationEvent({
+      ...base,
+      runnerStatus: "passed",
+      agentVerifyPassed: true,
+      reasonCodes: ["residual_out_of_scope_preexisting", "checks_passed"],
+    });
+    expect(event).toMatchObject({
+      status: "verified_success",
+      reasonCodes: ["checks_passed"],
+    });
+    expect(event?.warnings).toContain("verify_preexisting_out_of_scope");
+    expect(event?.warnings).not.toContain("verify_declared_commands_passed");
+  });
+
+  it("clamps long check summaries to the event cap and marks the event truncated", async () => {
+    const event = await verificationEvent({
+      ...base,
+      runnerStatus: "failed",
+      checks: [
+        { checkId: "tsc", kind: "typecheck", outcome: "failed", summary: "e".repeat(1_200) },
+      ],
+    });
+    expect(event?.checks).toHaveLength(1);
+    expect(event?.checks[0]?.summary).toHaveLength(500);
+    expect(event?.truncated).toBe(true);
   });
 });

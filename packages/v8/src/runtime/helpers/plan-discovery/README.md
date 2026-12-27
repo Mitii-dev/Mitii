@@ -7,7 +7,7 @@ Bounded readonly discovery before PlanningPipeline (S3A-DISCOVER).
 - Agent-like multi-turn research (`runDiscoveryModelLoop`) under the discovery budget (Plan mode = 2× Agent)
 - Dig-until-floor policy (`DiscoveryDigPolicy`) — keep researching until evidence floor OR hard stop
 - Root recon when focus paths are empty (`DiscoveryRootPeeks` — list + capped high-value reads). When the ask names tests, specs, or tagging, root recon globs observed `*.spec` / `*.test` files so the plan can write every member of that class.
-- Quality floor + sufficiency (`EnforceDiscoveryQualityFloor`, `PlanDiscoveryQuality`)
+- Quality floor + sufficiency (`EnforceDiscoveryQualityFloor`, `PlanDiscoveryQuality`). Package manifests and lockfiles normally count as padding, not productive reads; for a dependency ask the registered dependency manifests (`DependencyManifests`) are the change surface and count toward the floor.
 - Discovery strategy contract (`applyPlanModeDiscoveryContract`)
 - Scope-phase bounds / clarify draft / next-phase answer formatting
 - Planning follow-up detection + path utils
@@ -23,10 +23,13 @@ Each dig turn runs a short LLM progress assessor (`progressPct` 0–100, `readyT
 
 | Stop when | Meaning |
 |---|---|
-| LLM ready | `readyToDraft` + progress ≥ ready bar + dig-loop floor (`countDigLoopReads`) → draft |
+| LLM ready | `readyToDraft` + progress ≥ ready bar + dig-loop floor (`countDigLoopReads`) → draft. A ready verdict with at most one gap left after the evidence filter is lifted to 75 |
+| Stable verdict | `discovery_dig_verdict_stable`: 3 consecutive fresh ready verdicts with the same gaps (`advanceStableReady`) + dig-loop floor, even below the ready bar |
 | Stagnation | Idle with no new dig-loop evidence after `maxIdleTurns + idleNeedReadsDeferral` |
 | Soft numeric floor | Used when the assessor returns nothing usable (`scored: false` — no percent or gaps are invented) |
 | Safety ceiling | `resolveKeepDiggingSafetyLimits` — runaway guard only, not “draft because N turns elapsed” |
+
+`resolveDiscoveryStop` picks the stop code of a pass (its last dig stop or `_cap` code); the plan pipeline puts it with the model turns on `stage_completed.discoveryStop`. Live tool summaries (`summarizeDiscoveryToolArgs`) name the query, path, paths and line range, so only identical calls look repeated.
 
 **Plan keepDigging:** soft `DiscoveryPassBudget` turn counts are guidance. Dig continues until ready (or stagnation). Soft turn expiry must not force a hollow draft.
 

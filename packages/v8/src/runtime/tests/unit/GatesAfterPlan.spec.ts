@@ -313,6 +313,42 @@ describe("gatesAfterPlan", () => {
     expect(result?.payload?.clarifyOrigin).toBe("hollow_plan");
   });
 
+  it("unattended internal execute assumes the recommended repair instead of suspending", async () => {
+    const store = StoreManager.create("gap-auto-internal-hollow");
+    store.setSlice("decision", {
+      route: "execute",
+      planGate: "none",
+      planningDepth: "internal",
+      runDisposition: "continue",
+      reasonCodes: [],
+    });
+    store.setSlice("planPipeline", {
+      ran: true,
+      planningStatus: "blocked",
+      hollowCheck: { ok: false, reasonCode: "plan_hollow_open_questions" },
+    });
+    store.setSlice("planArtifact", {
+      schemaVersion: 1,
+      objective: "Install exact dependency versions",
+      phases: [],
+    });
+
+    const ctx: StepContext = {
+      input: {
+        message: "Install specific dependency versions",
+        runId: "gap-auto-internal-hollow",
+        origin: "automation",
+      },
+      mode: "agent",
+      store,
+    };
+
+    const result = await gatesAfterPlan(ctx);
+    expect(result).toBeUndefined();
+    expect(store.getSlice("lastGate")).toBeUndefined();
+    expect(ctx.input.message).toMatch(/\nClarification:/);
+  });
+
   it("assumes the recommended repair after the clarify cap", async () => {
     const store = StoreManager.create("gap-cap-hollow");
     store.setSlice("clarifySuspendCount", 2);

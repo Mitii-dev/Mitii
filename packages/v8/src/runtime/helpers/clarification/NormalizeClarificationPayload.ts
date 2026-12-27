@@ -1,4 +1,9 @@
 import { parseClarificationOptionId } from "../../../modules/request-understanding";
+import {
+  CLARIFICATION_CONTEXT_LINE_MAX,
+  CLARIFICATION_CONTEXT_LINES_MAX,
+  CLARIFICATION_PROMPT_MAX,
+} from "../../contracts/output/ClarificationLimits";
 import type {
   ClarificationOptionPayload,
   ClarificationPayload,
@@ -36,11 +41,15 @@ export const FALLBACK_CLARIFICATION_OPTIONS: readonly ClarificationOptionPayload
 export function normalizeClarificationPayload(
   payload: ClarificationPayload,
 ): ClarificationPayload {
-  const prompt = payload.clarificationPrompt.replace(/\s+/g, " ").trim();
+  const prompt = clampText(
+    payload.clarificationPrompt.replace(/\s+/g, " ").trim(),
+    CLARIFICATION_PROMPT_MAX,
+  );
   const context = (payload.clarificationContext ?? [])
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean)
-    .slice(0, 2);
+    .map((line) => clampText(line, CLARIFICATION_CONTEXT_LINE_MAX))
+    .slice(0, CLARIFICATION_CONTEXT_LINES_MAX);
 
   const seeded = dedupeOptions(payload.clarificationOptions);
   const options =
@@ -146,6 +155,10 @@ function pickRecommendedIndex(
 ): number {
   const marked = options.findIndex((option) => option.recommended === true);
   return marked >= 0 ? marked : 0;
+}
+
+function clampText(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 function isCustomChip(label: string): boolean {

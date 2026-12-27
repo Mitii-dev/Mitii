@@ -1,8 +1,13 @@
 import type { PlanArtifact } from "../../../modules/planning";
 import {
+  isEnvironmentLimitedRow,
   resolveActivePlanPhaseId,
   type TaskList,
 } from "../../../modules/task-list";
+import {
+  resolveRunVerifyVerdict,
+  type RunVerifyAgentOutcome,
+} from "../verify/ResolveRunVerifyVerdict";
 
 export interface FinishTaskCampaignResult {
   complete: boolean;
@@ -10,14 +15,22 @@ export interface FinishTaskCampaignResult {
   reasonCode: string;
 }
 
-/** Campaign finish requires every required task terminal and no blocked work. */
+/**
+ * Campaign finish requires every required task terminal and no blocked work.
+ * A row this machine could not check (`blockedBy: environment`) is terminal:
+ * the work is done and the closeout says what could not be verified here.
+ */
 export function finishTaskCampaign(
   taskList: TaskList | undefined,
 ): FinishTaskCampaignResult {
   if (!taskList?.items.length) {
     return { complete: false, blocked: false, reasonCode: "campaign_finish_empty" };
   }
-  if (taskList.items.some((item) => item.status === "blocked")) {
+  if (
+    taskList.items.some(
+      (item) => item.status === "blocked" && !isEnvironmentLimitedRow(item),
+    )
+  ) {
     return { complete: false, blocked: true, reasonCode: "campaign_finish_blocked" };
   }
   const open = taskList.items.some(
@@ -40,7 +53,12 @@ export function planCampaignWorkRemains(input: {
     [
       ...(input.completedStepIds ?? []),
       ...(input.taskList?.items ?? [])
-        .filter((item) => item.status === "done" || item.status === "skipped")
+        .filter(
+          (item) =>
+            item.status === "done" ||
+            item.status === "skipped" ||
+            isEnvironmentLimitedRow(item),
+        )
         .map((item) => item.sourceRef?.trim() || item.id),
     ].filter((id) => id.length > 0),
   );
@@ -134,25 +152,51 @@ export type CloseoutVerifyVerdict = {
   command?: string;
 };
 
-/** Closeout verdict from the finish evidence; only a recorded pass says Verified. */
+/** Closeout verdict from the shared run verdict; only a recorded pass says Verified. */
 export function resolveCloseoutVerifyVerdict(input: {
   agentEvidence?: { outcome: string; command?: string };
+  /**
+   * Declared-command outcome the bridge also reads; when set (`none` = no
+   * evidence) it wins over `agentEvidence.outcome`.
+   */
+  agentOutcome?: RunVerifyAgentOutcome | "none";
   runnerStatus?: string;
+  invalidated?: boolean;
+  hollowInline?: boolean;
 }): CloseoutVerifyVerdict {
+  const evidenceOutcome = input.agentEvidence?.outcome;
+  const agent =
+    input.agentOutcome !== undefined
+      ? input.agentOutcome === "none"
+        ? undefined
+        : input.agentOutcome
+      : evidenceOutcome === "passed" ||
+          evidenceOutcome === "failed" ||
+          evidenceOutcome === "could_not_run"
+        ? evidenceOutcome
+        : undefined;
+  const verdict = resolveRunVerifyVerdict({
+    ...(input.runnerStatus ? { runnerStatus: input.runnerStatus } : {}),
+    ...(agent ? { agentOutcome: agent } : {}),
+    ...(input.invalidated ? { invalidated: true } : {}),
+    ...(input.hollowInline ? { hollowInline: true } : {}),
+  });
   const command = input.agentEvidence?.command?.trim();
-  const withCommand = command ? { command } : {};
-  const agent = input.agentEvidence?.outcome;
-  if (agent === "failed" || input.runnerStatus === "failed") {
-    return { outcome: "failed", ...withCommand };
-  }
-  if (agent === "could_not_run") {
-    return { outcome: "environment_limited", ...withCommand };
-  }
-  if (agent === "passed" || input.runnerStatus === "passed") {
-    return { outcome: "passed", ...withCommand };
-  }
-  return { outcome: "unverified", ...withCommand };
+  const commandMatches =
+    command !== undefined &&
+    command.length > 0 &&
+    CLOSEOUT_OUTCOME_BY_EVIDENCE[evidenceOutcome ?? ""] === verdict.closeoutOutcome;
+  return {
+    outcome: verdict.closeoutOutcome,
+    ...(commandMatches ? { command } : {}),
+  };
 }
+
+const CLOSEOUT_OUTCOME_BY_EVIDENCE: Record<string, CloseoutVerifyVerdict["outcome"]> = {
+  passed: "passed",
+  failed: "failed",
+  could_not_run: "environment_limited",
+};
 
 function verifiedSentence(
   verdict: CloseoutVerifyVerdict | undefined,

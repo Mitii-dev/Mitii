@@ -3,6 +3,7 @@
 import { type DesktopActivityItem } from '../../shared/activity.js';
 import { type DesktopFileChanges } from '../../shared/fileChanges.js';
 import { type TokenUsageState } from '@mitii/ui-react';
+import { type NarrationAnchor } from './narration.js';
 import {
   type PlanArtifact,
   type PlanStrategyDecision,
@@ -15,6 +16,8 @@ export interface ChatMessage {
   text: string;
   mode?: string;
   activity?: DesktopActivityItem[];
+  /** Where each stretch of `text` falls among the activity rows. */
+  textAnchors?: NarrationAnchor[];
   fileChanges?: DesktopFileChanges;
   streaming?: boolean;
 }

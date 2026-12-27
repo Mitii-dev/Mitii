@@ -24,6 +24,7 @@ import { buildRuntimeUsageSketch } from "../usage/BuildRuntimeUsageSketch";
 import type { TaskList } from "../../../modules/task-list";
 import { finalizeCampaignSliceOnFinish } from "../task/FinalizeCampaignSliceOnFinish";
 import { resolveCampaignFinishStatus, resolveCloseoutVerifyVerdict } from "../campaign/FinishTaskCampaign";
+import { agentOutcomeFromVerifyFlags } from "../verify/ResolveRunVerifyVerdict";
 import { settleCampaignFinishStatus } from "../campaign/SettleCampaignFinishStatus";
 import { collectOpenTaskTitles } from "../campaign/CollectOpenTaskTitles";
 import { assembleCampaignEndingAnswer } from "../campaign/AssembleCampaignEndingAnswer";
@@ -32,6 +33,7 @@ import { hasOpenExecutionChecklist } from "../task/HydrateStartTaskList";
 import { applyFinishDeskPolicy } from "../task/ApplyFinishDeskPolicy";
 import { isVerifyRepairDesk, shouldSealVerifyRepairDesk } from "../task/SealVerifyRepairDesk";
 import { resolveFinishAgentEvidence } from "../task/ResolveFinishAgentEvidence";
+import { environmentLimitedVerifyCommands } from "../campaign/EnvironmentLimitedBlock";
 import {
   finishAgentVerifyFlags,
   scoreFinishVerifyEvidence,
@@ -347,6 +349,7 @@ export async function assembleRuntimeStartResult(input: {
         }
       : usageSketch.usage;
 
+  const environmentLimitedCommands = environmentLimitedVerifyCommands(through.store.getSlice("taskList"));
   const verifySketch = verify
     ? {
         ranVerify: verify.ranVerify,
@@ -357,6 +360,7 @@ export async function assembleRuntimeStartResult(input: {
         ...(verify.outcome?.checksRun?.length
           ? { checksRun: [...verify.outcome.checksRun].slice(0, 16) }
           : {}),
+        ...(verify.outcome?.checks?.length ? { checks: verify.outcome.checks } : {}),
         ...finishAgentVerifyFlags(
           scoreFinishVerifyEvidence({
             journal: usageSketch.toolInvocations,
@@ -365,6 +369,7 @@ export async function assembleRuntimeStartResult(input: {
               through.store.getSlice<string[]>("changedFiles") ??
               through.store.getSlice<string[]>("mutatedPaths") ??
               [],
+            environmentLimitedCommands,
           }),
         ),
       }
@@ -389,6 +394,7 @@ export async function assembleRuntimeStartResult(input: {
     journal: usageSketch.toolInvocations,
     plan: through.store.getSlice<PlanArtifact>("planArtifact"),
     changedFiles,
+    environmentLimitedCommands,
   });
   const evidenceWantsRepair = shouldSealVerifyRepairDesk({
     ...(agentEvidence ? { agentEvidence } : {}),
@@ -515,7 +521,7 @@ export async function assembleRuntimeStartResult(input: {
     verifyNote,
   });
   const { leftoverAnswer, ...progressForResult } = progressFields;
-  const finalAnswer = assembleCampaignEndingAnswer({ answer: usedLlmSummary ? runSummary.mergedAnswer : mergeAnswerWithLeftover(trimmed, leftoverAnswer), status: settledFinishStatus, phaseStatus: through.store.getSlice<string>("phaseStatus"), phaseName: through.store.getSlice<{ activePhaseName?: string }>("campaignState")?.activePhaseName, taskList: through.store.getSlice("taskList"), changedFiles, verifyNote, verifyVerdict: resolveCloseoutVerifyVerdict({ ...(agentEvidence ? { agentEvidence } : {}), ...(runnerStatus ? { runnerStatus } : {}) }), remainingTitles: openTitles });
+  const finalAnswer = assembleCampaignEndingAnswer({ answer: usedLlmSummary ? runSummary.mergedAnswer : mergeAnswerWithLeftover(trimmed, leftoverAnswer), status: settledFinishStatus, phaseStatus: through.store.getSlice<string>("phaseStatus"), phaseName: through.store.getSlice<{ activePhaseName?: string }>("campaignState")?.activePhaseName, taskList: through.store.getSlice("taskList"), changedFiles, verifyNote, verifyVerdict: resolveCloseoutVerifyVerdict({ ...(agentEvidence ? { agentEvidence } : {}), ...(verifySketch ? { agentOutcome: agentOutcomeFromVerifyFlags(verifySketch) ?? "none" } : {}), ...(runnerStatus ? { runnerStatus } : {}), invalidated: verifySketch?.invalidated === true, hollowInline: runnerCodes.includes("verification_runner_inline") }), remainingTitles: openTitles });
 
   const memory = await assembleFinishMemoryCommit({
     mode,

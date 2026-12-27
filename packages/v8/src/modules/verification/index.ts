@@ -137,7 +137,9 @@ export {
 export {
   EXTERNAL_RUNTIME_KINDS,
   EXTERNAL_RUNTIME_RUNNERS,
+  EXTERNAL_RUNTIME_CONFIGS,
   matchExternalRuntimeRunner,
+  matchExternalRuntimeConfig,
   type ExternalRuntimeKind,
   type ExternalRuntimeMatch,
   type ExternalRuntimeRunner,

@@ -1,4 +1,5 @@
 import { extractExplicitFilePaths } from "../../../modules/decision-policy";
+import { dependencyManifestsFor } from "./DependencyManifests";
 
 function uniquePaths(paths: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -12,9 +13,19 @@ function uniquePaths(paths: readonly string[]): string[] {
   return out;
 }
 
-/** Paths named in the ask that discovery should actually read. */
-export function extractObjectivePeekPaths(objective: string): string[] {
+/**
+ * Paths named in the ask that discovery should actually read. A dependency
+ * ask also peeks the root manifest of its ecosystem, ahead of config guesses.
+ */
+export function extractObjectivePeekPaths(
+  objective: string,
+  options: { primaryIntent?: string; knownPaths?: readonly string[] } = {},
+): string[] {
   const explicit = extractExplicitFilePaths(objective);
+  const manifests =
+    options.primaryIntent === "dependency"
+      ? dependencyManifestsFor(objective, options.knownPaths)
+      : [];
   const extras: string[] = [];
   const lower = objective.toLowerCase();
   if (/\bpackage\.json\b|\bvitest\b|\bnpm\b|\bpnpm\b/.test(lower)) {
@@ -26,5 +37,5 @@ export function extractObjectivePeekPaths(objective: string): string[] {
   if (/\breadme\b/.test(lower)) {
     extras.push("README.md");
   }
-  return uniquePaths([...explicit, ...extras]).slice(0, 8);
+  return uniquePaths([...explicit, ...manifests, ...extras]).slice(0, 8);
 }

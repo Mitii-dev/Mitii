@@ -1,5 +1,6 @@
 export { shouldRunPlanPipeline } from "./ShouldRunPlanPipeline";
-export { rejectHollowPlan } from "./RejectHollowPlan";
+export { rejectHollowPlan, countConcretePlanSteps } from "./RejectHollowPlan";
+export { buildPlanRejection, PLAN_HOLLOW_REJECTION_SLICE } from "./BuildPlanRejection";
 export { buildPlanningInputFromRuntime } from "./BuildPlanningInputFromRuntime";
 export {
   loadPlanningSkillHint,

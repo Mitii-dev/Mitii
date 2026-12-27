@@ -49,6 +49,31 @@ describe("matchEnvironmentFailure", () => {
     }
   });
 
+  it.each([
+    "Error: APPIUM_HOST is missing from your .env file.",
+    "    at Config.require (scripts/helpers/config.ts:13:16)\nError: DATABASE_URL not set in .env",
+    "Error: Environment variable 'STRIPE_KEY' is not set",
+    "environment variable API_TOKEN is required",
+    "Missing required environment variable: SENTRY_DSN",
+    "Error: ENOENT: no such file or directory, open '/repo/.env'",
+    "ENOENT: no such file or directory, open '.env.local'",
+  ])("classifies missing configuration: %s", (text) => {
+    expect(matchEnvironmentFailure(text)?.kind).toBe("missing_config");
+  });
+
+  it("does not treat env-flavoured product failures as missing configuration", () => {
+    for (const text of [
+      "AssertionError: expected env to equal 'prod'",
+      "KeyError: 'API_TOKEN'",
+      "expected process.env.NODE_ENV to be 'test'",
+      "Error: ENOENT: no such file or directory, open 'src/environment.ts'",
+      "TypeError: Cannot read properties of undefined (reading 'env')",
+      "test: config throws when API_TOKEN is missing (expected)",
+    ]) {
+      expect(matchEnvironmentFailure(text), text).toBeUndefined();
+    }
+  });
+
   it("accepts a caller-supplied signature table", () => {
     expect(
       matchEnvironmentFailure("custom runtime missing", [

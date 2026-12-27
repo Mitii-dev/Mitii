@@ -68,6 +68,8 @@ export const VERIFICATION_REASON_CODES = [
   "residual_phantom_secondary",
   /** Workspace-root compile/test leftovers after package-local evidence passed. */
   "residual_workspace_root_noise",
+  /** Compile errors exist only in files this change did not touch. */
+  "residual_out_of_scope_preexisting",
 ] as const;
 
 export const VERIFICATION_ERROR_CODES = [
@@ -119,6 +121,7 @@ export const VERIFICATION_REASON = {
   residualHarnessNoise: "residual_harness_noise",
   residualPhantomSecondary: "residual_phantom_secondary",
   residualWorkspaceRootNoise: "residual_workspace_root_noise",
+  residualOutOfScopePreexisting: "residual_out_of_scope_preexisting",
 } as const satisfies Record<string, VerificationReasonCodeConst>;
 
 export const VERIFICATION_MESSAGES = {

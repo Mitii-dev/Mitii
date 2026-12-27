@@ -59,6 +59,31 @@ export const verificationRunnerDiagnosticsShape = {
     .optional(),
 } as const;
 
+/** Why the Plan discovery dig ended (on `stage_completed` for stage `discovery`). */
+export const discoveryStopSchema = z
+  .object({
+    /** A dig stop code such as `discovery_dig_llm_ready` or `discovery_model_loop_turn_cap`. */
+    reasonCode: z.string().min(1).max(80),
+    modelTurns: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const PLAN_REJECTION_QUALITY_CODES_MAX = 12;
+
+/** Why the plan gate refused a drafted plan (on `stage_completed` for stage `plan_ready`). */
+export const planRejectionSchema = z
+  .object({
+    /** A hollow or quality code such as `plan_hollow_no_concrete_targets` or `plan_quality_failed`. */
+    reasonCode: z.string().min(1).max(80),
+    /** Quality bar codes behind the verdict, empty when only the hollow rule fired. */
+    qualityCodes: z
+      .array(z.string().min(1).max(80))
+      .max(PLAN_REJECTION_QUALITY_CODES_MAX),
+    /** Steps naming a concrete file, write target, or workspace command. */
+    concreteTargets: z.number().int().nonnegative(),
+  })
+  .strict();
+
 export const modelTurnDiagnosticsShape = {
   /** Messages sent on this request, after compaction. */
   messageCount: z.number().int().nonnegative().optional(),
@@ -70,5 +95,7 @@ export const modelTurnDiagnosticsShape = {
 } as const;
 
 export type DecisionDirection = z.infer<typeof decisionDirectionSchema>;
+export type DiscoveryStop = z.infer<typeof discoveryStopSchema>;
+export type PlanRejection = z.infer<typeof planRejectionSchema>;
 export type DeclaredVerifyCheck = z.infer<typeof declaredVerifyCheckSchema>;
 export type DeclaredVerifyOutcome = (typeof DECLARED_VERIFY_OUTCOMES)[number];

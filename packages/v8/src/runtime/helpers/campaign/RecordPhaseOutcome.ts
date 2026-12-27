@@ -20,6 +20,12 @@ import {
   clearOutcomeStall,
   trackOutcomeRejection,
 } from "./PhaseOutcomeStall";
+import {
+  applyEnvironmentBlock,
+  ENVIRONMENT_LIMITED_BLOCKER_PREFIX,
+  resolveEnvironmentBlock,
+  type PhaseBlockerEnvironment,
+} from "./EnvironmentLimitedBlock";
 import { settleActiveTask } from "./SettleActiveTask";
 import { verifyMissingGuidance } from "./VerifyMissingGuidance";
 
@@ -30,6 +36,8 @@ export interface PhaseBlockerRecord {
   taskId: string;
   summary: string;
   blocker?: string;
+  /** Set when this machine refused the Verify check; finish reports it as environment-limited. */
+  environment?: PhaseBlockerEnvironment;
 }
 
 export interface RecordPhaseOutcomeResult {
@@ -123,12 +131,23 @@ export function recordPhaseOutcome(input: {
     });
     if (stall.stalled) {
       clearOutcomeStall(input.store);
+      const environment =
+        verdict.reasonCode === "outcome_rejected_environment_limited"
+          ? resolveEnvironmentBlock({
+              item: active,
+              commands: evidence.commands ?? [],
+              ...(claim.outcome === "complete" && claim.verifiedBy
+                ? { claimedCommand: claim.verifiedBy }
+                : {}),
+            })
+          : undefined;
       blockActiveTask({
         store: input.store,
         taskList,
         taskId: active.id,
         summary: `Phase outcome rejected ${stall.count} times (${verdict.reasonCode}) with nothing new read, changed, or run in between.`,
         blocker: `outcome_stalled:${verdict.reasonCode}`,
+        ...(environment ? { environment } : {}),
       });
       return result({
         ok: false,
@@ -167,20 +186,32 @@ export function recordPhaseOutcome(input: {
   clearOutcomeStall(input.store);
 
   if (claim.outcome === "blocked") {
-    blockActiveTask({
+    const environment = resolveEnvironmentBlock({
+      item: active,
+      commands: evidence.commands ?? [],
+    });
+    const blockedIds = blockActiveTask({
       store: input.store,
       taskList,
       taskId: active.id,
       summary: claim.summary,
       blocker: claim.blocker,
+      ...(environment ? { environment } : {}),
     });
     return result({
       ok: true,
       reasonCode: verdict.reasonCode,
-      reasonCodes,
+      reasonCodes: environment
+        ? [...reasonCodes, "phase_outcome_environment_limited_blocked"]
+        : reasonCodes,
       settled: false,
       blocked: true,
-      payload: { phase: active.title, detail: "Blocker recorded; run stops here." },
+      payload: {
+        phase: active.title,
+        detail: environment
+          ? `This machine refused \`${environment.command}\` (${environment.kind}); ${blockedIds.length} Verify row(s) that need it are recorded as environment-limited. Run stops here.`
+          : "Blocker recorded; run stops here.",
+      },
     });
   }
 
@@ -214,23 +245,45 @@ export function recordPhaseOutcome(input: {
   });
 }
 
-function blockActiveTask(input: {
+/**
+ * Block the active row and stop the run. An environment refusal also blocks
+ * the same phase's Verify rows that need the same check. Returns blocked ids.
+ */
+export function blockActiveTask(input: {
   store: EvidenceStore;
   taskList: TaskList;
   taskId: string;
   summary: string;
   blocker?: string;
-}): void {
-  const items = input.taskList.items.map((item) =>
-    item.id === input.taskId ? { ...item, status: "blocked" as const } : item,
-  );
-  input.store.setSlice("taskList", { ...input.taskList, items });
+  environment?: PhaseBlockerEnvironment;
+}): string[] {
+  const applied = input.environment
+    ? applyEnvironmentBlock({
+        taskList: input.taskList,
+        taskId: input.taskId,
+        environment: input.environment,
+      })
+    : {
+        taskList: {
+          ...input.taskList,
+          items: input.taskList.items.map((item) =>
+            item.id === input.taskId ? { ...item, status: "blocked" as const } : item,
+          ),
+        },
+        blockedIds: [input.taskId],
+      };
+  input.store.setSlice("taskList", applied.taskList);
+  const blocker = input.environment
+    ? `${ENVIRONMENT_LIMITED_BLOCKER_PREFIX}${input.environment.kind}`
+    : input.blocker;
   const record: PhaseBlockerRecord = {
     taskId: input.taskId,
     summary: input.summary,
-    ...(input.blocker ? { blocker: input.blocker } : {}),
+    ...(blocker ? { blocker } : {}),
+    ...(input.environment ? { environment: input.environment } : {}),
   };
   input.store.setSlice(PHASE_BLOCKER_SLICE, record);
+  return applied.blockedIds;
 }
 
 /** Phase bookkeeping is the runtime's; the user reads work, not ledger lines. */

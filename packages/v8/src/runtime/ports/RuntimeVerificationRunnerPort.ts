@@ -1,3 +1,4 @@
+import type { VerificationOutcomeCheck } from "../contracts/verify/VerificationOutcome";
 import type { VerificationRequest } from "../contracts/verify/VerificationRequest";
 
 /** Thin runner seam — modules/verification owns real checks; runtime only invokes. */
@@ -5,6 +6,8 @@ export interface RuntimeVerificationOutcome {
   status: "passed" | "failed" | "skipped" | "unavailable";
   reasonCodes: string[];
   checksRun?: string[];
+  /** Per-check results, at most `VERIFICATION_OUTCOME_CHECKS_MAX`. */
+  checks?: VerificationOutcomeCheck[];
   summary?: string;
 }
 

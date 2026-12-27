@@ -92,12 +92,22 @@ export function scoreFinishVerifyEvidence(input: {
   journal: readonly FinishVerifyJournalEntry[];
   plan?: PlanArtifact;
   changedFiles?: readonly string[];
+  /** Verify commands of rows this machine refused (`blockedBy: environment`); not run ≠ skipped. */
+  environmentLimitedCommands?: readonly string[];
 }): FinishVerifyScore {
   const declared = input.plan ? collectDeclaredVerifyCommands(input.plan) : [];
+  const refusedHere = (command: string) =>
+    (input.environmentLimitedCommands ?? []).some(
+      (limited) =>
+        commandLineSatisfies(command, limited) || commandLineSatisfies(limited, command),
+    );
   if (declared.length === 0) {
+    const failed = agentTestChecksFailed(input.journal);
+    const limited = input.environmentLimitedCommands?.[0];
     return {
-      failed: agentTestChecksFailed(input.journal),
-      unavailable: false,
+      failed,
+      unavailable: !failed && limited !== undefined,
+      ...(!failed && limited ? { environmentLimitedCommand: limited } : {}),
     };
   }
 
@@ -113,6 +123,11 @@ export function scoreFinishVerifyEvidence(input: {
     if (!match) {
       unavailable = true;
       allMet = false;
+      if (refusedHere(item.command)) {
+        environmentLimitedCommand ??= item.command;
+        checks.push(declaredCheck(item, "environment"));
+        continue;
+      }
       checks.push(declaredCheck(item, "not_run"));
       continue;
     }

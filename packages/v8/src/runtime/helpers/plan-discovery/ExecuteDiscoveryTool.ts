@@ -6,6 +6,7 @@ import type { ModelToolCall } from "../../../modules/model-gateway";
 import type { DiscoveryObservation } from "../../../modules/planning";
 import type { GrantSurface } from "../../tools/CheckToolAgainstGrant";
 import type { RuntimeToolExecutorPort } from "../../ports/RuntimeToolExecutorPort";
+import { summarizeToolCall } from "../tool-recovery";
 import { continueTruncatedDiscoveryRead } from "./continueTruncatedDiscoveryRead";
 import {
   isPlanningDiscoveryHelper,
@@ -197,9 +198,17 @@ export function recordDiscoveryDryRunCheck(params: {
   );
 }
 
+/**
+ * Tool name plus the arguments that tell one call from another (query, path,
+ * paths, line range), so repeats are only counted for identical calls.
+ */
 export function summarizeDiscoveryToolArgs(call: ModelToolCall): string {
   try {
     const parsed = JSON.parse(call.arguments) as Record<string, unknown>;
+    const detailed = summarizeToolCall(call.name, parsed)?.trim();
+    if (detailed && !detailed.startsWith("args=")) {
+      return `${call.name} ${detailed}`.slice(0, 500);
+    }
     const path =
       typeof parsed.path === "string"
         ? parsed.path

@@ -52,6 +52,37 @@ describe("campaign closeout", () => {
     expect(ending).not.toContain("Verified:");
   });
 
+  it("does not say Verified when the runner asked for repair over a declared pass", () => {
+    const ending = formatCampaignEnding({
+      ...done,
+      changedFiles: ["src/a.ts"],
+      verifyNote: "Passed via `npm test`",
+      verifyVerdict: resolveCloseoutVerifyVerdict({
+        agentEvidence: { outcome: "passed", command: "npm test" },
+        runnerStatus: "repair_requested",
+      }),
+    });
+    expect(ending).toBe("Changed src/a.ts. Verification failed.");
+    expect(ending).not.toContain("Verified:");
+  });
+
+  it("follows the bridge's declared-command outcome over ad-hoc evidence", () => {
+    expect(
+      resolveCloseoutVerifyVerdict({
+        agentEvidence: { outcome: "passed", command: "npm run build" },
+        agentOutcome: "not_run",
+        runnerStatus: "skipped",
+      }),
+    ).toEqual({ outcome: "unverified" });
+    expect(
+      resolveCloseoutVerifyVerdict({
+        agentEvidence: { outcome: "passed", command: "npm run build" },
+        agentOutcome: "none",
+        runnerStatus: "skipped",
+      }),
+    ).toEqual({ outcome: "unverified" });
+  });
+
   it("does not claim verification when nothing was proven", () => {
     const ending = formatCampaignEnding({
       ...done,

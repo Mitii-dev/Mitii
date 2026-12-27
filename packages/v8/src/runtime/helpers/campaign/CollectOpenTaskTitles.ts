@@ -1,6 +1,6 @@
-import type { TaskList } from "../../../modules/task-list";
+import { isEnvironmentLimitedRow, type TaskList } from "../../../modules/task-list";
 
-/** Remaining open titles for a partial campaign ending; blocked rows name their blocker. */
+/** Remaining open titles (environment-limited rows are terminal, not open) for a partial campaign ending; blocked rows name their blocker. */
 export function collectOpenTaskTitles(
   taskList: TaskList | undefined,
 ): string[] {
@@ -10,7 +10,7 @@ export function collectOpenTaskTitles(
         (item) =>
           item.status === "pending" ||
           item.status === "active" ||
-          item.status === "blocked",
+          (item.status === "blocked" && !isEnvironmentLimitedRow(item)),
       )
       .filter((item) => Boolean(item.title?.trim()))
       .map((item) => {
@@ -22,10 +22,20 @@ export function collectOpenTaskTitles(
   );
 }
 
+/** First row blocked on something the user must resolve; environment-limited rows are not. */
 export function findBlockedTask(
   taskList:
-    | { items?: Array<{ status?: string; title?: string; detail?: string }> }
+    | {
+        items?: Array<{
+          status?: string;
+          title?: string;
+          detail?: string;
+          blockedBy?: string;
+        }>;
+      }
     | undefined,
 ): { title?: string; detail?: string } | undefined {
-  return taskList?.items?.find((item) => item.status === "blocked");
+  return taskList?.items?.find(
+    (item) => item.status === "blocked" && item.blockedBy !== "environment",
+  );
 }

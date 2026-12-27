@@ -2,7 +2,7 @@
  * Slice / plan progress fields for RuntimeRunResult assembly.
  */
 
-import type { TaskList } from "../../../modules/task-list";
+import { isEnvironmentLimitedRow, type TaskList } from "../../../modules/task-list";
 import type { CampaignState } from "../campaign";
 import { buildSliceProgressHandoff } from "../task/BuildSliceProgressHandoff";
 
@@ -107,7 +107,9 @@ export function sliceProgressFields(
   );
   const storedPhaseStatus = store.getSlice<string>("phaseStatus");
   const blocked = Boolean(
-    taskList?.items.some((item) => item.status === "blocked"),
+    taskList?.items.some(
+      (item) => item.status === "blocked" && !isEnvironmentLimitedRow(item),
+    ),
   );
   const phaseStatus = blocked
     ? "blocked"

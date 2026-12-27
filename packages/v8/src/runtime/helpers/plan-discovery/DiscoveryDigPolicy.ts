@@ -44,6 +44,30 @@ export type DiscoveryDigDecision =
   | { action: "stop"; reasonCode: string }
   | { action: "continue"; reasonCode: string };
 
+/** Consecutive fresh verdicts that each said ready with an identical gap set. */
+export const DISCOVERY_STABLE_READY_TURNS = 3;
+
+export type StableReadyTracker = { turns: number; gapKey?: string };
+
+/**
+ * Count a freshly scored verdict toward the stable-ready stop. A not-ready
+ * verdict, or a ready verdict whose gaps changed, restarts the count.
+ */
+export function advanceStableReady(
+  tracker: StableReadyTracker,
+  verdict: { readyToDraft: boolean; gaps: readonly string[] },
+): StableReadyTracker {
+  if (!verdict.readyToDraft) return { turns: 0 };
+  const gapKey = verdict.gaps
+    .map((gap) => gap.trim().toLowerCase())
+    .sort()
+    .join("\n");
+  if (tracker.turns > 0 && tracker.gapKey === gapKey) {
+    return { turns: tracker.turns + 1, gapKey };
+  }
+  return { turns: 1, gapKey };
+}
+
 /** Floors scale with task size; ceilings stay in DiscoveryPassBudget. */
 export function resolveDiscoveryDigFloor(
   taskSize?: DigTaskSize | string,
@@ -135,6 +159,8 @@ export function decideDiscoveryDigAction(params: {
   maxSearches: number;
   /** Latest LLM progress assessment (optional). */
   llmProgress?: DiscoveryLlmProgress;
+  /** Consecutive fresh ready verdicts with the same gaps (advanceStableReady). */
+  stableReadyTurns?: number;
 }): DiscoveryDigDecision {
   // Runaway safety only — caller passes soft budget or keepDigging safety limits.
   if (params.turnsUsed >= params.maxModelTurns) {
@@ -159,6 +185,17 @@ export function decideDiscoveryDigAction(params: {
     params.evidence.productiveReads >= params.floor.minProductiveReads
   ) {
     return { action: "stop", reasonCode: "discovery_dig_llm_ready" };
+  }
+
+  // The scorer keeps saying ready with the same gaps but just under the bar:
+  // more turns will not change the verdict.
+  if (
+    params.keepDigging &&
+    llm?.readyToDraft === true &&
+    (params.stableReadyTurns ?? 0) >= DISCOVERY_STABLE_READY_TURNS &&
+    params.evidence.productiveReads >= params.floor.minProductiveReads
+  ) {
+    return { action: "stop", reasonCode: "discovery_dig_verdict_stable" };
   }
 
   if (!params.keepDigging) {
@@ -215,6 +252,30 @@ export function decideDiscoveryDigAction(params: {
   }
 
   return { action: "continue", reasonCode: "discovery_dig_continue" };
+}
+
+const DISCOVERY_STOP_CODES = new Set([
+  "discovery_dig_llm_ready",
+  "discovery_dig_verdict_stable",
+  "discovery_dig_floor_met",
+  "discovery_dig_stagnation_stop",
+  "discovery_model_loop_natural_stop",
+  "discovery_model_loop_model_error",
+  "discovery_model_loop_skipped_no_llm",
+]);
+
+/** The stop code that ended a discovery pass: its last dig stop or cap code. */
+export function resolveDiscoveryStop(pass: {
+  reasonCodes: readonly string[];
+  modelTurns?: number;
+}): { reasonCode: string; modelTurns: number } | undefined {
+  for (let index = pass.reasonCodes.length - 1; index >= 0; index -= 1) {
+    const code = pass.reasonCodes[index]!;
+    if (DISCOVERY_STOP_CODES.has(code) || /^discovery_model_loop_[a-z]+_cap$/.test(code)) {
+      return { reasonCode: code.slice(0, 80), modelTurns: pass.modelTurns ?? 0 };
+    }
+  }
+  return undefined;
 }
 
 export function renderDiscoveryDigNudge(

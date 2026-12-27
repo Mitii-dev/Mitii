@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import {
+  verificationCheckKindSchema as moduleCheckKindSchema,
+  verificationCheckOutcomeSchema as moduleCheckOutcomeSchema,
+} from "../../../modules/verification";
+import {
   verificationCheckKindSchema,
   verificationOnFailureSchema,
 } from "./VerificationRequest";
@@ -8,6 +12,23 @@ import {
 /**
  * Runtime-facing verification outcome (§12 / S12-CONTRACT).
  */
+
+export const VERIFICATION_OUTCOME_CHECKS_MAX = 20;
+export const VERIFICATION_OUTCOME_CHECK_SUMMARY_MAX = 2000;
+
+/** One check the verification runner executed, as the module reported it. */
+export const verificationOutcomeCheckSchema = z
+  .object({
+    checkId: z.string().min(1).max(200),
+    kind: moduleCheckKindSchema,
+    outcome: moduleCheckOutcomeSchema,
+    summary: z.string().min(1).max(VERIFICATION_OUTCOME_CHECK_SUMMARY_MAX),
+  })
+  .strict();
+
+export type VerificationOutcomeCheck = z.infer<
+  typeof verificationOutcomeCheckSchema
+>;
 
 export const verificationOutcomeStatusSchema = z.enum([
   "passed",
@@ -24,6 +45,11 @@ export const verificationOutcomeSchema = z
     schemaVersion: z.literal(1),
     status: verificationOutcomeStatusSchema,
     checksRun: z.array(verificationCheckKindSchema).default([]),
+    /** Per-check results from the runner; absent when the runner reports none. */
+    checks: z
+      .array(verificationOutcomeCheckSchema)
+      .max(VERIFICATION_OUTCOME_CHECKS_MAX)
+      .optional(),
     onFailure: verificationOnFailureSchema.optional(),
     repairPass: z.number().int().nonnegative().default(0),
     shouldReturnToLoop: z.boolean().default(false),

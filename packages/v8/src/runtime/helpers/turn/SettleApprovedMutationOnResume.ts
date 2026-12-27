@@ -20,6 +20,7 @@ import {
   previewToolOutput,
 } from "./TurnLoopToolEventHelpers";
 import { WORKSPACE_EPOCH_SLICE } from "./SettleToolCallWithCache";
+import { settleApprovedToolSummary } from "./ToolSummariesStore";
 import {
   pushRuntimeToolCompletedEvent,
   pushRuntimeToolStartedEvent,
@@ -171,6 +172,16 @@ export async function settleApprovedMutationOnResume(input: {
       approvedArgv,
     ),
   };
+
+  settleApprovedToolSummary(nextSlices, {
+    invocationId: pending.invocationId,
+    toolId: pending.toolId,
+    ok: executed.ok,
+    ...(loggedSummary ? { summary: loggedSummary } : {}),
+    output: executed.output,
+    ...(outputPreview ? { outputPreview } : {}),
+    ...(executed.reasonCode ? { reasonCode: executed.reasonCode } : {}),
+  });
 
   // The approved write ran outside the turn loop — record it as evidence so the
   // active task row settles like any other landed mutation.

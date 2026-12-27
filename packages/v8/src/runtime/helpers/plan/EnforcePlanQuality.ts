@@ -5,7 +5,7 @@
 
 import {
   changeLikePhaseName,
-  isConcretePlanTargetRef,
+  isConcretePlanStep,
   isConcretePlanVerification,
 } from "../../../modules/planning";
 import { rejectHollowPlan } from "./RejectHollowPlan";
@@ -16,6 +16,7 @@ export interface EnforcePlanQualityInput {
     name?: string;
     steps?: Array<{
       targetRefs?: string[];
+      write?: string[];
       actionSummary?: string;
       intent?: string;
     }>;
@@ -80,8 +81,7 @@ export function enforcePlanQuality(
     let concreteSteps = 0;
     let vagueActions = 0;
     for (const step of steps) {
-      const refs = step.targetRefs ?? [];
-      if (refs.some((ref) => isConcretePlanTargetRef(ref))) {
+      if (isConcretePlanStep(step)) {
         concreteSteps += 1;
       }
       const summary = `${step.actionSummary ?? ""} ${step.intent ?? ""}`;

@@ -2,6 +2,12 @@ import type { AgentRunResult, RunEvent } from "../../contracts/host";
 import type { RuntimeRunResult } from "../../contracts/output/RuntimeRunResult";
 import { RUNNER_REASON_CODES_MAX } from "../../contracts/host/output/RunEventDiagnostics";
 import { classifyToolEffect } from "../../tools/ClassifyToolEffect";
+import {
+  agentOutcomeFromVerifyFlags,
+  resolveRunVerifyVerdict,
+} from "../../helpers/verify/ResolveRunVerifyVerdict";
+
+const VERIFICATION_EVENT_CHECK_SUMMARY_MAX = 500;
 
 export type RuntimeBridgeSkipPhase =
   | "decided"
@@ -245,56 +251,40 @@ export function buildRuntimeBridgeEvents(params: {
     const hollowInline =
       Array.isArray(verify.reasonCodes) &&
       verify.reasonCodes.includes("verification_runner_inline");
-    const agentFailed = verify.agentVerifyFailed === true;
-    const agentUnavailable = verify.agentVerifyUnavailable === true;
-    const runnerPassed = runnerStatus === "passed" && !hollowInline;
-    // Declared plan commands passing stand in for a runner with nothing to
-    // run, never for a runner that reported a failure.
-    const runnerFailed =
-      runnerStatus === "failed" ||
-      runnerStatus === "blocked" ||
-      runnerStatus === "repair_requested" ||
-      runnerStatus === "repair_capped";
-    const declaredPassed =
-      verify.agentVerifyPassed === true && !runnerFailed && !runnerPassed;
-    const reallyPassed =
-      (runnerPassed || declaredPassed) && !agentFailed && !agentUnavailable;
-    const status = verify.invalidated || !reallyPassed
-      ? "implemented_unverified"
-      : "verified_success";
-    const reasonCodes = verify.invalidated
-      ? (["stale_state_risk"] as const)
-      : agentFailed
-        ? (["checks_failed"] as const)
-      : agentUnavailable
-        ? (["checks_unavailable"] as const)
-      : reallyPassed
-        ? (["checks_passed"] as const)
-        : runnerStatus === "failed" || runnerStatus === "blocked"
-          ? (["checks_failed"] as const)
-          : runnerStatus === "unavailable" || hollowInline
-            ? (["checks_unavailable"] as const)
-            : runnerStatus === "skipped"
-              ? (["verification_not_required"] as const)
-              : (["no_applicable_checks"] as const);
+    const agentOutcome = agentOutcomeFromVerifyFlags(verify);
+    const verdict = resolveRunVerifyVerdict({
+      ...(runnerStatus ? { runnerStatus } : {}),
+      ...(agentOutcome ? { agentOutcome } : {}),
+      invalidated: verify.invalidated,
+      hollowInline,
+    });
+    const preexistingOutOfScope =
+      verify.reasonCodes?.includes("residual_out_of_scope_preexisting") === true;
+    const checks = (verify.checks ?? []).map((check) => ({
+      checkId: check.checkId,
+      kind: check.kind,
+      outcome: check.outcome,
+      summary: check.summary.slice(0, VERIFICATION_EVENT_CHECK_SUMMARY_MAX),
+    }));
+    const checksTruncated = (verify.checks ?? []).some(
+      (check) => check.summary.length > VERIFICATION_EVENT_CHECK_SUMMARY_MAX,
+    );
     events.push({
       type: "verification_completed",
       runId,
-      status,
-      reasonCodes: [...reasonCodes],
-      // Structured check objects come from the verification module; runtime
-      // sketch only carries check ids — keep empty here rather than inventing.
-      checks: [],
+      status: verdict.status,
+      reasonCodes: [...verdict.reasonCodes],
+      checks,
       diagnostics: [],
+      ...(checksTruncated ? { truncated: true } : {}),
       warnings: [
         ...(verify.invalidated ? ["verify_invalidated_after_mutate"] : []),
         ...(hollowInline ? ["verify_inline_stub_no_checks"] : []),
         ...(verify.agentVerifyEnvironmentLimited === true
           ? ["verify_environment_limited"]
           : []),
-        ...(declaredPassed && reallyPassed && !verify.invalidated
-          ? ["verify_declared_commands_passed"]
-          : []),
+        ...(verdict.declaredStandIn ? ["verify_declared_commands_passed"] : []),
+        ...(preexistingOutOfScope ? ["verify_preexisting_out_of_scope"] : []),
         ...(runnerStatus === "unavailable"
           ? ["verification_runner_unavailable"]
           : []),

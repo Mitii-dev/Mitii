@@ -7,6 +7,7 @@
 export {
   TASK_LIST_SCHEMA_VERSION,
   TASK_ITEM_STATUSES,
+  TASK_BLOCKED_BY,
   TASK_LIST_SOURCES,
   TASK_LIST_PURPOSES,
   TASK_LIST_APPLY_STATUSES,
@@ -149,3 +150,8 @@ export {
   verificationStepsOwnedByPhase,
 } from "./helpers/DerivePlanTasks";
 export { taskNeedsVerifyEvidence } from "./helpers/BindTaskEvidence";
+export {
+  commandProgramKey,
+  environmentBlockScope,
+  isEnvironmentLimitedRow,
+} from "./helpers/EnvironmentBlockScope";

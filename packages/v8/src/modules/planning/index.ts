@@ -20,7 +20,12 @@ export {
   DEFAULT_MAX_OPEN_QUESTIONS,
 } from "./defaults";
 
-export { PLAN_STEP_PATH_LIMITS, PLANNING_WORKING_SET_POLICY } from "./rules";
+export {
+  PLAN_STEP_PATH_LIMITS,
+  PLANNING_WORKING_SET_POLICY,
+  PACKAGE_MANAGER_MUTATIONS,
+  type PackageManagerMutation,
+} from "./rules";
 
 export { PlanningPipeline } from "./flow/PlanningPipeline";
 export {
@@ -63,6 +68,11 @@ export {
   isConcretePlanTargetRef,
   isConcretePlanVerification,
 } from "./helpers/concretePlanTargets";
+export {
+  isConcretePlanStep,
+  namesPackageManagerMutation,
+  type ConcretePlanStepShape,
+} from "./helpers/concretePlanStep";
 
 export { thinDiscoveryBriefForClarify } from "./helpers/thinDiscoveryBriefForClarify";
 export { retainDiscoveryExcerpt } from "./helpers/retainDiscoveryExcerpt";
@@ -107,6 +117,7 @@ export {
   planningScopedRepoMapSchema,
   planningBuildEvidenceSchema,
   planningImpactReportSchema,
+  planningPriorRejectionSchema,
   DISCOVERY_OBSERVATION_LIMITS,
   discoveryBriefSchema,
   discoveryObservationSchema,
@@ -138,6 +149,7 @@ export type {
   PlanningScopedRepoMap,
   PlanningBuildEvidence,
   PlanningImpactReport,
+  PlanningPriorRejection,
   DiscoveryBrief,
   DiscoveryObservation,
   DiscoveryFileRef,

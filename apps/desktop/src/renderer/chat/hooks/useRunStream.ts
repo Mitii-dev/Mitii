@@ -43,6 +43,7 @@ import {
 } from '../../../shared/extract-run-text.js';
 import { extractTurnTokens, isToolCompleted } from '../turnTokens.js';
 import { type StreamProgress } from '../streamReconnect.js';
+import { nextNarrationAnchors, type NarrationAnchor } from '../narration.js';
 
 export function useRunStream(deps: Pick<
     ReturnType<typeof useChatThreadState>,
@@ -98,6 +99,7 @@ export function useRunStream(deps: Pick<
       },
     ): Promise<{
       assistant: string;
+      textAnchors?: NarrationAnchor[];
       activity: DesktopActivityItem[];
       suspension: DesktopSuspension | null;
       mutatedPaths: string[];
@@ -112,6 +114,7 @@ export function useRunStream(deps: Pick<
       status?: string;
     }> => {
       let assistant = options?.progress?.assistant ?? '';
+      let textAnchors = options?.progress?.textAnchors;
       let narrationBreak = false;
       let activity: DesktopActivityItem[] = [
         ...(options?.progress?.activity ?? []),
@@ -147,6 +150,7 @@ export function useRunStream(deps: Pick<
         if (options?.progress) {
           options.progress.assistant = snapshot.text;
           options.progress.activity = snapshot.activity;
+          options.progress.textAnchors = textAnchors;
         }
         setMessages((prev) =>
           prev.map((m) =>
@@ -154,12 +158,18 @@ export function useRunStream(deps: Pick<
               ? {
                   ...m,
                   text: snapshot.text,
+                  textAnchors,
                   activity: snapshot.activity,
                   streaming: snapshot.streaming,
                 }
               : m,
           ),
         );
+      };
+
+      const settleText = (next: string) => {
+        textAnchors = nextNarrationAnchors(assistant, textAnchors, next, activity);
+        assistant = next;
       };
 
       for await (const line of lines) {
@@ -286,7 +296,7 @@ export function useRunStream(deps: Pick<
           if (isNarrationBoundary(line.event)) narrationBreak = true;
           const delta = extractAssistantText(line);
           if (delta) {
-            assistant = joinAssistantDelta(assistant, delta, narrationBreak);
+            settleText(joinAssistantDelta(assistant, delta, narrationBreak));
             narrationBreak = false;
           }
           paintAssistant({
@@ -297,7 +307,7 @@ export function useRunStream(deps: Pick<
         }
         if (line.op === 'result') {
           sawResult = true;
-          assistant = finalizeAssistantText(assistant, line);
+          settleText(finalizeAssistantText(assistant, line));
           const rawSavedPath: unknown =
             line.result && typeof line.result === 'object'
               ? (line.result as unknown as Record<string, unknown>).savedPlanPath
@@ -374,10 +384,12 @@ export function useRunStream(deps: Pick<
             setPendingConverge(convergeOffer);
           }
           if (options?.formatPlanAnswer) {
-            assistant = resolvePlanDisplayText({
-              answer: assistant,
-              ...(resultPlan ? { plan: resultPlan } : {}),
-            });
+            settleText(
+              resolvePlanDisplayText({
+                answer: assistant,
+                ...(resultPlan ? { plan: resultPlan } : {}),
+              }),
+            );
           }
           paintAssistant({
             text: assistant,
@@ -394,6 +406,7 @@ export function useRunStream(deps: Pick<
 
       return {
         assistant,
+        ...(textAnchors ? { textAnchors } : {}),
         activity,
         suspension: nextSuspension,
         mutatedPaths: [...mutated],

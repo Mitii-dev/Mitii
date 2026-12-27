@@ -12,6 +12,20 @@ import {
 const GENERIC_HOLLOW_FINDING =
   /concrete files, symbols, and verify commands|which outcome is in scope this turn|how should I repair this plan/i;
 
+/** Asks are quoted inside card text; long pasted asks stay readable. */
+const QUOTED_ASK_MAX = 120;
+
+function shortAsk(ask: string | undefined): string | undefined {
+  const firstLine = ask
+    ?.split("\n")
+    .map((line) => line.replace(/^#+\s*/, "").trim())
+    .find((line) => line.length > 0);
+  if (!firstLine) return undefined;
+  return firstLine.length > QUOTED_ASK_MAX
+    ? `${firstLine.slice(0, QUOTED_ASK_MAX - 1)}…`
+    : firstLine;
+}
+
 export function buildEarlyDecideClarificationPayload(
   assessment: TaskDirectionAssessment | undefined,
   fallbackQuestion?: string,
@@ -79,7 +93,7 @@ export function buildHollowPlanClarificationPayload(params: {
   ask?: string;
   observedFiles?: readonly string[];
 }): ClarificationPayload {
-  const ask = params.ask?.trim();
+  const ask = shortAsk(params.ask);
   const observedFiles = (params.observedFiles ?? [])
     .map((path) => path.trim())
     .filter(Boolean)

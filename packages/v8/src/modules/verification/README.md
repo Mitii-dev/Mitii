@@ -8,8 +8,9 @@ The inspector: after a change, it runs the right trusted checks and says whether
 - Normalizes diagnostics (new vs baseline), inspects the diff, and recommends completion.
 - Captures and compares build state, builds records, and writes a user summary.
 - Owns two data-driven registries in `rules/` that other modules read through the public index:
-  - `ENVIRONMENT_FAILURE_SIGNATURES` / `matchEnvironmentFailure(text)`: output lines that mean the environment refused or could not host a command (OS permission, sandbox, missing program, unreachable local service, browser or device runtime that would not start). Such a run proves nothing about the change, so callers report it as blocked or unavailable, never failed.
+  - `ENVIRONMENT_FAILURE_SIGNATURES` / `matchEnvironmentFailure(text)`: output lines that mean the environment refused or could not host a command (OS permission, sandbox, missing program, unreachable local service, browser or device runtime that would not start, missing configuration such as `<NAME> is missing from your .env`, `environment variable <NAME> is not set`, or `ENOENT … .env`, kind `missing_config`). Such a run proves nothing about the change, so callers report it as blocked or unavailable, never failed. Assertion text such as "expected env to equal 'prod'" does not match.
   - `EXTERNAL_RUNTIME_RUNNERS` / `matchExternalRuntimeRunner(text)`: command or script-body signatures of checks that need a live browser or device. Flags that only list or describe checks (`--list`, `--dry-run`) never match.
+  - `EXTERNAL_RUNTIME_CONFIGS` / `matchExternalRuntimeConfig(path)`: runner configuration paths (`wdio.*.conf.*`, `playwright.config.*`, `cypress.config.*`, `nightwatch.conf.*`, `.testcaferc.*`, `.detoxrc*`, `.appiumrc*`). A plan that writes one, or a step that names one, marks the scripts it creates as part of a live-runtime suite.
   - Add or remove an entry to tune either one; no caller hard-codes a tool name.
 
 ## Contract
@@ -17,6 +18,8 @@ Works on a contract: validated input in → pipeline/steps → validated output 
 
 **Input:** `VerificationInput` (`workspaceRoot`, `pinnedState`, `changedFiles`, `projects`, `verification` requirement, `grant`, optional baseline / `maxChecks` / `widenScope`).
 **Output:** `VerificationResult` (checks run, diagnostics, completion recommendation, reason codes); optionally `RepoBuildState` or `VerificationRecord`.
+
+**Pre-existing errors outside the change:** a failed typecheck, build, or diagnostics check whose parsed error diagnostics all sit in unchanged files (relative paths, outside the changed scope) does not fail the task. Completion is accepted as `implemented_unverified` with reason code `residual_out_of_scope_preexisting`. A failed check with no parsed errors, with an error in a changed file, or alongside a failed test still fails with `checks_failed`.
 **Pipeline:** `VerificationPipeline` stages: `1-map-affected-projects` → `2-discover-checks` → `3-select-checks` → `4-execute-checks` → `5-normalize-diagnostics` → `6-inspect-diff` → `7-recommend-completion`; plus `8-capture-build-state`, `9-build-record`, `10-build-user-summary`
 **Ports we offer / need:** needs `VerificationToolExecutorPort` and `VerificationManifestReaderPort`; optional `VerificationRecordStorePort`, `VerificationSyntaxPort`, and `ModuleLoggerPort`. Adapters fulfill them (`InMemoryManifestReader`, `WorkspaceFileSystemManifestReader`, in-memory and file record stores).
 

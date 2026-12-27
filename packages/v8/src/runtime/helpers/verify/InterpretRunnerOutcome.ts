@@ -5,6 +5,7 @@
 import {
   verificationOutcomeSchema,
   type VerificationOutcome,
+  type VerificationOutcomeCheck,
 } from "../../contracts/verify/VerificationOutcome";
 import type { VerificationRequest } from "../../contracts/verify/VerificationRequest";
 
@@ -22,6 +23,7 @@ export function interpretRunnerOutcome(params: {
     status: "passed" | "failed" | "skipped" | "unavailable";
     reasonCodes: string[];
     checksRun?: string[];
+    checks?: VerificationOutcomeCheck[];
     summary?: string;
   };
   newRegressions: string[];
@@ -33,6 +35,7 @@ export function interpretRunnerOutcome(params: {
   const baselineFields = {
     newRegressions,
     baselineLeftovers,
+    ...(raw.checks?.length ? { checks: raw.checks } : {}),
   };
 
   // Baseline leftovers alone never force fail — only new regressions do.

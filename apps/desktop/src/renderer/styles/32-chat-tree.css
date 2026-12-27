@@ -1,0 +1,246 @@
+/* Answer text as timeline branches, applied-patch code blocks, copy controls. */
+
+/* ── Narration branches ─────────────────────────────────── */
+.timeline__row--kind-text {
+  --branch-y: 10px;
+  align-items: flex-start;
+}
+
+.timeline__row--kind-text .timeline__marker {
+  transform: scale(0.75);
+  background: var(--mitii-panel);
+  border-color: color-mix(
+    in srgb,
+    var(--turn-accent, var(--mitii-accent)) 55%,
+    var(--mitii-border)
+  );
+}
+
+.timeline__row-text--narration {
+  display: block;
+  white-space: normal;
+  font-size: 13px;
+}
+
+.timeline__row-text--narration .md {
+  gap: 8px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ── Applied patch as a code block ──────────────────────── */
+.act-patch {
+  margin: 8px 0 2px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mitii-border) 85%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mitii-panel) 86%, black);
+}
+
+.act-patch__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 10px 5px 6px;
+  font-family: var(--mitii-font-ui);
+  font-size: 12px;
+  background: color-mix(in srgb, var(--mitii-chat-fg) 3%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--mitii-border) 70%, transparent);
+}
+
+.act-patch--closed .act-patch__head {
+  border-bottom: 0;
+}
+
+.act-patch__toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--mitii-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.act-patch__toggle:hover {
+  color: var(--mitii-chat-fg);
+  background: color-mix(in srgb, var(--mitii-chat-fg) 8%, transparent);
+}
+
+.act-patch__icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--mitii-muted);
+}
+
+.act-patch__name {
+  flex: none;
+  padding: 0;
+  color: var(--mitii-chat-fg);
+  font-family: var(--mitii-font-mono);
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+}
+
+.act-patch__name:not(:disabled) {
+  cursor: pointer;
+}
+
+.act-patch__name:not(:disabled):hover {
+  text-decoration: underline;
+}
+
+.act-patch__dir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mitii-muted);
+  font-family: var(--mitii-font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.act-patch__spacer {
+  flex: 1 1 0;
+}
+
+.act-patch__stat {
+  flex: none;
+  font-family: var(--mitii-font-mono);
+  font-size: 11px;
+}
+
+.act-patch__stat--add {
+  color: #3fb950;
+}
+
+.act-patch__stat--del {
+  color: #f85149;
+}
+
+.act-patch__body {
+  margin: 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  font-family: var(--mitii-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.act-patch__line {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  padding-right: 12px;
+  box-sizing: border-box;
+}
+
+.act-patch__sign {
+  flex: none;
+  width: 22px;
+  color: var(--mitii-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.act-patch__code {
+  padding: 0;
+  color: color-mix(in srgb, var(--mitii-chat-fg) 90%, var(--mitii-muted));
+  font: inherit;
+  white-space: pre;
+  background: transparent;
+}
+
+.act-patch__line--add {
+  background: color-mix(in srgb, #3fb950 14%, transparent);
+}
+
+.act-patch__line--add .act-patch__sign {
+  color: #3fb950;
+}
+
+.act-patch__line--del {
+  background: color-mix(in srgb, #f85149 13%, transparent);
+}
+
+.act-patch__line--del .act-patch__sign {
+  color: #f85149;
+}
+
+.act-patch__line--hunk {
+  opacity: 0.6;
+}
+
+.act-patch__more {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  color: var(--mitii-muted);
+  font-family: var(--mitii-font-ui);
+  font-size: 11.5px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--mitii-border) 70%, transparent);
+  cursor: pointer;
+}
+
+.act-patch__more:hover {
+  color: var(--mitii-chat-fg);
+  background: color-mix(in srgb, var(--mitii-chat-fg) 4%, transparent);
+}
+
+/* ── Copy controls ──────────────────────────────────────── */
+.turn__toolbar {
+  display: flex;
+  margin: -8px 0 4px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.turn--assistant:hover .turn__toolbar,
+.turn__toolbar:focus-within,
+.turn__toolbar:has(.is-copied) {
+  opacity: 1;
+}
+
+.turn__user-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.turn__user-copy {
+  opacity: 0;
+  transition:
+    opacity 140ms ease,
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.turn__user-wrap:hover .turn__user-copy,
+.turn__user-copy:focus-visible,
+.turn__user-copy.is-copied {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .turn__toolbar,
+  .turn__user-copy {
+    opacity: 1;
+  }
+}

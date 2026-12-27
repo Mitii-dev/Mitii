@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { PLANNING_SCHEMA_VERSION } from "../../../constants";
 import type { PlanArtifact, PlanStep, PlanningParsedInput } from "../../../contracts";
-import { startsExternalRuntime } from "../../../helpers/demoteExternalRuntimeVerify";
+import {
+  planCreatedRuntimeScript,
+  startsExternalRuntime,
+} from "../../../helpers/demoteExternalRuntimeVerify";
 import { dropUnsoundPlanVerification } from "../../../helpers/dropUnsoundPlanVerification";
 import { extractPackageScripts } from "../../../helpers/extractPackageScripts";
 
@@ -69,7 +72,7 @@ function verifyStep(id: string, verification: string): PlanStep {
   };
 }
 
-function plan(steps: PlanStep[], commands: string[]): PlanArtifact {
+function plan(steps: PlanStep[], commands: string[], buildSteps: PlanStep[] = []): PlanArtifact {
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
     objective: "Add suite profiles",
@@ -85,6 +88,9 @@ function plan(steps: PlanStep[], commands: string[]): PlanArtifact {
       changeImpact: ["code"],
     },
     phases: [
+      ...(buildSteps.length > 0
+        ? [{ id: "phase-build", name: "Build", purpose: "Change", steps: buildSteps, dependencies: [], successCriteria: [] }]
+        : []),
       {
         id: "phase-verify",
         name: "Verify",
@@ -141,5 +147,98 @@ describe("demoteExternalRuntimeVerify", () => {
     expect(startsExternalRuntime("npm run desktop:test -- --dry-run", scripts)).toBe(false);
     expect(startsExternalRuntime("npm run test:profile -- --list", scripts)).toBe(false);
     expect(startsExternalRuntime("npm test", scripts)).toBe(false);
+  });
+
+  it("demotes a live suite listed only in verification.commands when a runnable check exists", () => {
+    const next = dropUnsoundPlanVerification(
+      plan(
+        [verifyStep("verify-list", "npm run test:profile -- --list")],
+        ["npm run test:profile -- --list", "npx wdio run wdio.desktop.conf.ts", "npm run desktop:test"],
+      ),
+      input(),
+    );
+    expect(next.phases[0]?.steps.map((step) => step.id)).toEqual(["verify-list"]);
+    expect(next.verification.commands).toEqual(["npm run test:profile -- --list"]);
+    expect(next.verification.manualQa).toEqual([
+      "Run `npx wdio run wdio.desktop.conf.ts` where a browser/device is available",
+      "Run `npm run desktop:test` where a browser/device is available",
+    ]);
+  });
+
+  it("counts a runnable verification.commands entry as the other check", () => {
+    const review: PlanStep = { ...verifyStep("verify-desktop", "npm run desktop:test") };
+    const next = dropUnsoundPlanVerification(
+      plan([review], ["npx tsc --noEmit", "npm run desktop:test"]),
+      input(),
+    );
+    expect(next.verification.commands).toEqual(["npx tsc --noEmit"]);
+    // The phase keeps its row (schema needs one) without the live command.
+    expect(next.phases[0]?.steps).toHaveLength(1);
+    expect(next.phases[0]?.steps[0]?.verification).toBeUndefined();
+  });
+
+  it("keeps a live suite listed only in commands when nothing else is runnable", () => {
+    const next = dropUnsoundPlanVerification(
+      plan([{ ...verifyStep("verify-review", "npm run desktop:test") }], ["npm run desktop:test"]),
+      input(),
+    );
+    expect(next.verification.commands).toEqual(["npm run desktop:test"]);
+    expect(next.verification.manualQa).toEqual([]);
+  });
+
+  it("treats a plan-created script wired to a runner config as a live suite", () => {
+    const runner: PlanStep = {
+      id: "add-runner",
+      intent: "Add the profile runner",
+      targetRefs: ["scripts/x.ts"],
+      write: ["scripts/x.ts"],
+      actionSummary: "Create scripts/x.ts that starts wdio.desktop.conf.ts with the chosen profile",
+      expectedOutcome: "Profiles run",
+      riskLevel: "low",
+    };
+    const next = dropUnsoundPlanVerification(
+      plan(
+        [verifyStep("verify-run", "tsx scripts/x.ts smoke"), verifyStep("verify-types", "npx tsc --noEmit")],
+        [],
+        [runner],
+      ),
+      input(),
+    );
+    expect(next.phases[1]?.steps.map((step) => step.id)).toEqual(["verify-types"]);
+    expect(next.verification.manualQa).toContain(
+      "Run `tsx scripts/x.ts smoke` where a browser/device is available",
+    );
+  });
+
+  it("follows a package script into a file the plan writes next to a runner config", () => {
+    const writer: PlanStep = {
+      id: "add-profiles",
+      intent: "Add run profiles",
+      targetRefs: ["scripts/runProfile.js"],
+      write: ["scripts/runProfile.js", "wdio.profiles.conf.ts"],
+      actionSummary: "Write the profile script and its config",
+      expectedOutcome: "Profiles exist",
+      riskLevel: "low",
+    };
+    const built = plan([], [], [writer]);
+    const planCreated = planCreatedRuntimeScript(built, (phase) => phase.name === "Verify");
+    const scripts = extractPackageScripts("package.json", MANIFEST);
+    expect(startsExternalRuntime("npm run test:profile -- smoke desktop", scripts, { planCreated })).toBe(true);
+    expect(startsExternalRuntime("npm run test:profile -- --list", scripts, { planCreated })).toBe(false);
+  });
+
+  it("leaves a plan-created script alone when nothing ties it to a live runtime", () => {
+    const writer: PlanStep = {
+      id: "add-check",
+      intent: "Add a schema check",
+      targetRefs: ["scripts/x.ts"],
+      write: ["scripts/x.ts"],
+      actionSummary: "Create scripts/x.ts that validates the JSON schema",
+      expectedOutcome: "Schema validated",
+      riskLevel: "low",
+    };
+    const planCreated = planCreatedRuntimeScript(plan([], [], [writer]), (phase) => phase.name === "Verify");
+    expect(planCreated("tsx scripts/x.ts")).toBe(false);
+    expect(planCreated("tsx ./scripts/other.ts")).toBe(false);
   });
 });
