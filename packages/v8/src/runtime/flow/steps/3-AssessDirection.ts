@@ -56,6 +56,7 @@ export async function assessDirection(
                 { role: "user", content: user },
               ],
               tools: [],
+              reasoningEnabled: false,
             },
             { abortSignal: ctx.abortSignal },
           );

@@ -84,6 +84,36 @@ describe('resolveModelTraits', () => {
     expect(traits).toEqual({ supportsTools: true, supportsReasoning: true });
   });
 
+  it('keeps a provider reasoning-off body over a family one', () => {
+    const traits = resolveModelTraits({
+      presetId: 'p',
+      model: 'family-model',
+      providerTraits: { p: { reasoningOffBody: { reasoning_effort: 'none' } } },
+      modelFamilyTraits: [
+        {
+          id: 'family',
+          match: { modelIdPrefix: 'family-' },
+          traits: { supportsReasoning: true, reasoningOffBody: { think: false } },
+        },
+      ],
+    });
+    expect(traits).toEqual({
+      supportsReasoning: true,
+      reasoningOffBody: { reasoning_effort: 'none' },
+    });
+  });
+
+  it('gives Qwen models the chat-template thinking switch on a generic server', () => {
+    expect(
+      resolveModelTraits({ presetId: 'openai-compatible', model: 'qwen4-35b-a3b' }),
+    ).toEqual({
+      reasoningOffBody: { chat_template_kwargs: { enable_thinking: false } },
+    });
+    expect(
+      resolveModelTraits({ presetId: 'openai-compatible', model: 'llama-3.3-70b' }),
+    ).toEqual({});
+  });
+
   it('rejects unknown trait keys', () => {
     expect(() =>
       resolveModelTraits({
@@ -119,6 +149,23 @@ describe('createHostLlmPorts with model traits', () => {
       reasoningEnabled: false,
     });
     expect(body.reasoning_effort).toBe('none');
+  });
+
+  it('turns thinking off for Qwen on a self-hosted OpenAI-compatible server', async () => {
+    const off = await requestBodyFor({
+      preset: 'openai-compatible',
+      baseUrl: 'http://localhost:8080/v1',
+      model: 'qwen4-35b-a3b',
+      reasoningEnabled: false,
+    });
+    expect(off.chat_template_kwargs).toEqual({ enable_thinking: false });
+    const on = await requestBodyFor({
+      preset: 'openai-compatible',
+      baseUrl: 'http://localhost:8080/v1',
+      model: 'qwen4-35b-a3b',
+      reasoningEnabled: true,
+    });
+    expect(on.chat_template_kwargs).toBeUndefined();
   });
 
   it('turns thinking off on Ollama Cloud', async () => {

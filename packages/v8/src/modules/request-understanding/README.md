@@ -7,6 +7,7 @@ The interpreter: it reads the clean request and works out what the user wants an
 - Prefers assessment ballot (`assessDirection` / `understandViaAssessment`) without RuleIntent dual scores; legacy dual-path `understand()` still available.
 - Analyzes the task (size, clarity, targets) and can recommend clarification. Officer clarification questions may include 1–2 context findings and 2–4 options with exactly one recommended choice; mapping copies those options into `intent.clarification`.
 - Leaves `taskBand` unset when the officer omitted size and stamps `taskBandSource: default`. Deterministic fallback also stamps `default` instead of inventing an officer band. Runtime must not treat that default as small.
+- Reads the officer ballot past `<think>` blocks, fences, and surrounding prose (last balanced object naming `primaryTaskIntent`). Keys the strict ballot schema does not know (for example `notes`) are dropped at any depth and the ballot kept (`assess_ballot_unknown_keys_dropped`); other invalid values still fail. An unreadable or invalid reply gets one stricter retry (`assess_llm_retry`) before the deterministic fallback (`assess_llm_fallback_deterministic`). The runtime sends the officer call with thinking off.
 - Never grants authority.
 
 ## Contract

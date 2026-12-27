@@ -8,6 +8,8 @@ import {
 } from "../../contracts/output/TaskDirectionAssessment";
 import { assessDirection as assessDirectionDeterministic } from "./AssessDirection";
 import { coerceDirectionBallot } from "./CoerceDirectionBallot";
+import { dropUnrecognizedKeys } from "./DropUnrecognizedKeys";
+import { parseBallotJson } from "./ParseBallotJson";
 
 /** Minimal complete hook — hosts/runtime adapt their model port to this. */
 export type DirectionLlmComplete = (input: {
@@ -54,16 +56,31 @@ function buildUserPrompt(input: DirectionAnalysisInput): string {
     .join("\n");
 }
 
-function extractJsonObject(text: string): unknown {
-  const trimmed = text.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const raw = fenced?.[1]?.trim() ?? trimmed;
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) {
-    throw new Error("no_json_object");
-  }
-  return JSON.parse(raw.slice(start, end + 1));
+const RETRY_NOTE =
+  "Your previous reply could not be read as a ballot. Reply with exactly one JSON object and nothing else.";
+
+function parseBallot(text: string): TaskDirectionAssessment {
+  const parsed = coerceDirectionBallot(parseBallotJson(text));
+  const coerced = typeof parsed === "object" && parsed !== null ? parsed : {};
+  const candidate = {
+    ...coerced,
+    schemaVersion: 1,
+    reasonCodes: [
+      "assess_direction_llm",
+      ...((coerced as { reasonCodes?: string[] }).reasonCodes ?? []),
+    ],
+  };
+  const first = taskDirectionAssessmentSchema.safeParse(candidate);
+  if (first.success) return first.data;
+  // Extra keys the officer added (notes, comments) are not a different
+  // reading of the ask; drop only those and keep the strict contract.
+  const stripped = dropUnrecognizedKeys(candidate, first.error.issues);
+  if (stripped.dropped === 0) throw first.error;
+  const ballot = taskDirectionAssessmentSchema.parse(stripped.value);
+  return {
+    ...ballot,
+    reasonCodes: [...ballot.reasonCodes, "assess_ballot_unknown_keys_dropped"],
+  };
 }
 
 /**
@@ -92,22 +109,19 @@ export async function assessDirectionWithLlm(
 
   const playbook =
     extras?.clarificationSkill?.trim() || CLARIFICATION_PLAYBOOK_FALLBACK;
+  const system = `${SYSTEM}\n\nClarification playbook:\n${playbook}`;
+  const user = buildUserPrompt(input);
   try {
-    const text = await complete({
-      system: `${SYSTEM}\n\nClarification playbook:\n${playbook}`,
-      user: buildUserPrompt(input),
-    });
-    const parsed = coerceDirectionBallot(extractJsonObject(text));
-    const coerced = typeof parsed === "object" && parsed !== null ? parsed : {};
-    const ballot = taskDirectionAssessmentSchema.parse({
-      ...coerced,
-      schemaVersion: 1,
-      reasonCodes: [
-        "assess_direction_llm",
-        ...((coerced as { reasonCodes?: string[] }).reasonCodes ?? []),
-      ],
-    });
-    return ballot;
+    return parseBallot(await complete({ system, user }));
+  } catch {
+    // One stricter retry before the deterministic fallback: an unreadable
+    // reply is usually format drift, not a different reading of the ask.
+  }
+  try {
+    const ballot = parseBallot(
+      await complete({ system: `${system}\n\n${RETRY_NOTE}`, user }),
+    );
+    return { ...ballot, reasonCodes: [...ballot.reasonCodes, "assess_llm_retry"] };
   } catch {
     const fallback = assessDirectionDeterministic(input);
     return taskDirectionAssessmentSchema.parse({

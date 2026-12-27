@@ -183,4 +183,26 @@ describe("completeViaLlmPort", () => {
       },
     ]);
   });
+
+  it("asks the provider to skip thinking only when the request opts out", async () => {
+    const llm = new CaptureRequestLlmPort();
+    const port = completeViaLlmPort(llm);
+
+    await port.complete({
+      messages: [{ role: "user", content: "ballot" }],
+      tools: [],
+      reasoningEnabled: false,
+    });
+    expect(llm.lastRequest?.reasoning).toEqual({
+      enabled: false,
+      effort: "low",
+      includeInResponse: false,
+    });
+
+    await port.complete({
+      messages: [{ role: "user", content: "turn" }],
+      tools: [],
+    });
+    expect(llm.lastRequest?.reasoning).toBeUndefined();
+  });
 });

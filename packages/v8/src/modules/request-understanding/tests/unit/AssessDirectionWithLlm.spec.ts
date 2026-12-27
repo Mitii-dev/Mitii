@@ -158,4 +158,127 @@ describe("assessDirectionWithLlm", () => {
     expect(ballot.primaryTaskIntent).toBe("refactor");
     expect(ballot.taskBandSource).toBe("default");
   });
+
+  const officerBallot = {
+    schemaVersion: 1,
+    primaryTaskIntent: "bugfix",
+    interactionIntent: "act",
+    difficulty: "moderate",
+    taskBand: "medium",
+    risk: "medium",
+    scope: "multi_file",
+    planningHint: "short",
+    clarityConfidence: "high",
+    askUserSuggested: false,
+    filesToRead: [],
+    reasonCodes: [],
+  };
+
+  it("retries once with a stricter note before the deterministic fallback", async () => {
+    const systems: string[] = [];
+    const replies = ["I think this is a bugfix.", JSON.stringify(officerBallot)];
+    const ballot = await assessDirectionWithLlm(
+      {
+        schemaVersion: 1,
+        userCommand: "src/a.ts(1,1): error TS2304: Cannot find name 'x'.",
+        mode: "agent",
+        intentCues: { pastedErrorOrStack: true },
+      },
+      async ({ system }) => {
+        systems.push(system);
+        return replies.shift() ?? "";
+      },
+    );
+    expect(systems).toHaveLength(2);
+    expect(systems[1]).toContain("exactly one JSON object");
+    expect(ballot.primaryTaskIntent).toBe("bugfix");
+    expect(ballot.taskBandSource).toBe("officer");
+    expect(ballot.reasonCodes).toEqual(
+      expect.arrayContaining(["assess_direction_llm", "assess_llm_retry"]),
+    );
+    expect(ballot.reasonCodes).not.toContain("assess_llm_fallback_deterministic");
+  });
+
+  it("falls back only after the retry also fails", async () => {
+    let calls = 0;
+    const ballot = await assessDirectionWithLlm(
+      {
+        schemaVersion: 1,
+        userCommand: "src/a.ts(1,1): error TS2304: Cannot find name 'x'.",
+        mode: "agent",
+        intentCues: { pastedErrorOrStack: true },
+      },
+      async () => {
+        calls += 1;
+        return "no json here";
+      },
+    );
+    expect(calls).toBe(2);
+    expect(ballot.reasonCodes).toContain("assess_llm_fallback_deterministic");
+  });
+
+  it("reads the ballot past think blocks and surrounding prose", async () => {
+    let calls = 0;
+    const ballot = await assessDirectionWithLlm(
+      { schemaVersion: 1, userCommand: "fix the build errors", mode: "agent" },
+      async () => {
+        calls += 1;
+        return [
+          "<think>Options: {maybe} diagnose or fix.</think>",
+          "Here is the ballot:",
+          "```json",
+          JSON.stringify(officerBallot),
+          "```",
+        ].join("\n");
+      },
+    );
+    expect(calls).toBe(1);
+    expect(ballot.primaryTaskIntent).toBe("bugfix");
+    expect(ballot.reasonCodes).toContain("assess_direction_llm");
+  });
+
+  it("keeps an officer ballot that carries extra keys at any depth", async () => {
+    let calls = 0;
+    const ballot = await assessDirectionWithLlm(
+      {
+        schemaVersion: 1,
+        userCommand: "src/a.ts(1,1): error TS2304: Cannot find name 'x'.",
+        mode: "agent",
+        intentCues: { pastedErrorOrStack: true },
+      },
+      async () => {
+        calls += 1;
+        return JSON.stringify({
+          ...officerBallot,
+          taskBand: "large",
+          notes: "Pasted tsc output in agent mode asks for fixes.",
+          filesToRead: [{ path: "src/a.ts", reason: "error site", why: "dup" }],
+        });
+      },
+    );
+    expect(calls).toBe(1);
+    expect(ballot.primaryTaskIntent).toBe("bugfix");
+    expect(ballot.interactionIntent).toBe("act");
+    expect(ballot.taskBand).toBe("large");
+    expect(ballot.taskBandSource).toBe("officer");
+    expect(ballot.filesToRead).toEqual([{ path: "src/a.ts", reason: "error site" }]);
+    expect(ballot).not.toHaveProperty("notes");
+    expect(ballot.reasonCodes).toEqual(
+      expect.arrayContaining(["assess_direction_llm", "assess_ballot_unknown_keys_dropped"]),
+    );
+    expect(ballot.reasonCodes).not.toContain("assess_llm_fallback_deterministic");
+  });
+
+  it("still retries when extra keys hide an invalid value", async () => {
+    let calls = 0;
+    const ballot = await assessDirectionWithLlm(
+      { schemaVersion: 1, userCommand: "fix the build errors", mode: "agent" },
+      async () => {
+        calls += 1;
+        return JSON.stringify({ ...officerBallot, risk: "extreme", notes: "x" });
+      },
+    );
+    expect(calls).toBe(2);
+    expect(ballot.reasonCodes).toContain("assess_llm_fallback_deterministic");
+  });
 });

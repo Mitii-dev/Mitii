@@ -23,6 +23,8 @@ export interface RuntimeModelRequest {
   systemPrefix?: string;
   /** Per-turn output ceiling from the run's window budget (never above the provider maximum). */
   maximumOutputTokens?: number;
+  /** `false` asks the provider to skip thinking (JSON-only side calls). Omitted = model default. */
+  reasoningEnabled?: boolean;
 }
 
 /** Provider token usage for one complete() call (generic — not vendor-shaped). */

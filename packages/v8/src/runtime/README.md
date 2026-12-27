@@ -166,6 +166,13 @@ not the full handoff history.
   environment-limited run, `Verification failed: <cmd>` for a failed check, and
   `Not verified this run.` otherwise. Changed files past the first eight are
   counted (`and N more`). Open titles include blocked rows with their blocker.
+- **Objective path checks.** Finish checks paths the ask says to remove or
+  create. A plan step adds a check only for a path it owns (its `write` /
+  `targetRefs`) and only when its text ties the move or removal to that path.
+  A read-only step (empty `write`) adds none, so "errors must be gone" never
+  demands deleting a Verify step's targets. A run that still fails these checks
+  ends `failed` with `objective_verify_failed` and a failure message naming the
+  paths.
 - **Focus paths.** Orient takes a path from the ask when it names a file
   (letter-led extension), is marked (`@`, `./`, trailing `/`), nests at least
   three segments, or matches a catalog project / test root / pinned path. Prose

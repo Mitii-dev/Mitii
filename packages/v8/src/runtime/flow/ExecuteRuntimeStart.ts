@@ -31,6 +31,10 @@ import { selectedMemoryFactsFromItems } from "../helpers/memory/SelectedMemoryFa
 import type { RuntimeDecisionSketch } from "./steps/5-Decide";
 import { stampRunReliability } from "../helpers/reliability/StampRunReliability";
 import { promoteAfterObjectiveFail } from "../helpers/reliability/PromoteAfterObjectiveFail";
+import {
+  describeObjectiveFailure,
+  type ObjectiveVerifyCheck,
+} from "../helpers/verify/ObjectiveVerifyChecks";
 import type { ContextBundleSketch } from "./steps/9-EnrichContext";
 import type { RuntimeDependencies } from "../ports/RuntimeDependencies";
 
@@ -310,7 +314,10 @@ export async function executeRuntimeStart(
         heartbeatReasonCodes: heartbeat.reasonCodes,
       });
     }
-    const after = through.store.getSlice<{ ok?: boolean }>("objectiveChecks");
+    const after = through.store.getSlice<{
+      ok?: boolean;
+      failed?: readonly ObjectiveVerifyCheck[];
+    }>("objectiveChecks");
     if (
       after?.ok === false &&
       result.status !== "suspended" &&
@@ -320,6 +327,9 @@ export async function executeRuntimeStart(
         ...result,
         status: "failed",
         reasonCodes: [...result.reasonCodes, "objective_verify_failed"],
+        ...(result.failure
+          ? {}
+          : { failure: describeObjectiveFailure(after.failed ?? []) }),
       };
     }
   }

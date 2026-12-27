@@ -11,10 +11,16 @@ const PATH_TOKEN =
 const TARGET_TREE_FENCE = /```(?:text)?\s*\n([\s\S]*?)```/g;
 const MAX_OBJECTIVE_CHECKS = 64;
 
+type ObjectivePlanStep = {
+  actionSummary?: string;
+  targetRefs?: readonly string[];
+  write?: readonly string[];
+};
+
 /** Objective finish checks from the ask and plan, not only build/test. */
 export function collectObjectiveVerifyChecks(input: {
   message?: string;
-  planSteps?: ReadonlyArray<{ actionSummary?: string; targetRefs?: readonly string[] }>;
+  planSteps?: ReadonlyArray<ObjectivePlanStep>;
 }): ObjectiveVerifyCheck[] {
   const checks: ObjectiveVerifyCheck[] = [];
   const message = input.message ?? "";
@@ -29,23 +35,36 @@ export function collectObjectiveVerifyChecks(input: {
     }
   }
   for (const step of input.planSteps ?? []) {
-    const summary = step.actionSummary ?? "";
-    const moved = summary.match(
-      /\b(?:move|rename)\s+`?([\w./-]+)`?\s+(?:to|→)\s+`?([\w./-]+)`?/i,
-    );
-    if (moved?.[1]) {
-      checks.push({ kind: "path_gone", path: normalizeCheckPath(moved[1]) });
-    }
-    if (moved?.[2]) {
-      checks.push({ kind: "path_exists", path: normalizeCheckPath(moved[2]) });
-    }
-    if (/\b(gone|removed|no longer exists|source path gone)\b/i.test(summary)) {
-      for (const ref of step.targetRefs ?? []) {
-        checks.push({ kind: "path_gone", path: normalizeCheckPath(ref) });
-      }
-    }
+    checks.push(...planStepChecks(step));
   }
   return uniqueChecks(checks);
+}
+
+/**
+ * A plan step proves a move or removal only for paths it owns, when its text
+ * ties the wording to that path. A read-only step (empty `write`) cannot move
+ * or delete anything, and an identifier rename names no owned path.
+ */
+function planStepChecks(step: ObjectivePlanStep): ObjectiveVerifyCheck[] {
+  if (step.write && step.write.length === 0) return [];
+  const summary = step.actionSummary ?? "";
+  const owned = new Set(
+    [...(step.write ?? []), ...(step.targetRefs ?? [])].map(normalizeCheckPath),
+  );
+  const checks: ObjectiveVerifyCheck[] = [];
+  const moved = summary.match(
+    /\b(?:move|rename)\s+`?([\w./-]+)`?\s+(?:to|→)\s+`?([\w./-]+)`?/i,
+  );
+  if (moved?.[1] && moved[2] && owned.has(normalizeCheckPath(moved[1]))) {
+    checks.push({ kind: "path_gone", path: normalizeCheckPath(moved[1]) });
+    checks.push({ kind: "path_exists", path: normalizeCheckPath(moved[2]) });
+  }
+  for (const ref of step.targetRefs ?? []) {
+    if (shouldBeGone(summary, ref)) {
+      checks.push({ kind: "path_gone", path: normalizeCheckPath(ref) });
+    }
+  }
+  return checks;
 }
 
 /** Empty directories the ask said to remove are leftover path-gone work. */
@@ -91,6 +110,29 @@ export function evaluateObjectiveVerifyChecks(input: {
     return check.kind === "path_gone" ? exists : !exists;
   });
   return { ok: failed.length === 0, failed };
+}
+
+const OBJECTIVE_FAILURE_PATH_LIMIT = 6;
+
+/** Host-facing failure naming the paths whose objective check failed. */
+export function describeObjectiveFailure(
+  failed: readonly ObjectiveVerifyCheck[],
+): { code: string; message: string } {
+  const part = (kind: ObjectiveVerifyCheck["kind"], label: string) => {
+    const paths = failed.filter((check) => check.kind === kind).map((check) => check.path);
+    if (paths.length === 0) return undefined;
+    const shown = paths.slice(0, OBJECTIVE_FAILURE_PATH_LIMIT).map((path) => `\`${path}\``);
+    const more = paths.length - shown.length;
+    return `${label}: ${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+  };
+  const parts = [
+    part("path_gone", "still present but expected removed"),
+    part("path_exists", "missing but expected"),
+  ].filter((item): item is string => Boolean(item));
+  return {
+    code: "objective_verify_failed",
+    message: `Objective check failed${parts.length > 0 ? ` (${parts.join("; ")})` : ""}.`,
+  };
 }
 
 function extractPaths(message: string): string[] {

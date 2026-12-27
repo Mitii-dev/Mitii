@@ -32,6 +32,9 @@ export function resolveModelTraits(input: ResolveModelTraitsInput): ModelTraits 
       }
     }
   }
+  if (provider?.reasoningOffBody) {
+    merged = { ...merged, reasoningOffBody: provider.reasoningOffBody };
+  }
   return modelTraitsSchema.parse(merged);
 }
 

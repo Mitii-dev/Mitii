@@ -57,6 +57,15 @@ export function completeViaLlmPort(
         ...(request.maximumOutputTokens !== undefined
           ? { maximumOutputTokens: request.maximumOutputTokens }
           : {}),
+        ...(request.reasoningEnabled === false
+          ? {
+              reasoning: {
+                enabled: false,
+                effort: "low" as const,
+                includeInResponse: false,
+              },
+            }
+          : {}),
       };
 
       let text = "";
