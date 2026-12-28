@@ -69,6 +69,15 @@ export const PLANNING_WORKING_SET_POLICY = {
   dependentEdgeTypes: ["imports", "calls", "references"] as const,
 } as const;
 
+/** A declared verify command that runs a test suite. */
+export const TEST_COMMAND = /\b(?:test|vitest|jest|mocha|node\s+--test)\b/i;
+
+/** Package script names that run tests (`test`, `test:unit`, `unit:test`). */
+export const TEST_SCRIPT_NAME = /(?:^|:)test(?:$|:)/i;
+
+/** Prose-only files; changing only these never calls for a test run. */
+export const DOCUMENT_FILE = /\.(?:md|mdx|txt|rst|adoc)$/i;
+
 export {
   PACKAGE_MANAGER_MUTATIONS,
   type PackageManagerMutation,

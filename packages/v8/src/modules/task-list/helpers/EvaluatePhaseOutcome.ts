@@ -12,7 +12,7 @@ import { normalizeTaskPath, taskPathsMatch } from "./SerializeTaskBrief";
 import { taskNeedsVerifyEvidence } from "./BindTaskEvidence";
 import {
   commandLineSatisfies,
-  normalizeCommandLine,
+  commandLinesEquivalent,
   verifyRunMeetsExpectation,
 } from "./VerifyEvidence";
 
@@ -120,14 +120,12 @@ export function evaluatePhaseOutcome(
   }
 
   if (taskNeedsVerifyEvidence(item)) {
-    const claimed = claim.verifiedBy
-      ? normalizeCommandLine(claim.verifiedBy)
-      : undefined;
+    const claimed = claim.verifiedBy;
     const isVerifyRun = (run: RecordedCommandRun): boolean =>
       runLines(run).some(
         (line) =>
           (item.verify !== undefined && commandLineSatisfies(line, item.verify)) ||
-          (claimed !== undefined && normalizeCommandLine(line) === claimed),
+          (claimed !== undefined && commandLinesEquivalent(line, claimed)),
       );
     const matched = input.commandRuns.filter(isVerifyRun);
     if (

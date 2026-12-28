@@ -78,12 +78,12 @@ describe("live cancel keeps the engine handle usable", () => {
     const runtime = composeRuntime({
       model: {
         async complete(request) {
-          if (request.tools.length === 0) {
-            return { text: ASSESSMENT, toolCalls: [], reasonCodes: [] };
-          }
           if (resuming) {
             hanging = true;
             return new Promise(() => undefined);
+          }
+          if (request.tools.length === 0) {
+            return { text: ASSESSMENT, toolCalls: [], reasonCodes: [] };
           }
           return {
             text: "",

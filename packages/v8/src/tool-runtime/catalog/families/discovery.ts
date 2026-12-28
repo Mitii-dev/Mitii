@@ -246,6 +246,11 @@ export const readDiagnosticsOutputSchema = z
         code: z.string().optional(),
       }),
     ),
+    /**
+     * Requested files no diagnostics provider analyzes. An empty
+     * `diagnostics` list says nothing about these files.
+     */
+    uncheckedPaths: z.array(z.string()).optional(),
   })
   .strict();
 

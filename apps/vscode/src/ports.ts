@@ -19,6 +19,7 @@ import {
   resolveProviderApiKey,
   type HostMcpPort,
   type SandboxBackendPrefer,
+  withJavaScriptBindingDiagnostics,
   wrapLlmPortForModelIo,
 } from '@mitii/host';
 import type * as vscode from 'vscode';
@@ -286,7 +287,10 @@ export async function createVscodeClient(
             workspaceRoot,
             languageServer: createVsCodeCodeNavigationPort(vs, workspaceRoot),
           }),
-          diagnostics: new VscodeDiagnosticsPort(vs, workspaceRoot),
+          diagnostics: withJavaScriptBindingDiagnostics(
+            new VscodeDiagnosticsPort(vs, workspaceRoot),
+            { workspaceRoot },
+          ),
         }
       : {}),
     skills: {

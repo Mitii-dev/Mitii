@@ -19,6 +19,19 @@ describe("matchEnvironmentFailure", () => {
       "WARN webdriver: WebDriverError: session not created: Chrome instance exited. Examine ChromeDriver verbose log",
     ],
     ["browser_runtime", "Error: Failed to launch the browser process!"],
+    [
+      "browser_runtime",
+      "SessionNotCreatedError: Could not start a new session. Response code 500",
+    ],
+    [
+      "browser_runtime",
+      "unknown error: Chrome failed to start: exited abnormally. (chrome not reachable)",
+    ],
+    [
+      "browser_runtime",
+      "unknown error: DevToolsActivePort file doesn't exist",
+    ],
+    ["browser_runtime", "unknown error: cannot find Chrome binary"],
     ["device_runtime", "No connected devices found"],
     ["device_runtime", "adb: device offline"],
   ])("classifies %s", (kind, text) => {
@@ -36,6 +49,8 @@ describe("matchEnvironmentFailure", () => {
       "src/a.ts(10,7): error TS2415: Class 'A' incorrectly extends base class 'B'",
       "1 failing\n  1) login works: Error: element not interactable",
       "connect ECONNREFUSED 10.0.0.5:443",
+      "AssertionError: expected user session not created to be false",
+      "1) login: Error: session not created for guest user",
       "",
       undefined,
     ]) {

@@ -40,6 +40,7 @@ import type { CampaignState } from "../../helpers/campaign";
 import { planOpenTaskReminder } from "../../helpers/campaign/OpenTaskReminder";
 import { PHASE_BLOCKER_SLICE } from "../../helpers/campaign/RecordPhaseOutcome";
 import { offerTurnLoopTools } from "../../helpers/turn/OfferTurnLoopTools";
+import { dropToolCallsWhenClosed } from "../../helpers/turn/DropToolCallsWhenClosed";
 import { maybePromoteAfterTurn } from "../../helpers/reliability/MaybePromoteAfterTurn";
 import { ensureActivePhaseDetail } from "../../helpers/plan/EnsureActivePhaseDetail";
 import { fastPathVerifyPending } from "../../helpers/plan/SeedFastPathDesk";
@@ -333,6 +334,7 @@ export async function turnLoopWithPorts(
           assistantText = "";
         }
       }
+      toolCalls = dropToolCallsWhenClosed({ taskList: ctx.store.getSlice<TaskList>("taskList"), toolCalls, reasonCodes });
 
       if (toolCalls.length === 0) {
         const reminder = planOpenTaskReminder({

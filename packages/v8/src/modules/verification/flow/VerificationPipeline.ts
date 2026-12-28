@@ -6,6 +6,7 @@ import {
   compareRepoBuildStates,
   executeChecks,
   inspectDiffAndStaleRisk,
+  judgeDiagnosticsChecks,
   mapAffectedProjects,
   normalizeDiagnostics,
   recommendCompletion,
@@ -234,6 +235,12 @@ export class VerificationPipeline {
       projects: parsed.projects,
       baselineDiagnostics: parsed.baselineDiagnostics,
     });
+    const checks = judgeDiagnosticsChecks({
+      checks: executed.checks,
+      candidates: selected.selected,
+      toolOutputs: executed.toolOutputs,
+      diagnostics,
+    });
     this.log.stage({
       module: "verification",
       stage: VERIFICATION_STAGES.normalizeDiagnostics,
@@ -249,7 +256,7 @@ export class VerificationPipeline {
     const inspection = await inspectDiffAndStaleRisk({
       changedFiles: parsed.changedFiles,
       stateReadiness: parsed.stateReadiness,
-      checks: executed.checks,
+      checks,
       toolOutputs: executed.toolOutputs,
       grant: parsed.grant,
       workspaceRoot: parsed.workspaceRoot,
@@ -271,7 +278,7 @@ export class VerificationPipeline {
     stageStartedMs = Date.now();
     const recommendation = recommendCompletion({
       verification: parsed.verification,
-      checks: executed.checks,
+      checks,
       cancelled: executed.cancelled || Boolean(options.signal?.aborted),
       staleStateRisk: inspection.diff.staleStateRisk,
       stateUnavailable: false,
@@ -302,7 +309,7 @@ export class VerificationPipeline {
       warnings.push(VERIFICATION_MESSAGES.omittedChecks(selected.omitted.length));
     }
 
-    const failedChecksWithoutDiagnostics = executed.checks.filter(
+    const failedChecksWithoutDiagnostics = checks.filter(
       (check) => check.outcome === "failed",
     );
     if (failedChecksWithoutDiagnostics.length > 0 && allDiagnostics.length === 0) {
@@ -322,7 +329,7 @@ export class VerificationPipeline {
       status: recommendation.status,
       stateToken: parsed.pinnedState.stateToken,
       affectedProjectIds: mapping.projects.map((project) => project.projectId),
-      checks: executed.checks,
+      checks,
       diagnostics,
       allDiagnostics,
       diff: inspection.diff,

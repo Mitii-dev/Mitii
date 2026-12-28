@@ -118,6 +118,27 @@ export const planningImpactReportSchema = z
 
 export type PlanningImpactReport = z.infer<typeof planningImpactReportSchema>;
 
+/**
+ * Engine manifest scan of one workspace project. `id` is the project's
+ * workspace-relative root (`.` for the workspace root). `testRoots` lists
+ * test folders that exist on disk.
+ */
+export const planningWorkspaceProjectSchema = z
+  .object({
+    id: z.string().min(1).max(500),
+    packageManager: z.string().min(1).max(40).optional(),
+    scripts: z
+      .record(z.string().max(300))
+      .refine((value) => Object.keys(value).length <= 24, {
+        message: "At most 24 scripts per project",
+      })
+      .optional(),
+    testRoots: z.array(z.string().min(1).max(500)).max(8).optional(),
+  })
+  .strict();
+
+export type PlanningWorkspaceProject = z.infer<typeof planningWorkspaceProjectSchema>;
+
 /** Why the engine refused the previous draft of this plan; the replan must answer it. */
 export const planningPriorRejectionSchema = z
   .object({
@@ -201,6 +222,8 @@ export const planningInputSchema = z
     contextNotes: z.array(z.string().min(1).max(500)).max(12).optional(),
     /** Set on the single replan after the engine's plan gate refused a draft. */
     priorRejection: planningPriorRejectionSchema.optional(),
+    /** Engine catalog: declared scripts and existing test folders per project. */
+    workspaceProjects: z.array(planningWorkspaceProjectSchema).max(8).optional(),
   })
   .strict();
 

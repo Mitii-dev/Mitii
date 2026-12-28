@@ -10,6 +10,7 @@ import {
   type TaskItem,
   type TaskList,
 } from "../../../modules/task-list";
+import { coerceArgumentsToSchema } from "../../../tool-runtime";
 import type { TaskHandoffNote } from "../../contracts/handoff/TaskHandoffNote";
 import {
   persistSettleResult,
@@ -68,8 +69,21 @@ function result(
 /**
  * Validate an agent-reported outcome against recorded evidence and settle or
  * block the active row. The engine decides; the claim alone never advances.
+ * Arrays or objects sent as JSON strings are coerced first and noted.
  */
 export function recordPhaseOutcome(input: {
+  store: EvidenceStore;
+  args: unknown;
+}): RecordPhaseOutcomeResult {
+  const notes: string[] = [];
+  const args = coerceArgumentsToSchema(input.args, phaseOutcomeClaimSchema, notes);
+  const recorded = recordCoercedOutcome({ store: input.store, args });
+  return notes.length > 0
+    ? { ...recorded, reasonCodes: [...recorded.reasonCodes, ...notes] }
+    : recorded;
+}
+
+function recordCoercedOutcome(input: {
   store: EvidenceStore;
   args: unknown;
 }): RecordPhaseOutcomeResult {

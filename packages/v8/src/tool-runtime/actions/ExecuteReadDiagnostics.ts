@@ -39,6 +39,7 @@ export async function executeReadDiagnostics(params: {
 
   const input = readDiagnosticsInputSchema.parse(params.arguments);
   const scopedPaths: string[] = [];
+  const scopedRealPaths: string[] = [];
   const deniedPaths: string[] = [];
 
   if (input.paths) {
@@ -52,6 +53,7 @@ export async function executeReadDiagnostics(params: {
           extraAllowedRoots: params.grant.extraAllowedRoots,
         });
         scopedPaths.push(contained.relativePath);
+        scopedRealPaths.push(contained.realPath);
       } catch (error) {
         if (error instanceof PathContainmentError) {
           deniedPaths.push(requested);
@@ -111,11 +113,41 @@ export async function executeReadDiagnostics(params: {
     );
   });
 
+  const uncheckedPaths = await findUncheckedFiles({
+    diagnostics: params.diagnostics,
+    fileSystem: params.fileSystem,
+    relativePaths: scopedPaths,
+    realPaths: scopedRealPaths,
+  });
+
   const output = readDiagnosticsOutputSchema.parse({
     diagnostics: filtered,
+    ...(uncheckedPaths.length > 0 ? { uncheckedPaths } : {}),
   });
 
   return { output, truncated: false, redacted: false, warnings: deniedWarnings };
+}
+
+/** Requested regular files the host's analyzers do not cover. */
+async function findUncheckedFiles(params: {
+  diagnostics: DiagnosticsPort;
+  fileSystem: WorkspaceFileSystemPort;
+  relativePaths: readonly string[];
+  realPaths: readonly string[];
+}): Promise<string[]> {
+  const covers = params.diagnostics.coversFile?.bind(params.diagnostics);
+  if (!covers) return [];
+  const unchecked: string[] = [];
+  for (const [index, relativePath] of params.relativePaths.entries()) {
+    if (covers(relativePath)) continue;
+    try {
+      const stat = await params.fileSystem.lstat(params.realPaths[index]!);
+      if (stat.kind === "file") unchecked.push(relativePath);
+    } catch {
+      // Missing paths carry no diagnostics either way.
+    }
+  }
+  return unchecked;
 }
 
 /** Host logs / Mitii workspace artifacts are not actionable code diagnostics. */

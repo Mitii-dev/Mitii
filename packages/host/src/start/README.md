@@ -33,6 +33,12 @@ Hosts still own: secrets, settings UI → scalars, IDE environment prompt blocks
 trust, streaming UI, process model, SQLite opener, memory backend, LSP digests.
 Situation gather is soft-fail (missing git/catalog never blocks start).
 
+The catalog slice (`readWorkspaceCatalogSlice`) lists each package's scripts and
+`testRoots`. A test root is reported only for a project with a test-like script,
+and only when one of `tests`, `test`, `__tests__`, `spec` exists under the
+project and holds an entry. Planning and verification treat a non-empty
+`testRoots` as proof that the project has tests.
+
 ## Merge order
 
 1. Disk project rules → mode profile rules → database overlay rules  

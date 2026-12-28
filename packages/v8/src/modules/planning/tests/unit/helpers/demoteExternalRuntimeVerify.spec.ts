@@ -4,6 +4,7 @@ import { PLANNING_SCHEMA_VERSION } from "../../../constants";
 import type { PlanArtifact, PlanStep, PlanningParsedInput } from "../../../contracts";
 import {
   planCreatedRuntimeScript,
+  planDefinedScripts,
   startsExternalRuntime,
 } from "../../../helpers/demoteExternalRuntimeVerify";
 import { dropUnsoundPlanVerification } from "../../../helpers/dropUnsoundPlanVerification";
@@ -23,7 +24,7 @@ const MANIFEST = JSON.stringify(
   2,
 );
 
-function input(): PlanningParsedInput {
+function input(manifest = MANIFEST): PlanningParsedInput {
   return {
     schemaVersion: PLANNING_SCHEMA_VERSION,
     query: "Add suite profiles",
@@ -49,7 +50,7 @@ function input(): PlanningParsedInput {
     discoveryBrief: {
       schemaVersion: PLANNING_SCHEMA_VERSION,
       objective: "Add suite profiles",
-      filesRead: [{ path: "package.json", reason: "discovery_tool_read", excerpt: MANIFEST }],
+      filesRead: [{ path: "package.json", reason: "discovery_tool_read", excerpt: manifest }],
       targets: [],
       proposedChangeSurfaces: [],
       discoveredConstraints: [],
@@ -240,5 +241,83 @@ describe("demoteExternalRuntimeVerify", () => {
     const planCreated = planCreatedRuntimeScript(plan([], [], [writer]), (phase) => phase.name === "Verify");
     expect(planCreated("tsx scripts/x.ts")).toBe(false);
     expect(planCreated("tsx ./scripts/other.ts")).toBe(false);
+  });
+
+  describe("a script the plan itself adds to package.json (Dec 27 11:50 plan shape)", () => {
+    const addScript: PlanStep = {
+      id: "phase-2-draft-1",
+      intent: "Phase 2 — Profile CLI and npm script",
+      targetRefs: ["scripts/runProfile.ts", "package.json", "scripts/helpers/process.ts"],
+      write: ["scripts/runProfile.ts", "package.json"],
+      actionSummary:
+        "Add scripts/runProfile.ts that parses argv (profile name, optional platform override, or 'list') and delegates via ProcessHelper.runAndWait(\"npm\", [\"run\", \"<platform>\"]); add \"test:profile\": \"tsx scripts/runProfile.ts\" to package.json scripts.",
+      expectedOutcome: "Profiles run",
+      riskLevel: "low",
+    };
+    const wireConfigs: PlanStep = {
+      id: "phase-3-draft-1",
+      intent: "Phase 3 — Wire profile selection into WDIO configs and runners",
+      targetRefs: ["wdio.desktop.conf.ts", "wdio.tablet.conf.ts", "scripts/runDesktop.ts"],
+      write: ["wdio.desktop.conf.ts", "wdio.tablet.conf.ts", "scripts/runDesktop.ts"],
+      actionSummary: "When process.env.PROFILE is set, replace the hardcoded specs glob with resolveSpecs(profile).",
+      expectedOutcome: "Configs honour PROFILE",
+      riskLevel: "low",
+    };
+    const verify = [
+      verifyStep("phase-verify-draft-1", "npm run test:profile -- list"),
+      verifyStep("phase-verify-draft-3", "npm run test:profile -- smoke desktop"),
+    ];
+    const commands = ["npm run test:profile -- list", "npm run test:profile -- smoke desktop"];
+    const billbuddy = JSON.stringify({
+      scripts: {
+        desktop: "tsx scripts/runDesktop.ts",
+        "desktop:test": "wdio run ./wdio.desktop.conf.ts",
+        "cross:test": "wdio run ./wdio.cross.conf.ts",
+      },
+    });
+
+    it("reads the script pair from the step that writes the manifest", () => {
+      expect(planDefinedScripts(plan([], [], [addScript, wireConfigs]))).toEqual([
+        { manifestPath: "package.json", name: "test:profile", command: "tsx scripts/runProfile.ts" },
+      ]);
+    });
+
+    it("regression: the smoke run moves to manual QA and the list stays in Verify", () => {
+      const next = dropUnsoundPlanVerification(
+        plan(verify, commands, [addScript, wireConfigs]),
+        input(billbuddy),
+      );
+      const verifyPhase = next.phases.find((phase) => phase.name === "Verify");
+      expect(verifyPhase?.steps.map((step) => step.id)).toEqual(["phase-verify-draft-1"]);
+      expect(next.verification.commands).toEqual(["npm run test:profile -- list"]);
+      expect(next.verification.manualQa).toContain(
+        "Run `npm run test:profile -- smoke desktop` where a browser/device is available",
+      );
+    });
+
+    it("keeps a plan-defined script in Verify when the plan writes no runner config", () => {
+      const plain: PlanStep = {
+        ...addScript,
+        actionSummary: "Add scripts/check.ts; add \"check:schema\": \"tsx scripts/check.ts\" to package.json scripts.",
+        write: ["scripts/check.ts", "package.json"],
+        targetRefs: ["scripts/check.ts", "package.json"],
+      };
+      const checks = [verifyStep("verify-schema", "npm run check:schema"), verifyStep("verify-types", "npx tsc --noEmit")];
+      const next = dropUnsoundPlanVerification(plan(checks, ["npm run check:schema"], [plain]), input(billbuddy));
+      expect(next.phases.at(-1)?.steps.map((step) => step.id)).toEqual(["verify-schema", "verify-types"]);
+      expect(next.verification.commands).toEqual(["npm run check:schema"]);
+    });
+
+    it("prefers the manifest's existing script over a same-named plan pair", () => {
+      const shadow: PlanStep = {
+        ...addScript,
+        actionSummary: "Edit package.json: \"desktop:test\": \"node scripts/noop.js\"",
+      };
+      const next = dropUnsoundPlanVerification(
+        plan([verifyStep("verify-desktop", "npm run desktop:test"), verifyStep("verify-types", "npx tsc --noEmit")], [], [shadow]),
+        input(),
+      );
+      expect(next.phases.at(-1)?.steps.map((step) => step.id)).toEqual(["verify-types"]);
+    });
   });
 });

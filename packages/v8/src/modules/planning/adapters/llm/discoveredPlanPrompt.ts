@@ -60,6 +60,8 @@ export const DISCOVERED_PLAN_SYSTEM = [
   "targetRefs may list broader scope for grounding; settlement uses write (or targetRefs minus mustRead when write is omitted).",
   "Verify steps: set verification to the executable command, expectedExit when the proving result is not exit 0, and expectOutput when a substring must appear in command output.",
   "Prefer a focused declared command that can run here. Do not use a full browser, device, or package-wide suite as the Verify command when a narrower declared command already proves the change.",
+  "workspace_catalog is the engine's manifest scan. Its scripts and testRoots exist even when discovery did not read them. Never state that the repository has no tests or no test script when workspace_catalog lists testRoots or a test script.",
+  "A build or typecheck proves the code compiles, not that it behaves. When the change adds or changes runtime behavior and workspace_catalog declares a test script, add a Change step that writes or extends tests under a listed testRoot (or beside observed tests) covering each condition and entry path the query names, and declare that test script as a Verify command.",
   "Move steps: list source directories (and destinations when known) in write — successful move_file evidence settles those paths.",
   'For multi-phase work, prefix Change intents as "Phase N — short label" (e.g. "Phase 1 — Freeze inventory") so the plan materializes Phase 1–N + Verify — never collapse Phase 1–4 into one Change bucket.',
   "Do not put Change/Verify in the intent field — that belongs in phaseHint. No markdown fences around the JSON.",
@@ -167,9 +169,22 @@ export function renderDiscoveredPlanUserPrompt(params: {
       2,
     ),
     "</discovery_result>",
+    ...renderWorkspaceCatalog(input),
     ...(skillOutline ? ["", skillOutline] : []),
   ].join("\n");
   return renderPlanRejectionPrompt(prompt, input);
+}
+
+/** Engine-trusted catalog block; empty when the engine sent no projects. */
+export function renderWorkspaceCatalog(input: PlanningParsedInput): string[] {
+  const projects = input.workspaceProjects ?? [];
+  if (projects.length === 0) return [];
+  return [
+    "",
+    '<workspace_catalog trust="engine">',
+    JSON.stringify({ projects }, null, 2),
+    "</workspace_catalog>",
+  ];
 }
 
 /** Inject the planning spec (or legacy Change/Verify hints) — not playbook dump. */

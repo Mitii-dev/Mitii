@@ -4,6 +4,7 @@ import {
   EXTERNAL_RUNTIME_CONFIGS,
   EXTERNAL_RUNTIME_KINDS,
   EXTERNAL_RUNTIME_RUNNERS,
+  isNonLaunchingCommand,
   matchExternalRuntimeConfig,
   matchExternalRuntimeRunner,
 } from "../../index";
@@ -79,5 +80,29 @@ describe("matchExternalRuntimeConfig", () => {
     for (const config of EXTERNAL_RUNTIME_CONFIGS) {
       expect(EXTERNAL_RUNTIME_KINDS).toContain(config.kind);
     }
+  });
+});
+
+describe("isNonLaunchingCommand", () => {
+  it.each([
+    "npm run test:profile -- --list",
+    "wdio run conf.ts --dry-run",
+    "npx playwright --version",
+    "npm run test:profile -- list",
+    "pnpm test:profile -- help",
+  ])("is true for %s", (command) => {
+    expect(isNonLaunchingCommand(command)).toBe(true);
+  });
+
+  it.each([
+    "npm run test:profile -- smoke desktop",
+    "npm run test:profile -- list smoke",
+    "npm run list",
+    "node scripts/list.js",
+    "npm run test:profile -- --listing",
+    "",
+    undefined,
+  ])("is false for %s", (command) => {
+    expect(isNonLaunchingCommand(command)).toBe(false);
   });
 });

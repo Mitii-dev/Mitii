@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeApplyPatchArguments } from "./normalizeApplyPatchArguments";
-import { coerceArgumentsToSchema } from "./CoerceArgumentsToSchema";
+import { coerceArgumentsToSchema } from "../coerceArguments";
 import { applyPatchInputSchema } from "./ToolCatalog";
 
 describe("normalizeApplyPatchArguments", () => {

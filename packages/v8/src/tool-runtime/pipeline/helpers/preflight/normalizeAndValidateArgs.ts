@@ -7,7 +7,7 @@ import {
 import type { ToolInvocationInput } from "../../../contracts";
 import { normalizeApplyPatchArguments } from "../../../internal/normalizeApplyPatchArguments";
 import { normalizeCommonToolArguments } from "../../../internal/normalizeCommonToolArguments";
-import { coerceArgumentsToSchema } from "../../../internal/CoerceArgumentsToSchema";
+import { coerceArgumentsToSchema } from "../../../coerceArguments";
 import type { RegisteredTool } from "../../../internal/ToolRegistry";
 import type { ShadowAuthorizeResult } from "../../../internal/shadow/ShadowGrantAuthorizer";
 import { buildRejectedResult, formatZodIssues } from "../buildToolResult";

@@ -45,26 +45,95 @@ export function isHollowPackageManagerCommand(command: string): boolean {
 }
 
 /**
+ * Shell words of a command line: single quotes are literal, double quotes
+ * honour `\"`, `\\`, `\$` and `` \` ``, a bare backslash escapes the next
+ * character. Undefined when a quote is left open.
+ */
+export function shellWords(line: string): string[] | undefined {
+  const words: string[] = [];
+  let word = "";
+  let inWord = false;
+  let quote: "'" | '"' | undefined;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index]!;
+    if (quote === "'") {
+      if (char === "'") quote = undefined;
+      else word += char;
+      continue;
+    }
+    if (quote === '"') {
+      if (char === '"') {
+        quote = undefined;
+      } else if (char === "\\" && /["\\$`]/.test(line[index + 1] ?? "")) {
+        word += line[index + 1];
+        index += 1;
+      } else {
+        word += char;
+      }
+      continue;
+    }
+    if (/\s/.test(char)) {
+      if (inWord) words.push(word);
+      word = "";
+      inWord = false;
+      continue;
+    }
+    inWord = true;
+    if (char === "'" || char === '"') {
+      quote = char;
+    } else if (char === "\\" && index + 1 < line.length) {
+      word += line[index + 1];
+      index += 1;
+    } else {
+      word += char;
+    }
+  }
+  if (quote) return undefined;
+  if (inWord) words.push(word);
+  return words;
+}
+
+/**
+ * Ways to read a line as tokens: as written, and with shell quoting removed
+ * (a declared `node -e "a b"` and a run recorded as `argv.join(" ")` then
+ * share the unquoted form).
+ */
+function tokenReadings(line: string): string[][] {
+  const normalized = normalizeCommandLine(line);
+  const raw = normalized.split(" ").filter(Boolean);
+  const words = shellWords(normalized);
+  if (!words) return [raw];
+  const unquoted = words.join(" ").split(/\s+/).filter(Boolean);
+  return unquoted.join(" ") === raw.join(" ") ? [raw] : [raw, unquoted];
+}
+
+function tokensExtend(runTokens: string[], declaredTokens: string[]): boolean {
+  return (
+    declaredTokens.length > 0 &&
+    runTokens.length >= declaredTokens.length &&
+    declaredTokens.every((token, index) => runTokens[index] === token)
+  );
+}
+
+/**
  * True when `run` is `declared` or extends it with extra arguments
- * (token prefix). Prose such as "Validation succeeds" never matches.
+ * (token prefix), reading either side with or without shell quoting.
+ * Prose such as "Validation succeeds" never matches.
  * A listing such as `npm run` matches only that exact listing.
  */
 export function commandLineSatisfies(run: string, declared: string): boolean {
-  const runTokens = normalizeCommandLine(run).split(" ").filter(Boolean);
-  const declaredTokens = normalizeCommandLine(declared)
-    .split(" ")
-    .filter(Boolean);
-  if (declaredTokens.length === 0 || runTokens.length < declaredTokens.length) {
-    return false;
-  }
-  if (!declaredTokens.every((token, index) => runTokens[index] === token)) {
-    return false;
-  }
-  if (
-    runTokens.length > declaredTokens.length &&
-    isHollowPackageManagerCommand(declared)
-  ) {
-    return false;
-  }
-  return true;
+  const exactOnly = isHollowPackageManagerCommand(declared);
+  const runReadings = tokenReadings(run);
+  return tokenReadings(declared).some((declaredTokens) =>
+    runReadings.some(
+      (runTokens) =>
+        tokensExtend(runTokens, declaredTokens) &&
+        (!exactOnly || runTokens.length === declaredTokens.length),
+    ),
+  );
+}
+
+/** Same command either way round: neither line adds arguments to the other. */
+export function commandLinesEquivalent(a: string, b: string): boolean {
+  return commandLineSatisfies(a, b) && commandLineSatisfies(b, a);
 }

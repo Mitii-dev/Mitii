@@ -62,7 +62,17 @@ export const ENVIRONMENT_FAILURE_SIGNATURES: readonly EnvironmentFailureSignatur
   {
     id: "webdriver_session_not_created",
     kind: "browser_runtime",
-    pattern: /\bsession not created\b/i,
+    pattern: /\bsession not created:|\bSessionNotCreatedError\b/i,
+  },
+  {
+    id: "chrome_failed_to_start",
+    kind: "browser_runtime",
+    pattern: /\b(?:Chrome|Chromium|Microsoft Edge|msedge) failed to start\b|\bDevToolsActivePort file doesn't exist\b/i,
+  },
+  {
+    id: "browser_binary_missing",
+    kind: "browser_runtime",
+    pattern: /\bcannot find (?:Chrome|Chromium|Firefox|Edge|msedge) binary\b/i,
   },
   {
     id: "browser_instance_exited",

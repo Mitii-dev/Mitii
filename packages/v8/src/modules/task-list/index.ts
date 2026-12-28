@@ -132,9 +132,11 @@ export type {
 } from "./helpers/EvaluatePhaseOutcome";
 export {
   commandLineSatisfies,
+  commandLinesEquivalent,
   expectedVerifyExit,
   isHollowPackageManagerCommand,
   normalizeCommandLine,
+  shellWords,
   verifyRunMeetsExpectation,
 } from "./helpers/VerifyEvidence";
 

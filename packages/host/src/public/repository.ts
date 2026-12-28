@@ -16,6 +16,10 @@ export { createHostLanguageServices } from '../code-navigation/createHostLanguag
 export type { HostLanguageServices } from '../code-navigation/createHostLanguageServices.js';
 export { createNodeJsDiagnosticsPort } from '../code-navigation/createNodeJsDiagnosticsPort.js';
 export {
+  withJavaScriptBindingDiagnostics,
+  type DisposableDiagnosticsPort,
+} from '../code-navigation/javascript-bindings/index.js';
+export {
   createStdioLspCodeNavigationPort,
   StdioLspCodeNavigationPort,
 } from '../code-navigation/createStdioLspCodeNavigationPort.js';

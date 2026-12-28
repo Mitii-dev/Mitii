@@ -80,6 +80,16 @@ Writable, readable and deny-read paths are emitted both as written and in
 their resolved form (`helpers/resolvePathAliases`): the macOS temp directory
 `/var/folders` is a symlink, and seatbelt only matches the resolved path.
 
+## GUI applications
+
+The macOS seatbelt profile refuses to exec any binary under
+`*.app/Contents/MacOS/` (browsers, Electron apps), however deep the script
+chain that launches it. Such programs cannot reach the window server under
+the profile and would otherwise abort with a macOS crash dialog; refused, they
+fail fast with `Operation not permitted`, which callers score as an
+environment limit. Command-line tools shipped inside bundles
+(`Contents/Resources`, `Contents/Developer`) still run.
+
 ## Env contract
 
 | Variable | Meaning |

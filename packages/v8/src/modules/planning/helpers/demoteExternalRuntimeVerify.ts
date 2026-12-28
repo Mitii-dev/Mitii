@@ -1,4 +1,5 @@
 import {
+  isNonLaunchingCommand,
   matchExternalRuntimeConfig,
   matchExternalRuntimeRunner,
 } from "../../verification";
@@ -26,9 +27,15 @@ export function demoteExternalRuntimeVerify(
   input: PlanningParsedInput,
   isVerifyPhase: (phase: Phase) => boolean,
 ): PlanArtifact {
-  const scripts = (input.discoveryBrief?.filesRead ?? []).flatMap((file) =>
+  const observed = (input.discoveryBrief?.filesRead ?? []).flatMap((file) =>
     file.excerpt ? extractPackageScripts(file.path, file.excerpt) : [],
   );
+  const scripts = [
+    ...observed,
+    ...planDefinedScripts(plan).filter(
+      (script) => !observed.some((existing) => existing.name === script.name),
+    ),
+  ];
   const planCreated = planCreatedRuntimeScript(plan, isVerifyPhase);
   const isExternal = (command: string | undefined) =>
     startsExternalRuntime(command, scripts, { planCreated });
@@ -82,7 +89,7 @@ export function startsExternalRuntime(
 ): boolean {
   const value = command?.trim();
   if (!value) return false;
-  if (/(?:^|\s)--(?:list|dry-run|help|version)\b/.test(value)) return false;
+  if (isNonLaunchingCommand(value)) return false;
   if (matchExternalRuntimeRunner(value)) return true;
   if (options.planCreated?.(value)) return true;
   const hops = options.hops ?? 0;
@@ -119,6 +126,31 @@ export function planCreatedRuntimeScript(
         paths.some((path) => tokens.has(path)) && (writesConfig || stepNamesRunner(step)),
     );
   };
+}
+
+const MANIFEST_PATH = /(?:^|[\\/])package\.json$/i;
+const SCRIPT_PAIR = /"([\w:.@/-]{1,80})"\s*:\s*"([^"\n]{1,200})"/g;
+
+/**
+ * Scripts a step that writes or targets a package manifest says it adds
+ * (`"test:profile": "tsx scripts/runProfile.ts"` in its text), so a Verify
+ * command naming one can be followed to the file it runs.
+ */
+export function planDefinedScripts(plan: PlanArtifact): ObservedPackageScript[] {
+  const scripts: ObservedPackageScript[] = [];
+  for (const step of plan.phases.flatMap((phase) => phase.steps)) {
+    const manifest = [...(step.write ?? []), ...step.targetRefs]
+      .map(normalizePath)
+      .find((path) => MANIFEST_PATH.test(path));
+    if (!manifest) continue;
+    const text = [step.intent, step.actionSummary, step.expectedOutcome].join("\n");
+    for (const [, name, command] of text.matchAll(SCRIPT_PAIR)) {
+      if (!scripts.some((script) => script.name === name)) {
+        scripts.push({ manifestPath: manifest, name: name!, command: command!.trim() });
+      }
+    }
+  }
+  return scripts;
 }
 
 function stepNamesRunner(step: PlanStep): boolean {

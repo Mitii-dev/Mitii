@@ -112,6 +112,7 @@ export const PLANNING_REASON_CODES = [
   "plan_clarify_drafted",
   "plan_clarify_draft_fallback",
   "plan_verify_phase_required",
+  "plan_verify_declared_tests_added",
   "plan_working_set_applied",
   "plan_working_set_empty",
   "plan_strategy_known_paths",

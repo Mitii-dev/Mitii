@@ -10,7 +10,8 @@ export const readDiagnosticsTool: RegisteredTool = {
   definition: defineTool({
     name: "read_diagnostics",
     effects: ["workspace_read"],
-    description: "Read workspace diagnostics for optional paths.",
+    description:
+      "Read workspace diagnostics for optional paths. `uncheckedPaths` lists requested files no analyzer covers: no diagnostics for them means unknown, not clean.",
     inputSchema: readDiagnosticsInputSchema,
     outputSchema: readDiagnosticsOutputSchema,
     modelInputSchema: {

@@ -8,6 +8,7 @@ import { CODE_NAVIGATION_OPERATIONS } from '@mitii/v8';
 import type { OpenHostSqliteDatabase } from '../sqlite/types.js';
 import { createHostCodeNavigationPort } from './createHostCodeNavigationPort.js';
 import { createNodeJsDiagnosticsPort } from './createNodeJsDiagnosticsPort.js';
+import { withJavaScriptBindingDiagnostics } from './javascript-bindings/index.js';
 import {
   createStdioLspCodeNavigationPort,
   type StdioLspServerConfig,
@@ -78,20 +79,36 @@ export function createHostLanguageServices(options: {
     const languageServer: CodeNavigationPort = stdio
       ? new PreferStdioThenTypeScriptPort(stdio, service)
       : service;
+    const diagnostics = withJavaScriptBindingDiagnostics(
+      {
+        readDiagnostics: (params) => service.readDiagnostics(params),
+        settleDiagnostics: (settle) => service.settleDiagnostics(settle),
+        coversFile: (relativePath) => TYPESCRIPT_FILE.test(relativePath),
+      },
+      { workspaceRoot: options.workspaceRoot },
+    );
     return {
       codeNavigation: createHostCodeNavigationPort({
         workspaceRoot: options.workspaceRoot,
         languageServer,
         ...(openDatabase ? { openDatabase } : {}),
       }),
-      diagnostics: service,
+      diagnostics,
       capability: service.capability(),
       async dispose() {
+        diagnostics.dispose();
         service.dispose();
         await stdio?.dispose();
       },
     };
   }
+
+  // Stdio LSP may not expose diagnostics; Node parses .js/.mjs/.cjs and the
+  // binding checker covers undeclared names, missing imports, and JSX.
+  const diagnostics = withJavaScriptBindingDiagnostics(
+    createNodeJsDiagnosticsPort({ workspaceRoot: options.workspaceRoot }),
+    { workspaceRoot: options.workspaceRoot },
+  );
 
   if (stdio) {
     return {
@@ -100,10 +117,7 @@ export function createHostLanguageServices(options: {
         languageServer: stdio,
         ...(openDatabase ? { openDatabase } : {}),
       }),
-      // Stdio LSP may not expose diagnostics; Node module-load covers .js/.mjs/.cjs.
-      diagnostics: createNodeJsDiagnosticsPort({
-        workspaceRoot: options.workspaceRoot,
-      }),
+      diagnostics,
       capability: {
         status: 'available',
         provider: 'language_server',
@@ -111,6 +125,7 @@ export function createHostLanguageServices(options: {
         operations: CODE_NAVIGATION_OPERATIONS,
       },
       dispose() {
+        diagnostics.dispose();
         return stdio.dispose();
       },
     };
@@ -122,15 +137,17 @@ export function createHostLanguageServices(options: {
   });
   return {
     codeNavigation,
-    diagnostics: createNodeJsDiagnosticsPort({
-      workspaceRoot: options.workspaceRoot,
-    }),
+    diagnostics,
     capability: codeNavigation.capability?.() ?? {
       status: 'degraded',
       provider: 'repo_graph',
       reason: 'language_server_not_configured',
       operations: CODE_NAVIGATION_OPERATIONS,
     },
-    dispose() {},
+    dispose() {
+      diagnostics.dispose();
+    },
   };
 }
+
+const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/i;

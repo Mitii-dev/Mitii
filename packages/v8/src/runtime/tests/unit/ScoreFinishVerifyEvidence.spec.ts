@@ -525,4 +525,22 @@ describe("scoreFinishVerifyEvidence", () => {
     expect(evidence?.outcome).toBe("passed");
     expect(evidence?.command).toContain("smoke desktop --dry-run");
   });
+
+  it("scores a quoted node -e declared check as met by its argv run", () => {
+    const script = "const fs=require('fs');if(!fs.existsSync('a.ts'))process.exit(1)";
+    const score = scoreFinishVerifyEvidence({
+      plan: planWithVerify({
+        id: "verify-tags",
+        intent: "Check tag coverage",
+        targetRefs: ["test/specs"],
+        actionSummary: "Run the inline check",
+        expectedOutcome: "Exit 0",
+        verification: `node -e "${script}"`,
+        riskLevel: "low",
+      }),
+      journal: [run(["node", "-e", script], 0)],
+    });
+    expect(verdict(score)).toEqual({ failed: false, unavailable: false, passed: true });
+    expect(outcomes(score)).toEqual(["met"]);
+  });
 });

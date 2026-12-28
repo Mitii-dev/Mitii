@@ -7,9 +7,10 @@ import { demoteExternalRuntimeVerify } from "./demoteExternalRuntimeVerify";
 import { isHollowVerificationCommand } from "./hollowVerificationCommand";
 import { isNonTerminatingCommand } from "./nonTerminatingCommand";
 
+import { TEST_COMMAND } from "../rules";
+
 const PACKAGE_WIDE_TYPECHECK =
   /(?:^|\s)(?:npx\s+)?(?:tsc(?:\s+--noEmit)?|(?:pnpm|npm|yarn|bun)(?:\s+run)?\s+typecheck)\b/i;
-const TEST_COMMAND = /\b(?:test|vitest|jest|mocha|node\s+--test)\b/i;
 const MISSING_REPORT_COMMAND =
   /\b(?:rerun-failed|last-failures|failed-tests)\b/i;
 const GENERATED_REPORT =
@@ -108,7 +109,7 @@ function rewriteVerifyStep(
   return step;
 }
 
-function isVerifyPhase(phase: PlanArtifact["phases"][number]): boolean {
+export function isVerifyPhase(phase: PlanArtifact["phases"][number]): boolean {
   return phase.id === "phase-verify" || /^verify\b/i.test(phase.name.trim());
 }
 

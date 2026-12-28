@@ -178,12 +178,33 @@ not the full handoff history.
   verify body. Auto-settle and `record_phase_outcome` use the active row's
   `expectedExit` (default 0) and optional `expectOutput`. A declared non-zero
   expected exit can settle; an omitted expected exit still requires exit 0.
+- **`record_phase_outcome` arguments.** The claim is coerced against its schema
+  before validation (`coerceArgumentsToSchema` from tool-runtime), so an
+  `unchanged` list sent as a JSON string is accepted and the result carries
+  `tool_args_json_string_coerced`. `verifiedBy` accepts any command a row's
+  `verify` can declare (same 1,000-character cap).
+- **Tools close when the campaign settles.** Once every row of a non-empty
+  task list is settled (environment-limited rows count; a row blocked on the
+  user does not), `offerTurnLoopTools` offers no tools. Tool calls the model
+  still returns are dropped with `turn_loop_tools_closed_after_campaign`, and
+  the loop ends through its normal no-tool-call path instead of re-running
+  finished checks.
 - **Cancel checkpoint.** A cancelled execute run saves a heartbeat of the live
   desk so Continue resumes the unfinished phase instead of replanting phase 1.
 - **Executed argv journal.** Command recording and session-log summaries prefer
   the argv the tool actually executed after preflight normalization. A model
   `command` string alias is still accepted; the journal stores the executed
   argv line so verify matching uses that line.
+- **Tests in pipeline verification.** Execute decisions start from
+  `diagnostics` + `diff_review`. `selectVerificationPolicy` adds `tests` when the
+  changed paths' class runs tests (logic, api, unknown — not docs, types or
+  config) and a catalog project has `testRoots` and a test script that is not a
+  placeholder or a browser/device suite (`verify_select_class_requires_tests`).
+  The verification module then runs that project's test script; without a test
+  script the evidence is satisfied by build or typecheck as before.
+- **Planning input catalog.** `buildPlanningInputFromRuntime` passes the pack's
+  catalog projects to planning as `workspaceProjects` (root and focus owners
+  first, up to 8 projects and 24 scripts each).
 - **Finish stamp.** Execute finish scores the recorded command journal against
   declared plan verify commands and their expected results. A missing declared
   command stamps `implemented_unverified` / `checks_unavailable`. A declared

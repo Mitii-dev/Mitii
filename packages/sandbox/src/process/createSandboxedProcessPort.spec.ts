@@ -1,4 +1,15 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ProcessExecRequest, ProcessPort } from '@mitii/v8';
@@ -214,6 +225,55 @@ describe('seatbelt profile', () => {
       '(allow mach-lookup (global-name-prefix "com.apple.system"))',
     );
   });
+
+  it('refuses to exec GUI app binaries after allowing process-exec', () => {
+    const profile = buildSeatbeltProfile(
+      resolveSandboxPolicy({ enabled: true, workspaceRoot: '/tmp/ws' }),
+    );
+    const deny = '(deny process-exec (regex #"\\.app/Contents/MacOS/"))';
+    expect(profile).toContain(deny);
+    expect(profile.indexOf(deny)).toBeGreaterThan(
+      profile.indexOf('(allow process-exec)'),
+    );
+  });
+
+  it.runIf(process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec'))(
+    'live: an .app bundle binary is refused while a plain script still runs',
+    () => {
+      const probe = spawnSync('/usr/bin/sandbox-exec', [
+        '-p',
+        '(version 1)(allow default)',
+        '/usr/bin/true',
+      ]);
+      if (probe.status !== 0) return;
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'mitii-seatbelt-')));
+      try {
+        const macos = join(root, 'Fake.app', 'Contents', 'MacOS');
+        mkdirSync(macos, { recursive: true });
+        const script = '#!/bin/sh\necho ran\n';
+        const appBinary = join(macos, 'Fake');
+        const plain = join(root, 'plain.sh');
+        for (const path of [appBinary, plain]) {
+          writeFileSync(path, script);
+          chmodSync(path, 0o755);
+        }
+        const profile = buildSeatbeltProfile(
+          resolveSandboxPolicy({ enabled: true, workspaceRoot: root }),
+        );
+        const run = (path: string) =>
+          spawnSync('/usr/bin/sandbox-exec', ['-p', profile, path], {
+            encoding: 'utf8',
+          });
+        expect(run(plain).stdout.trim()).toBe('ran');
+        const refused = run(appBinary);
+        expect(refused.status).not.toBe(0);
+        expect(refused.stdout).not.toContain('ran');
+        expect(refused.stderr).toMatch(/Operation not permitted/i);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('strict profile scopes file reads', () => {
     const profile = buildSeatbeltProfile(

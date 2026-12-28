@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   DEFAULT_MAX_TASK_PATH_CHARS,
+  DEFAULT_MAX_TASK_VERIFY_CHARS,
   DEFAULT_MAX_TASK_WRITE_PATHS,
 } from "../../defaults";
 
@@ -50,8 +51,11 @@ export const phaseOutcomeClaimSchema = z.discriminatedUnion("outcome", [
         .array(phaseUnchangedDeclarationSchema)
         .max(DEFAULT_MAX_TASK_WRITE_PATHS)
         .optional(),
-      /** Command line that was run and passed, for verification rows. */
-      verifiedBy: z.string().trim().min(1).max(400).optional(),
+      /**
+       * Command line that was run and passed, for verification rows. Same cap
+       * as a row's `verify` so a declared check can always be echoed back.
+       */
+      verifiedBy: z.string().trim().min(1).max(DEFAULT_MAX_TASK_VERIFY_CHARS).optional(),
     })
     .strict(),
   z

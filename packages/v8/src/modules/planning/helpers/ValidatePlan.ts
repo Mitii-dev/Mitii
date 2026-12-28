@@ -15,6 +15,7 @@ import {
   isConcretePlanTargetRef,
   isConcretePlanVerification,
 } from "./concretePlanTargets";
+import { addDeclaredTestVerify } from "./addDeclaredTestVerify";
 import { enforceEnterprisePlanBars } from "./enforceEnterprisePlanBars";
 import { dropEmptyPlanPhases } from "./dropEmptyPlanPhases";
 import { dropUnsoundPlanVerification } from "./dropUnsoundPlanVerification";
@@ -206,6 +207,14 @@ export function validatePlan(params: {
       reasonCodes: unique([...reasonCodes, "plan_blocked_invalid"]),
       ok: false,
     };
+  }
+  if (params.strategy?.strategy !== "clarify") {
+    const tests = addDeclaredTestVerify(plan, input);
+    if (tests.added) {
+      plan = tests.plan;
+      reasonCodes.push("plan_verify_declared_tests_added");
+      warnings.push(`Added the project's declared test script \`${tests.added}\` to Verify.`);
+    }
   }
   if (
     plan.phases.length === 0 ||

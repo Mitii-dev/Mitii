@@ -55,6 +55,14 @@ V8 is host-neutral. Apps still need:
 
 Apps still own environment-specific pieces: secrets, settings UI, MCP, IDE diagnostics, git adapters, and (in VS Code) Memento-backed memory if preferred over the file store. When no TypeScript language service is available, `createHostLanguageServices` still wires `createNodeJsDiagnosticsPort` so CLI `read_diagnostics` can surface Node module-load errors for `.js` / `.mjs` / `.cjs`.
 
+Every diagnostics port `createHostLanguageServices` returns (and the VS Code Problems-panel port) is wrapped by `withJavaScriptBindingDiagnostics`. Language services and editors report nothing for untyped JavaScript unless the project enables `checkJs`, so it adds the binding errors that fail at runtime regardless of types, for `.js` / `.jsx` / `.mjs` / `.cjs`:
+- a name that is never declared or imported, and is not a browser, Node, CommonJS-wrapper, or installed type-package global;
+- a relative import of a file that does not exist (asset imports that exist are fine);
+- a named or default import that a workspace ES module does not export (CommonJS exports are never judged);
+- JSX syntax errors, which Node cannot parse.
+
+It uses Mitii's bundled TypeScript in memory, never executes workspace code, drops type opinions, and does not repeat findings the inner port already reports. Ports also report `coversFile`, so `read_diagnostics` can name files nobody analyzed. Failure mode: a global injected only by bundler config (for example a `define` constant) is reported as undeclared; findings that already existed before an edit are filtered by the baseline comparison.
+
 ## Source layout
 
 ```text

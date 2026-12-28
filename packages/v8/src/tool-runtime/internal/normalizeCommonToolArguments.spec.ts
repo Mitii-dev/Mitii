@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeCommonToolArguments } from "./normalizeCommonToolArguments";
-import { coerceArgumentsToSchema } from "./CoerceArgumentsToSchema";
+import { coerceArgumentsToSchema } from "../coerceArguments";
 import {
   runReadonlyCommandInputSchema,
   searchFilesInputSchema,

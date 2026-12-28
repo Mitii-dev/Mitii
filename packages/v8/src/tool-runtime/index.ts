@@ -217,6 +217,10 @@ export {
 
 export { innermostCommandArgv } from "./shellWrapper";
 export {
+  coerceArgumentsToSchema,
+  TOOL_ARGS_JSON_STRING_COERCED,
+} from "./coerceArguments";
+export {
   canonicalizeHostProjectStoreRelativePath,
   resolveHostProjectStoreRootSync,
 } from "./hostProjectStore";

@@ -125,6 +125,9 @@ export {
 /** S12-HEAVY: browser/e2e/emulator script tokens never auto-selected. */
 export { BROWSER_E2E_TEST_PATTERN } from "./rules";
 
+/** Package test scripts that only print "no test specified" and fail. */
+export { PLACEHOLDER_TEST_SCRIPT } from "./rules";
+
 export {
   ENVIRONMENT_FAILURE_KINDS,
   ENVIRONMENT_FAILURE_SIGNATURES,
@@ -138,6 +141,7 @@ export {
   EXTERNAL_RUNTIME_KINDS,
   EXTERNAL_RUNTIME_RUNNERS,
   EXTERNAL_RUNTIME_CONFIGS,
+  isNonLaunchingCommand,
   matchExternalRuntimeRunner,
   matchExternalRuntimeConfig,
   type ExternalRuntimeKind,

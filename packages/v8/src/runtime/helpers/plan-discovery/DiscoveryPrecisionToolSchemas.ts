@@ -77,7 +77,8 @@ export const DISCOVERY_PRECISION_SCHEMAS: Record<string, ModelToolDefinition> = 
   },
   read_diagnostics: {
     name: "read_diagnostics",
-    description: "Read workspace diagnostics for optional paths.",
+    description:
+      "Read workspace diagnostics for optional paths. `uncheckedPaths` lists requested files no analyzer covers: no diagnostics for them means unknown, not clean.",
     inputSchema: {
       type: "object",
       properties: {

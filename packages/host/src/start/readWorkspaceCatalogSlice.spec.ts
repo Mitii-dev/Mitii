@@ -88,4 +88,49 @@ describe('readWorkspaceCatalogSlice', () => {
       ]),
     );
   });
+
+  it('reports only test folders that exist and hold files', async () => {
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ name: 'app', scripts: { test: 'vitest run' } }),
+      'utf8',
+    );
+    mkdirSync(join(root, 'tests'));
+    writeFileSync(join(root, 'tests', 'auth.test.js'), '', 'utf8');
+    mkdirSync(join(root, '__tests__'));
+
+    const slice = await readWorkspaceCatalogSlice(root);
+    expect(slice?.projects[0]?.testRoots).toEqual(['tests']);
+  });
+
+  it('reports no test folders when a test script exists but no folder does', async () => {
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ name: 'app', scripts: { test: 'vitest run' } }),
+      'utf8',
+    );
+
+    const slice = await readWorkspaceCatalogSlice(root);
+    expect(slice?.projects[0]?.testRoots).toEqual([]);
+  });
+
+  it('reports member test folders with their workspace-relative path', async () => {
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ name: 'mono', workspaces: ['packages/*'] }),
+      'utf8',
+    );
+    mkdirSync(join(root, 'packages', 'lib', 'test'), { recursive: true });
+    writeFileSync(
+      join(root, 'packages', 'lib', 'package.json'),
+      JSON.stringify({ name: 'lib', scripts: { test: 'node --test' } }),
+      'utf8',
+    );
+    writeFileSync(join(root, 'packages', 'lib', 'test', 'a.test.js'), '', 'utf8');
+
+    const slice = await readWorkspaceCatalogSlice(root);
+    expect(
+      slice?.projects.find((p) => p.id === 'packages/lib')?.testRoots,
+    ).toEqual(['packages/lib/test']);
+  });
 });

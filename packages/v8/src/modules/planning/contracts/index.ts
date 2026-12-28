@@ -8,6 +8,7 @@ export {
   planningBuildEvidenceSchema,
   planningImpactReportSchema,
   planningPriorRejectionSchema,
+  planningWorkspaceProjectSchema,
 } from "./input/PlanningInput";
 export type {
   PlanningInput,
@@ -19,6 +20,7 @@ export type {
   PlanningBuildEvidence,
   PlanningImpactReport,
   PlanningPriorRejection,
+  PlanningWorkspaceProject,
 } from "./input/PlanningInput";
 
 export {

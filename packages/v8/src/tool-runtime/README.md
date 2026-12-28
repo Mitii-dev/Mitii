@@ -51,7 +51,7 @@ tool-runtime/
 - Mutation tools (`apply_patch`, delete, move) authorize against `grant.mutationPathScopes` when present; discovery tools keep `grant.pathScopes`.
 - Mutation paths are canonicalized before hard-deny and grant checks (`@` strip, slash normalize, `github/…` → `.github/…`). Vendored/VCS/build trees (`node_modules`, `.git`, `dist`, `coverage`, `.venv`, …) fail closed with `path_hard_denied` (case-insensitive segments).
 - `apply_patch` defaults to exact `oldText` matching (no regex). Optional `replaceAll: true` replaces every exact occurrence in that file; empty `oldText` still means create or full-file replace and rejects `replaceAll`. Optional `fuzzyMatch=true` (or host `fuzzyMatchDefault`) enables bounded recovery when exact oldText is missing (trim / indent / ±5 line window); ambiguous fuzzy hits return `patch_fuzzy_ambiguous`. Distinct reason codes describe why a hunk failed: `old_text_not_found`, `old_text_ambiguous`, `patch_fuzzy_ambiguous`, `patch_target_missing`, `patch_hash_mismatch`, `identical_old_and_new`, `patch_syntax_invalid`. For JS/TS, `patch_syntax_invalid` only fires when the post-edit bracket score *worsens* vs the pre-edit file (after stripping comments/strings); pre-existing naive imbalance alone does not block. Retryable conflicts, including no-op `identical_old_and_new`, attach clipped `currentContent` in the tool result. `patch_conflict` remains as a legacy umbrella for older hosts.
-- Preflight coerces common model mis-encodings for `apply_patch`: a flat `{ path, oldText, newText }` object is wrapped into `{ patches: [...] }`, and a JSON-string `patches` value is parsed into an array before schema validation. CI path rewrite `github/…` → `.github/…` applies to `apply_patch`, `delete_file`, `delete_directory`, and `move_file`.
+- Preflight coerces common model mis-encodings for `apply_patch`: a flat `{ path, oldText, newText }` object is wrapped into `{ patches: [...] }`, and a JSON-string `patches` value is parsed into an array before schema validation. For every tool, `coerceArgumentsToSchema(value, schema, notes?)` (public) turns an array or object sent as JSON text into the declared shape, including JSON encoded twice and JSON whose quotes were escaped one level too many (`[{\"path\": …}]`), follows discriminated unions by their discriminator, and appends `TOOL_ARGS_JSON_STRING_COERCED` to `notes` when it did so. Schema validation still decides: invalid JSON, the wrong container kind, unknown keys and key-case mistakes are rejected as before. CI path rewrite `github/…` → `.github/…` applies to `apply_patch`, `delete_file`, `delete_directory`, and `move_file`.
 - Preflight also normalizes common discovery/command aliases via
   `normalizeCommonToolArguments`: `search_files.pattern` → `query`,
   string `maxMatches`, `run_readonly_command`/`run_command` `command` →
@@ -111,6 +111,11 @@ tool-runtime/
   diffs against the pre-edit baseline, and attaches `newDiagnostics` plus
   `postEditDiagnostics` (`requiresRepair` when new errors appear). Never
   fails a successful write.
+- **Diagnostics coverage:** `DiagnosticsPort.coversFile` (optional) says
+  whether the host analyzes a file at all. `read_diagnostics` lists requested
+  regular files it does not cover in `uncheckedPaths`, so an empty
+  `diagnostics` list is never read as "clean" for a file nobody analyzed.
+  Hosts that omit `coversFile` are treated as covering everything.
 - **`ToolAdversaryPort`:** optional restrict-only fence after ValidateGrant /
   shadow and before approval. BLOCK → `tool_not_allowed`; ASK →
   `approval_required`. Fail-closed by default. Never widens grants.

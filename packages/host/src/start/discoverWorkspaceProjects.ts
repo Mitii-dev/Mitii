@@ -49,19 +49,32 @@ function dependencyNames(value: unknown): string[] {
     .slice(0, 128);
 }
 
-function inferTestRoots(
+/** Conventional test folder names checked under each project root. */
+const TEST_ROOT_CANDIDATES = ['tests', 'test', '__tests__', 'spec'] as const;
+
+/**
+ * Test folders that exist and hold at least one entry, for projects that
+ * declare a test-like script. Never reports a folder that is not on disk.
+ */
+async function findTestRoots(
+  workspaceRoot: string,
   scripts: Record<string, string> | undefined,
   projectId: string,
-): string[] {
+): Promise<string[]> {
   if (!scripts) return [];
   const keys = Object.keys(scripts);
-  if (keys.some((k) => /test|vitest|jest|mocha/.test(k))) {
-    return [`${projectId === '.' ? '' : `${projectId}/`}tests`.replace(
-      /^\//,
-      '',
-    )];
+  if (!keys.some((k) => /test|vitest|jest|mocha/.test(k))) return [];
+  const roots: string[] = [];
+  for (const name of TEST_ROOT_CANDIDATES) {
+    const relative = projectId === '.' ? name : `${projectId}/${name}`;
+    try {
+      const entries = await readdir(join(workspaceRoot, relative));
+      if (entries.some((entry) => !entry.startsWith('.'))) roots.push(relative);
+    } catch {
+      // missing or not a directory
+    }
   }
-  return [];
+  return roots;
 }
 
 export async function readProjectAt(
@@ -92,7 +105,7 @@ export async function readProjectAt(
   const deps = dependencyNames(pkg.dependencies);
   const devDeps = dependencyNames(pkg.devDependencies);
   const pm = detectPackageManager(pkg) ?? packageManager;
-  const testRoots = inferTestRoots(scripts, id);
+  const testRoots = await findTestRoots(workspaceRoot, scripts, id);
 
   return {
     id,

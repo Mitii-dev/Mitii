@@ -25,6 +25,15 @@ const SYSTEM_SERVICE_RULE =
   '(allow mach-lookup (global-name-prefix "com.apple.system"))';
 
 /**
+ * GUI app binaries (`*.app/Contents/MacOS/*`: browsers, Electron apps) cannot
+ * reach the window server under this profile and abort with a macOS crash
+ * dialog; refusing the exec makes them fail fast with "Operation not
+ * permitted". Must follow `(allow process-exec)`: the later rule wins.
+ */
+const GUI_APP_EXEC_DENY_RULE =
+  '(deny process-exec (regex #"\\.app/Contents/MacOS/"))';
+
+/**
  * Seatbelt profile: deny-by-default, process spawn allowed, writes limited to
  * workspace / tmp / writablePaths, network gated by policy.
  * Read scope follows isolationProfile (strict | balanced | permissive).
@@ -71,6 +80,7 @@ export function buildSeatbeltProfile(policy: SandboxPolicy): string {
 (version 1)
 (deny default)
 (allow process-exec)
+${GUI_APP_EXEC_DENY_RULE}
 (allow process-fork)
 (allow sysctl-read)
 ${SYSTEM_SERVICE_RULE}

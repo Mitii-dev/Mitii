@@ -15,7 +15,9 @@ const LOAD_TIMEOUT_MS = 8_000;
  * and maps syntax errors to error diagnostics. It never executes workspace
  * code: a diagnostics read runs after every edit, and a file the agent just
  * wrote must not be able to run commands, start servers, or write files.
- * Does not replace a real language server for TypeScript.
+ * Does not replace a real language server for TypeScript. Binding errors
+ * (undeclared names, missing imports) and JSX come from
+ * `withJavaScriptBindingDiagnostics`.
  */
 export function createNodeJsDiagnosticsPort(options: {
   workspaceRoot: string;
@@ -23,6 +25,9 @@ export function createNodeJsDiagnosticsPort(options: {
   const workspaceRoot = resolve(options.workspaceRoot);
 
   return {
+    coversFile(relativePath: string): boolean {
+      return JS_MODULE_RE.test(relativePath);
+    },
     async readDiagnostics(params: {
       workspaceRoot: string;
       paths?: readonly string[];

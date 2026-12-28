@@ -50,6 +50,15 @@ export const EXTERNAL_RUNTIME_CONFIGS: readonly ExternalRuntimeRunner[] = [
 
 /** Flags that list, plan, or describe checks without starting a runtime. */
 const NON_LAUNCHING_FLAG = /(?:^|\s)--(?:list|dry-run|help|version)\b/;
+/** A lone `list` / `help` argument forwarded after `--` (`npm run x -- list`). */
+const NON_LAUNCHING_POSITIONAL = /(?:^|\s)--\s+(?:list|help)$/;
+
+/** True when the command only lists, plans, or describes checks. */
+export function isNonLaunchingCommand(command: string | undefined): boolean {
+  const value = command?.trim();
+  if (!value) return false;
+  return NON_LAUNCHING_FLAG.test(value) || NON_LAUNCHING_POSITIONAL.test(value);
+}
 
 export type ExternalRuntimeMatch = { id: string; kind: ExternalRuntimeKind };
 
@@ -58,7 +67,7 @@ export function matchExternalRuntimeRunner(
   runners: readonly ExternalRuntimeRunner[] = EXTERNAL_RUNTIME_RUNNERS,
 ): ExternalRuntimeMatch | undefined {
   const value = text?.trim();
-  if (!value || NON_LAUNCHING_FLAG.test(value)) return undefined;
+  if (!value || isNonLaunchingCommand(value)) return undefined;
   const hit = runners.find((runner) => runner.pattern.test(value));
   return hit ? { id: hit.id, kind: hit.kind } : undefined;
 }

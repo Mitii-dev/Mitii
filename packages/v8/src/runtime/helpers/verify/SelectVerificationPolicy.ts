@@ -10,7 +10,9 @@ import {
   selectPolicyForChangedPaths,
   type VerificationCheckKind,
 } from "./ChangeClassSelectTable";
+import { PLACEHOLDER_TEST_SCRIPT } from "../../../modules/verification";
 import { discoverChecksFromCatalog } from "./DiscoverChecksFromCatalog";
+import { omitHeavyVerificationChecks } from "./OmitHeavyVerificationChecks";
 import {
   resolveVerificationBudgets,
   type VerificationBudgets,
@@ -49,6 +51,8 @@ export interface SelectVerificationPolicyResult {
   request?: VerificationRequest;
   reasonCodes: string[];
 }
+
+const TEST_SCRIPT_NAME = /(?:^|:)test(?:$|:)/i;
 
 const CHECK_KINDS = new Set([
   "diagnostics",
@@ -115,6 +119,16 @@ export function selectVerificationPolicy(
       checks.push(...discovered.checks);
       discoverCodes.push(...discovered.reasonCodes);
     }
+  } else if (
+    required &&
+    !changePolicy.skipTests &&
+    !checks.includes("tests") &&
+    catalogShowsTests(input.catalogProjects, input.allowHeavy)
+  ) {
+    // The change class runs tests and the workspace has them: explicit
+    // baseline checks (diagnostics, diff_review) must not hide the suite.
+    checks.push("tests");
+    selectCodes.push("verify_select_class_requires_tests");
   } else if (checks.length > 0 && changePolicy.skipTests && !required) {
     // Explicit non-required path: still honor docs/types skip-tests table.
     const before = checks.length;
@@ -161,4 +175,28 @@ export function selectVerificationPolicy(
       ...discoverCodes,
     ],
   };
+}
+
+/**
+ * True when some catalog project has test folders on disk and a test script
+ * that is not a heavy browser/device suite.
+ */
+function catalogShowsTests(
+  projects: SelectVerificationPolicyInput["catalogProjects"],
+  allowHeavy: boolean | undefined,
+): boolean {
+  return (projects ?? []).some((project) => {
+    if ((project.testRoots?.length ?? 0) === 0) return false;
+    const testScripts = Object.entries(project.scripts ?? {})
+      .filter(
+        ([name, command]) =>
+          TEST_SCRIPT_NAME.test(name) && !PLACEHOLDER_TEST_SCRIPT.test(command),
+      )
+      .map(([name, command]) => `${name} ${command}`);
+    if (testScripts.length === 0) return false;
+    return (
+      omitHeavyVerificationChecks({ candidates: testScripts, allowHeavy })
+        .allowed.length > 0
+    );
+  });
 }

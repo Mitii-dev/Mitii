@@ -5,6 +5,7 @@ import {
   type PlanningInput,
   type PlanningPriorRejection,
   type PlanningSkillHint,
+  type PlanningWorkspaceProject,
 } from "../../../modules/planning";
 import type { TaskDirectionAssessment } from "../../contracts/assess/TaskDirectionAssessment";
 import type { SituationPack } from "../../contracts/orient/SituationPack";
@@ -41,6 +42,7 @@ export function buildPlanningInputFromRuntime(params: {
       ? params.impactReports
       : impactReportsFromImports(params.discoveryBrief?.filesRead ?? []);
   const focus = pack?.scope.focusPaths ?? [];
+  const workspaceProjects = workspaceProjectsFromPack(pack, focus);
 
   const route =
     decision.route === "answer" ||
@@ -105,6 +107,7 @@ export function buildPlanningInputFromRuntime(params: {
       ? { impactReports: impactReports.slice(0, 40) }
       : {}),
     ...(params.priorRejection ? { priorRejection: params.priorRejection } : {}),
+    ...(workspaceProjects.length > 0 ? { workspaceProjects } : {}),
     ...(params.skipDiscover || params.discoveryBrief
       ? {
           strategyOverride: {
@@ -119,6 +122,47 @@ export function buildPlanningInputFromRuntime(params: {
         }
       : {}),
   };
+}
+
+const MAX_PLANNING_PROJECTS = 8;
+const MAX_PLANNING_SCRIPTS = 24;
+
+/**
+ * Catalog projects for planning, inside the planning input limits. With more
+ * projects than fit, the workspace root and projects owning a focus path win.
+ */
+export function workspaceProjectsFromPack(
+  pack: SituationPack | undefined,
+  focusPaths: readonly string[],
+): PlanningWorkspaceProject[] {
+  const projects = pack?.projects ?? [];
+  const rank = (id: string): number => {
+    if (id === "." || id === "") return 0;
+    return focusPaths.some((path) => path === id || path.startsWith(`${id}/`))
+      ? 1
+      : 2;
+  };
+  return [...projects]
+    .map((project, index) => ({ project, index }))
+    .sort((a, b) => rank(a.project.id) - rank(b.project.id) || a.index - b.index)
+    .slice(0, MAX_PLANNING_PROJECTS)
+    .map(({ project }) => {
+      const scripts = Object.fromEntries(
+        Object.entries(project.scripts ?? {})
+          .slice(0, MAX_PLANNING_SCRIPTS)
+          .map(([name, command]) => [name, command.slice(0, 300)]),
+      );
+      return {
+        id: project.id.slice(0, 500),
+        ...(project.packageManager
+          ? { packageManager: project.packageManager.slice(0, 40) }
+          : {}),
+        ...(Object.keys(scripts).length > 0 ? { scripts } : {}),
+        ...(project.testRoots && project.testRoots.length > 0
+          ? { testRoots: project.testRoots.slice(0, 8) }
+          : {}),
+      };
+    });
 }
 
 /** Keep recalled notes inside the planning input string limits. */

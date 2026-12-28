@@ -191,8 +191,8 @@ describe("agent mutate mid-turn gate", () => {
     const runtime = composeRuntime({
       model: {
         async complete(request) {
-          // Direction assess / forced finals use tools:[].
-          if (request.tools.length === 0) {
+          // Direction assess uses tools:[]; so does a turn after the campaign settled.
+          if (request.tools.length === 0 && request.messages.length <= 2) {
             return {
               text: JSON.stringify({
                 schemaVersion: 1,

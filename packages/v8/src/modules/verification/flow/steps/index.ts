@@ -61,4 +61,6 @@ export {
 
 export { diagnosticIdentityKey } from "../../helpers/diagnosticIdentity";
 
+export { judgeDiagnosticsChecks } from "../../helpers/JudgeDiagnosticsChecks";
+
 export { compareRepoBuildStates } from "../../helpers/compareRepoBuildStates";
