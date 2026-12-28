@@ -3,7 +3,8 @@
  * Mirrors VS Code activitySegments for thinking merge + tool replace rules.
  */
 
-import { parsePathsFromToolSummary } from './fileChanges.js';
+import { parseAppliedEdits } from './appliedEdits.js';
+import { parsePathsFromToolSummary, type DesktopFileChangeEntry } from './fileChanges.js';
 
 export type DesktopActivityKind =
   | 'info'
@@ -61,6 +62,8 @@ export interface DesktopActivityItem {
   endedAt?: number;
   /** Paths mutated by write tools (apply_patch, etc.). */
   paths?: string[];
+  /** Code this call changed, one diff per file. */
+  edits?: DesktopFileChangeEntry[];
   /** Excalidraw / MCP App diagram card. */
   mcpApp?: DesktopMcpAppPayload;
 }
@@ -283,7 +286,9 @@ export function runEventToActivity(event: unknown): DesktopActivityItem | null {
       const status = asString(e.status) ?? 'done';
       const reason = asString(e.reasonCode);
       const preview = asString(e.outputPreview);
-      const paths = parsePathsFromToolSummary(summary);
+      const edits = parseAppliedEdits(e.appliedEdits);
+      const summaryPaths = parsePathsFromToolSummary(summary);
+      const paths = summaryPaths.length ? summaryPaths : edits.map((edit) => edit.path);
       const label =
         toolName === 'apply_patch'
           ? paths.length === 1
@@ -311,6 +316,7 @@ export function runEventToActivity(event: unknown): DesktopActivityItem | null {
             .join(' · ') || status,
         status,
         ...(paths.length ? { paths } : {}),
+        ...(edits.length ? { edits } : {}),
       };
     }
     case 'tool_output': {
@@ -519,6 +525,7 @@ export function appendActivity(
         toolName: incoming.toolName ?? row.toolName,
         summary: incoming.summary ?? row.summary,
         ...(incoming.reasonCode ? { reasonCode: incoming.reasonCode } : {}),
+        ...(incoming.edits ? { edits: incoming.edits } : {}),
         at: row.at,
       };
       return next;

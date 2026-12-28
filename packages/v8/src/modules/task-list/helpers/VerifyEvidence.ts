@@ -1,8 +1,8 @@
 /**
  * Command-line matching for verification evidence.
  * A passing command settles a verify row only when it is the command the row
- * declares (or the agent names it and it was actually recorded) — the tool or
- * ecosystem is never guessed from argv shape.
+ * declares (or, for a row that declares none, the agent names it and it was
+ * actually recorded) — the tool or ecosystem is never guessed from argv shape.
  */
 
 export function normalizeCommandLine(line: string): string {
@@ -131,6 +131,23 @@ export function commandLineSatisfies(run: string, declared: string): boolean {
         (!exactOnly || runTokens.length === declaredTokens.length),
     ),
   );
+}
+
+/**
+ * The run that judges a declared verify command: the latest recorded run any
+ * of whose lines satisfies it. Settle and finish both judge by this run, so a
+ * different command (even one the agent names as its proof) never decides it.
+ */
+export function latestDeclaredRun<Run>(
+  runs: readonly Run[],
+  declared: string,
+  lines: (run: Run) => readonly string[],
+): Run | undefined {
+  for (let index = runs.length - 1; index >= 0; index -= 1) {
+    const run = runs[index]!;
+    if (lines(run).some((line) => commandLineSatisfies(line, declared))) return run;
+  }
+  return undefined;
 }
 
 /** Same command either way round: neither line adds arguments to the other. */

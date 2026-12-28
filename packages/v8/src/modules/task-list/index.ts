@@ -132,6 +132,7 @@ export type {
 } from "./helpers/EvaluatePhaseOutcome";
 export {
   commandLineSatisfies,
+  latestDeclaredRun,
   commandLinesEquivalent,
   expectedVerifyExit,
   isHollowPackageManagerCommand,

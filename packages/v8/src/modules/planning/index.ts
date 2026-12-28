@@ -84,6 +84,10 @@ export { buildPlanMemoryFacts } from "./helpers/BuildPlanMemoryFacts";
 export type { PlanMemoryFact } from "./helpers/BuildPlanMemoryFacts";
 export { impactReportsFromImports } from "./helpers/impactReportsFromImports";
 export {
+  dropPlanExpectOutputFor,
+  expectOutputWrittenByPlan,
+} from "./helpers/dropUnobservedExpectOutput";
+export {
   hasResolvedPlanScopeChoice,
   resolvePlanScopeId,
   collectCompletedPlanScopeIds,
@@ -119,6 +123,8 @@ export {
   planningImpactReportSchema,
   planningPriorRejectionSchema,
   planningWorkspaceProjectSchema,
+  planningObservedCommandOutputSchema,
+  PLANNING_OBSERVED_COMMAND_OUTPUTS_MAX,
   DISCOVERY_OBSERVATION_LIMITS,
   discoveryBriefSchema,
   discoveryObservationSchema,
@@ -152,6 +158,7 @@ export type {
   PlanningImpactReport,
   PlanningPriorRejection,
   PlanningWorkspaceProject,
+  PlanningObservedCommandOutput,
   DiscoveryBrief,
   DiscoveryObservation,
   DiscoveryFileRef,

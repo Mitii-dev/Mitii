@@ -7,6 +7,7 @@ The "budget sheet" for a run: given how big the model's context window is, it sa
 - Adjusts the numbers for effort level and mode.
 - Overlays execute caps by task size so large work gets more room than small.
 - Resolves output-token ceilings for generation and tool-loop turns.
+- Sizes compaction limits, including `compaction.toolResultContentChars`: the most characters one fresh tool result may put in front of the model (about a tenth of usable input, clamped to the band's min/max). Every `*CharsRatio` default is characters per usable input token.
 - Never runs the agent loop itself.
 
 ## Contract

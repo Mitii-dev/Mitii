@@ -18,6 +18,7 @@ import {
 import { addDeclaredTestVerify } from "./addDeclaredTestVerify";
 import { enforceEnterprisePlanBars } from "./enforceEnterprisePlanBars";
 import { dropEmptyPlanPhases } from "./dropEmptyPlanPhases";
+import { dropUnobservedExpectOutput } from "./dropUnobservedExpectOutput";
 import { dropUnsoundPlanVerification } from "./dropUnsoundPlanVerification";
 import { fitPlanPhasesToLimit } from "./fitPlanPhasesToLimit";
 import { PLANNING_WORKING_SET_POLICY } from "../rules";
@@ -215,6 +216,14 @@ export function validatePlan(params: {
       reasonCodes.push("plan_verify_declared_tests_added");
       warnings.push(`Added the project's declared test script \`${tests.added}\` to Verify.`);
     }
+  }
+  const grounded = dropUnobservedExpectOutput(plan, input);
+  if (grounded.dropped.length > 0) {
+    plan = grounded.plan;
+    reasonCodes.push("plan_verify_expect_output_unobserved_dropped");
+    warnings.push(
+      `Dropped expected output that no run, file, change, or ask shows; exit code is the proof for: ${grounded.dropped.join(", ")}.`,
+    );
   }
   if (
     plan.phases.length === 0 ||

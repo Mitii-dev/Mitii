@@ -41,6 +41,34 @@ export function timelineRowsForPaint(
   ];
 }
 
+/** Steps moved below the answer text while a turn is running. */
+export const LIVE_TAIL_STEPS = 2;
+
+const BOOKKEEPING_KINDS: ReadonlySet<DesktopActivityItem['kind']> = new Set([
+  'info',
+  'context',
+  'decision',
+]);
+
+/**
+ * Index where the live tail of painted rows begins: the row holding the
+ * `steps`-th real step from the end. Bookkeeping rows between those steps
+ * travel with them so time order holds. With no real steps, the last rows.
+ */
+export function liveTailStart(
+  rows: readonly DesktopActivityItem[],
+  steps = LIVE_TAIL_STEPS,
+): number {
+  let seen = 0;
+  let start = -1;
+  for (let i = rows.length - 1; i >= 0 && seen < steps; i -= 1) {
+    if (BOOKKEEPING_KINDS.has(rows[i]!.kind)) continue;
+    seen += 1;
+    start = i;
+  }
+  return start >= 0 ? start : Math.max(0, rows.length - steps);
+}
+
 /** Last non-empty lines of a thinking detail for the live / expanded preview. */
 export function thinkingPreview(detail: string | undefined, maxLines = 14): string {
   return (detail ?? '')

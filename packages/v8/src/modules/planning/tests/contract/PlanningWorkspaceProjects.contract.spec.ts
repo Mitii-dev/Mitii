@@ -69,6 +69,40 @@ describe("planning input: workspaceProjects", () => {
   });
 });
 
+describe("planning input: observedCommandOutputs", () => {
+  const run = { command: "npm run test", output: "ℹ fail 0", exitCode: 0 };
+
+  it("accepts recorded runs and stays optional", () => {
+    expect(planningInputSchema.parse({ ...base, observedCommandOutputs: [run] }).observedCommandOutputs).toEqual([run]);
+    expect(planningInputSchema.parse(base).observedCommandOutputs).toBeUndefined();
+  });
+
+  it("rejects unknown keys, empty or oversized output, and more than 16 runs", () => {
+    expect(() =>
+      planningInputSchema.parse({ ...base, observedCommandOutputs: [{ ...run, cwd: "." }] }),
+    ).toThrow();
+    expect(() =>
+      planningInputSchema.parse({ ...base, observedCommandOutputs: [{ ...run, output: "" }] }),
+    ).toThrow();
+    expect(() =>
+      planningInputSchema.parse({
+        ...base,
+        observedCommandOutputs: [{ ...run, output: "x".repeat(4_001) }],
+      }),
+    ).toThrow();
+    expect(() =>
+      planningInputSchema.parse({
+        ...base,
+        observedCommandOutputs: Array.from({ length: 17 }, () => run),
+      }),
+    ).toThrow();
+  });
+
+  it("lists the unobserved-expectation reason code", () => {
+    expect(PLANNING_REASON_CODES).toContain("plan_verify_expect_output_unobserved_dropped");
+  });
+});
+
 describe("discovered plan prompt: workspace catalog", () => {
   const brief = {
     schemaVersion: 1,

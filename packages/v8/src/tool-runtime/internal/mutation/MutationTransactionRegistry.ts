@@ -18,6 +18,7 @@ import {
 } from "./checkpoint";
 import { attachPatchFailureContent } from "./patchFailureContent";
 import { withPathMutationQueue } from "./pathMutationQueue";
+import { attachRejectedPatch } from "./rejectedPatch";
 import { MutationError } from "./types";
 import { describeCaughtError } from "../describeCaughtError";
 import type {
@@ -159,7 +160,16 @@ export class MutationTransactionRegistry {
             (proposed.get(relativePath)?.created ?? false) || preflight.created,
         });
       } catch (error) {
-        throw attachPatchFailureContent(error, relativePath, current);
+        throw attachRejectedPatch(
+          attachPatchFailureContent(error, relativePath, current),
+          {
+            index: params.patches.indexOf(patch),
+            total: params.patches.length,
+            path: relativePath,
+            patch,
+            currentContent: current,
+          },
+        );
       }
     }
 

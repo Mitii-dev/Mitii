@@ -2,7 +2,9 @@ import { PLANNING_SCHEMA_VERSION } from "../../../modules/planning/constants";
 import {
   impactReportsFromImports,
   type DiscoveryBrief,
+  PLANNING_OBSERVED_COMMAND_OUTPUTS_MAX,
   type PlanningInput,
+  type PlanningObservedCommandOutput,
   type PlanningPriorRejection,
   type PlanningSkillHint,
   type PlanningWorkspaceProject,
@@ -34,6 +36,8 @@ export function buildPlanningInputFromRuntime(params: {
   skills?: readonly PlanningSkillHint[];
   /** Why the plan gate refused this run's previous draft (one replan only). */
   priorRejection?: PlanningPriorRejection;
+  /** Process-tool summaries recorded earlier in this run (command, exit, output). */
+  toolSummaries?: readonly RecordedCommandSummary[];
 }): PlanningInput {
   const { pack, assessment, decision, mode } = params;
   const query = pack?.request?.text ?? pack?.requestText ?? "";
@@ -43,6 +47,9 @@ export function buildPlanningInputFromRuntime(params: {
       : impactReportsFromImports(params.discoveryBrief?.filesRead ?? []);
   const focus = pack?.scope.focusPaths ?? [];
   const workspaceProjects = workspaceProjectsFromPack(pack, focus);
+  const observedCommandOutputs = observedCommandOutputsFromSummaries(
+    params.toolSummaries,
+  );
 
   const route =
     decision.route === "answer" ||
@@ -108,6 +115,7 @@ export function buildPlanningInputFromRuntime(params: {
       : {}),
     ...(params.priorRejection ? { priorRejection: params.priorRejection } : {}),
     ...(workspaceProjects.length > 0 ? { workspaceProjects } : {}),
+    ...(observedCommandOutputs.length > 0 ? { observedCommandOutputs } : {}),
     ...(params.skipDiscover || params.discoveryBrief
       ? {
           strategyOverride: {
@@ -122,6 +130,32 @@ export function buildPlanningInputFromRuntime(params: {
         }
       : {}),
   };
+}
+
+export type RecordedCommandSummary = {
+  summary?: string;
+  outputExcerpt?: string;
+  exitCode?: number;
+};
+
+/**
+ * Latest recorded process outputs, inside the planning input limits. Long
+ * output keeps its tail, where runners print their summary lines.
+ */
+export function observedCommandOutputsFromSummaries(
+  rows: readonly RecordedCommandSummary[] | undefined,
+): PlanningObservedCommandOutput[] {
+  const observed: PlanningObservedCommandOutput[] = [];
+  for (const row of rows ?? []) {
+    const output = row.outputExcerpt?.trim();
+    if (!output) continue;
+    observed.push({
+      command: (row.summary?.trim() || "command").slice(0, 1_000),
+      output: output.length > 4_000 ? output.slice(-4_000) : output,
+      ...(typeof row.exitCode === "number" ? { exitCode: row.exitCode } : {}),
+    });
+  }
+  return observed.slice(-PLANNING_OBSERVED_COMMAND_OUTPUTS_MAX);
 }
 
 const MAX_PLANNING_PROJECTS = 8;

@@ -56,7 +56,13 @@ export function executeViaToolRuntime(params: {
             grant,
             workspaceRoot,
           },
-          { signal: input.signal, onOutput: input.onOutput },
+          {
+            signal: input.signal,
+            onOutput: input.onOutput,
+            ...(input.maxContentChars !== undefined
+              ? { maxContentChars: input.maxContentChars }
+              : {}),
+          },
         );
       } catch (error) {
         // A malformed invocation is one failed tool call, not a dead run.

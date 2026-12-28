@@ -3,12 +3,13 @@ import * as path from "node:path";
 import type { WorkspaceFileSystemPort } from "../contracts";
 import { canonicalizeHostProjectStoreRelativePath } from "./HostProjectStorePath";
 import {
+  assertNoNullBytes,
+  isAbsolutePath,
   isPathWithinScopes,
   isPhysicalPathWithinRoot,
   PathContainmentError,
-  resolveContainedPath,
   type ContainedPath,
-} from "./PathContainment";
+} from "./PathPrimitives";
 
 /**
  * Detect absolute / parent-escape requests before normalizeRelativePath throws.
@@ -32,6 +33,8 @@ export function tryResolveEscapeCandidate(
 }
 
 export async function resolveEscapeOrExternalPath(params: {
+  /** Full containment check for a workspace-relative path (scopes, symlinks, case). */
+  resolveInsideWorkspace: (relativePath: string) => Promise<ContainedPath>;
   fileSystem: WorkspaceFileSystemPort;
   requestedPath: string;
   absoluteCandidate: string;
@@ -53,14 +56,7 @@ export async function resolveEscapeOrExternalPath(params: {
         `Path "${relativePath}" is outside granted pathScopes.`,
       );
     }
-    return resolveContainedPath({
-      fileSystem: params.fileSystem,
-      workspaceRoot: params.absoluteRoot,
-      requestedPath: relativePath,
-      pathScopes: params.pathScopes,
-      extraAllowedRoots: params.extraAllowedRoots,
-      mustExist: params.mustExist,
-    });
+    return params.resolveInsideWorkspace(relativePath);
   }
 
   const storeRelative = await canonicalizeHostProjectStoreRelativePath({
@@ -69,14 +65,7 @@ export async function resolveEscapeOrExternalPath(params: {
     candidatePath: params.absoluteCandidate,
   });
   if (storeRelative) {
-    return resolveContainedPath({
-      fileSystem: params.fileSystem,
-      workspaceRoot: params.absoluteRoot,
-      requestedPath: storeRelative,
-      pathScopes: params.pathScopes,
-      extraAllowedRoots: params.extraAllowedRoots,
-      mustExist: params.mustExist,
-    });
+    return params.resolveInsideWorkspace(storeRelative);
   }
 
   const allowedRoots = await resolveAllowedExternalRoots({
@@ -150,20 +139,4 @@ async function resolveAllowedExternalRoots(params: {
     }
   }
   return [...new Set(resolved)];
-}
-
-function assertNoNullBytes(targetPath: string): void {
-  if (targetPath.includes("\0")) {
-    throw new PathContainmentError(
-      "path_escape",
-      `Path contains null bytes: "${targetPath}".`,
-    );
-  }
-}
-
-function isAbsolutePath(slashNormalizedPath: string): boolean {
-  return (
-    path.posix.isAbsolute(slashNormalizedPath) ||
-    /^[a-zA-Z]:\//.test(slashNormalizedPath)
-  );
 }

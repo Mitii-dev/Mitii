@@ -59,6 +59,24 @@ function mergeArgsWithOutputPaths(args: unknown, output: unknown): unknown {
   };
 }
 
+/**
+ * Keep the rejection message next to any attached detail (e.g. currentContent)
+ * so the model can correct its next call. Issues lead: the model message is
+ * clipped from the end.
+ */
+export function withRejectionIssues(
+  output: unknown,
+  warnings: readonly string[] | undefined,
+): unknown {
+  const issues = (warnings ?? []).filter((warning) => warning.trim() !== "");
+  if (issues.length === 0) return output;
+  if (output === undefined) return { issues };
+  if (output !== null && typeof output === "object" && !Array.isArray(output)) {
+    return { issues, ...(output as Record<string, unknown>) };
+  }
+  return output;
+}
+
 /** Counts successful workspace mutations and process runs; part of every idempotency key. */
 export const WORKSPACE_EPOCH_SLICE = "workspaceEpoch" as const;
 
@@ -146,12 +164,7 @@ export async function settleToolCallWithCache(input: {
     if (!result.ok) {
       status = "failed";
       denial = result.reasonCode;
-      // Keep rejection detail so the model can correct its next call.
-      output =
-        result.output ??
-        (result.warnings && result.warnings.length > 0
-          ? { issues: result.warnings }
-          : undefined);
+      output = withRejectionIssues(result.output, result.warnings);
     } else {
       output = result.output;
     }

@@ -38,6 +38,8 @@ export async function settleCallWithRiskClearance(input: {
   command: { argv: readonly string[]; risk: CommandRisk } | undefined;
   signal?: AbortSignal;
   outputRelay: ToolOutputRelay;
+  /** Window-scaled content budget passed to the tool runtime. */
+  maxContentChars?: number;
 }): Promise<{
   settled: Awaited<ReturnType<typeof settleToolCallWithCache>>;
   journal: ToolInvocationRecord[];
@@ -56,6 +58,9 @@ export async function settleCallWithRiskClearance(input: {
             invocationId: callId,
             signal: input.signal,
             onOutput: input.outputRelay.onOutput,
+            ...(input.maxContentChars !== undefined
+              ? { maxContentChars: input.maxContentChars }
+              : {}),
           })
       : undefined;
 

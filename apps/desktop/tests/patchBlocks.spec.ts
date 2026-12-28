@@ -43,6 +43,19 @@ describe('patchesByRow', () => {
     expect(out.get('e2')).toEqual([file]);
   });
 
+  it('shows each call its own edits and skips the turn-level fallback for them', () => {
+    const own = (text: string) => ({
+      path: 'src/a.ts', status: 'M' as const, additions: 1, deletions: 0, patchPreview: text,
+    });
+    const rows = [
+      edit('e1', ['src/a.ts'], { edits: [own('@@ -1 +1 @@\n+one')] }),
+      edit('e2', ['src/a.ts'], { edits: [own('@@ -1 +1 @@\n+two')] }),
+    ];
+    expect(patchesByRow(rows, undefined).get('e1')?.[0]?.patchPreview).toContain('+one');
+    const out = patchesByRow(rows, changes([own(DIFF)]));
+    expect(out.get('e2')).toEqual(rows[1]!.edits);
+  });
+
   it('skips reads, commands, failed edits, and files without a diff', () => {
     const rows: DesktopActivityItem[] = [
       edit('read', ['src/a.ts'], { toolName: 'read_file', title: 'read_file' }),

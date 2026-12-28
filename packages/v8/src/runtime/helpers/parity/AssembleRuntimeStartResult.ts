@@ -23,7 +23,7 @@ import type { RuntimeEventSink } from "../events/RuntimeEventChannel";
 import { buildRuntimeUsageSketch } from "../usage/BuildRuntimeUsageSketch";
 import type { TaskList } from "../../../modules/task-list";
 import { finalizeCampaignSliceOnFinish } from "../task/FinalizeCampaignSliceOnFinish";
-import { resolveCampaignFinishStatus, resolveCloseoutVerifyVerdict } from "../campaign/FinishTaskCampaign";
+import { closeoutClaimReasonCodes, resolveCampaignFinishStatus, resolveCloseoutVerifyVerdict } from "../campaign/FinishTaskCampaign";
 import { agentOutcomeFromVerifyFlags } from "../verify/ResolveRunVerifyVerdict";
 import { settleCampaignFinishStatus } from "../campaign/SettleCampaignFinishStatus";
 import { collectOpenTaskTitles } from "../campaign/CollectOpenTaskTitles";
@@ -581,6 +581,7 @@ export async function assembleRuntimeStartResult(input: {
       ...(storeHydrated ? ["runtime_store_hydrated"] : []),
     ...(progressForResult.nextAction ? ["runtime_slice_next_action"] : []),
       ...campaignFinalize.reasonCodes,
+      ...closeoutClaimReasonCodes(finalAnswer),
       ...desk.reasonCodes,
       ...(converge?.reasonCodes ?? []),
       settledFinishStatus === "completed" ? "runtime_start_completed" : `runtime_start_${settledFinishStatus}`,

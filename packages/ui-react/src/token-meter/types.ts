@@ -32,7 +32,10 @@ export interface TokenMeterBreakdown {
   /** Share of the window used by packed input (0–1). */
   fillRatio: number;
   estimated?: boolean;
-  source?: 'host_estimate' | 'prompt_budget';
+  /** `provider_reported`: `totalTokens` is the last request's measured input. */
+  source?: 'host_estimate' | 'prompt_budget' | 'provider_reported';
+  /** Cached prompt tokens of that request; absent when not reported. */
+  cachedTokens?: number;
   updatedAt?: string;
 }
 

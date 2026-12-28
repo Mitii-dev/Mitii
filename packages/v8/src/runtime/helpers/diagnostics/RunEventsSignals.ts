@@ -32,6 +32,40 @@ export const runVerificationSchema = z.object({
   declaredChecks: z.array(z.string()),
 });
 
+/** Model and engine build a host wrote on `run_start` (all optional). */
+export const runIdentitySchema = z.object({
+  model: z.string().optional(),
+  provider: z.string().optional(),
+  providerHost: z.string().optional(),
+  engineVersion: z.string().optional(),
+  engineCommit: z.string().optional(),
+  engineDirty: z.boolean().optional(),
+});
+
+export type RunIdentity = z.infer<typeof runIdentitySchema>;
+
+const RUN_IDENTITY_KEYS = [
+  "model",
+  "provider",
+  "providerHost",
+  "engineVersion",
+  "engineCommit",
+  "engineDirty",
+] as const;
+
+export function readRunIdentity(event: unknown): RunIdentity {
+  if (!event || typeof event !== "object") return {};
+  const source = event as Record<string, unknown>;
+  const identity: Record<string, unknown> = {};
+  for (const key of RUN_IDENTITY_KEYS) {
+    const value = source[key];
+    if (key === "engineDirty" ? typeof value === "boolean" : typeof value === "string" && value.length > 0) {
+      identity[key] = value;
+    }
+  }
+  return runIdentitySchema.parse(identity);
+}
+
 export type RunRepeatedToolCall = z.infer<typeof runRepeatedToolCallSchema>;
 export type RunDecision = z.infer<typeof runDecisionSchema>;
 export type RunVerification = z.infer<typeof runVerificationSchema>;

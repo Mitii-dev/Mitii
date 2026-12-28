@@ -12,6 +12,8 @@ export type OpenAiCompatibleUsage = {
   total_tokens?: number;
   prompt_cache_hit_tokens?: number;
   prompt_cache_miss_tokens?: number;
+  /** Standard OpenAI-compatible cache report. */
+  prompt_tokens_details?: { cached_tokens?: number | null } | null;
 };
 
 export interface OpenAiChatCompletionResponse {
@@ -186,8 +188,18 @@ export function mapOpenAiUsage(
   }
   const inputTokens = usage.prompt_tokens;
   const outputTokens = usage.completion_tokens;
-  const cacheHitTokens = usage.prompt_cache_hit_tokens;
-  const cacheMissTokens = usage.prompt_cache_miss_tokens;
+  // Provider-specific hit/miss fields win; otherwise the standard
+  // `prompt_tokens_details.cached_tokens`, with misses derived from it.
+  // A provider that reports neither leaves both undefined (unknown, not zero).
+  const standardCached = tokenCount(usage.prompt_tokens_details?.cached_tokens);
+  const cacheHitTokens = usage.prompt_cache_hit_tokens ?? standardCached;
+  const cacheMissTokens =
+    usage.prompt_cache_miss_tokens ??
+    (usage.prompt_cache_hit_tokens === undefined &&
+    standardCached !== undefined &&
+    inputTokens !== undefined
+      ? Math.max(0, inputTokens - standardCached)
+      : undefined);
   if (
     inputTokens === undefined &&
     outputTokens === undefined &&
@@ -207,6 +219,12 @@ export function mapOpenAiUsage(
     ...(cacheHitTokens !== undefined ? { cacheHitTokens } : {}),
     ...(cacheMissTokens !== undefined ? { cacheMissTokens } : {}),
   };
+}
+
+function tokenCount(value: number | null | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
 }
 
 export function mapOpenAiFinishReason(

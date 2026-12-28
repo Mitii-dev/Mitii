@@ -1,32 +1,7 @@
-/* Answer text as timeline branches, applied-patch code blocks, copy controls. */
+/* Live timeline tail, applied-patch code blocks, copy controls. */
 
-/* ── Narration branches ─────────────────────────────────── */
-.timeline__row--kind-text {
-  --branch-y: 10px;
-  align-items: flex-start;
-}
-
-.timeline__row--kind-text .timeline__marker {
-  transform: scale(0.75);
-  background: var(--mitii-panel);
-  border-color: color-mix(
-    in srgb,
-    var(--turn-accent, var(--mitii-accent)) 55%,
-    var(--mitii-border)
-  );
-}
-
-.timeline__row-text--narration {
-  display: block;
-  white-space: normal;
-  font-size: 13px;
-}
-
-.timeline__row-text--narration .md {
-  gap: 8px;
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
+.timeline--tail {
+  margin-top: 14px;
 }
 
 /* ── Applied patch as a code block ──────────────────────── */
@@ -147,9 +122,19 @@
   box-sizing: border-box;
 }
 
+.act-patch__no {
+  flex: none;
+  min-width: 4ch;
+  padding-left: 10px;
+  color: color-mix(in srgb, var(--mitii-muted) 75%, transparent);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
 .act-patch__sign {
   flex: none;
-  width: 22px;
+  width: 20px;
   color: var(--mitii-muted);
   text-align: center;
   user-select: none;
@@ -203,19 +188,6 @@
 }
 
 /* ── Copy controls ──────────────────────────────────────── */
-.turn__toolbar {
-  display: flex;
-  margin: -8px 0 4px;
-  opacity: 0;
-  transition: opacity 140ms ease;
-}
-
-.turn--assistant:hover .turn__toolbar,
-.turn__toolbar:focus-within,
-.turn__toolbar:has(.is-copied) {
-  opacity: 1;
-}
-
 .turn__user-wrap {
   display: flex;
   flex-direction: column;
@@ -239,7 +211,6 @@
 }
 
 @media (hover: none) {
-  .turn__toolbar,
   .turn__user-copy {
     opacity: 1;
   }

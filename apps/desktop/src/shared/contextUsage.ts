@@ -1,5 +1,6 @@
 /**
- * Context-window breakdown for Desktop token meter (from `prompt_ready`).
+ * Context-window breakdown for Desktop token meter: section detail from
+ * `prompt_ready`, fill from the last `model_turn` the provider measured.
  */
 
 export interface ContextUsageSlice {
@@ -28,8 +29,21 @@ export interface ContextUsageBreakdown {
   contextWindow: number;
   fillRatio: number;
   estimated: boolean;
-  source?: 'host_estimate' | 'prompt_budget';
+  source?: 'host_estimate' | 'prompt_budget' | 'provider_reported';
+  /** Cached prompt tokens of the last request; absent when the provider did not report them. */
+  cachedTokens?: number;
   updatedAt?: string;
+}
+
+/** A breakdown as the token meter stores it (`estimated` may be absent). */
+export type ContextUsageBreakdownLike = Omit<ContextUsageBreakdown, 'estimated'> & {
+  estimated?: boolean;
+};
+
+/** What the provider reported for the last model request. */
+export interface ReportedRequestUsage {
+  inputTokens: number;
+  cacheHitTokens?: number;
 }
 
 const SECTION_LABELS: Record<string, string> = {
@@ -347,4 +361,58 @@ export function breakdownFromPromptReady(
     source: 'prompt_budget',
     updatedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Fill the bar from the last request the provider measured: used = its input
+ * tokens over the window, cached share = its cache hits. Section slices stay as
+ * the planned detail. Unusable reports (no window, no input) leave it unchanged.
+ */
+export function withReportedRequest(
+  breakdown: ContextUsageBreakdownLike | undefined,
+  request: ReportedRequestUsage,
+  fallbackContextWindow: number,
+): ContextUsageBreakdownLike | undefined {
+  const contextWindow = breakdown?.contextWindow || fallbackContextWindow;
+  const inputTokens = request.inputTokens;
+  if (!(contextWindow > 0) || !(inputTokens > 0)) return breakdown;
+  const hit = request.cacheHitTokens;
+  const { cachedTokens: _previousCached, ...base } = breakdown ?? {
+    slices: [],
+  };
+  return {
+    ...base,
+    totalTokens: inputTokens,
+    contextWindow,
+    fillRatio: Math.min(1, inputTokens / contextWindow),
+    estimated: false,
+    source: 'provider_reported',
+    ...(typeof hit === 'number' && hit >= 0
+      ? { cachedTokens: Math.min(hit, inputTokens) }
+      : {}),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * A new prompt plan replaces the section detail, but until the next request is
+ * measured the bar keeps showing the last one that was actually sent.
+ */
+export function carryReportedRequest(
+  next: ContextUsageBreakdownLike,
+  previous: ContextUsageBreakdownLike | undefined,
+): ContextUsageBreakdownLike {
+  if (previous?.source !== 'provider_reported') return next;
+  return (
+    withReportedRequest(
+      next,
+      {
+        inputTokens: previous.totalTokens,
+        ...(typeof previous.cachedTokens === 'number'
+          ? { cacheHitTokens: previous.cachedTokens }
+          : {}),
+      },
+      previous.contextWindow,
+    ) ?? next
+  );
 }

@@ -2,6 +2,7 @@ import type { RouteBodyPlan } from "../../helpers/routes";
 import type { VerificationBaselineSnapshot } from "../../contracts/verify/VerificationBaselineSnapshot";
 import type { VerificationOutcome } from "../../contracts/verify/VerificationOutcome";
 import { runVerificationPhase } from "../../helpers/verify/RunVerificationPhase";
+import { isRunnerFailureStatus } from "../../helpers/verify/ResolveRunVerifyVerdict";
 import { evaluateGates } from "../../helpers/gates";
 import type { RuntimeVerificationRunnerPort } from "../../ports/RuntimeVerificationRunnerPort";
 import type { RuntimeDecisionSketch } from "./5-Decide";
@@ -17,6 +18,18 @@ import {
   originalAskFromStore,
   readHostSituationCarry,
 } from "../../helpers/carry/HostSituationCarry";
+
+/** The workspace changed after an earlier verify and this pass re-verified it. */
+export const VERIFY_RERUN_AFTER_MUTATE = "verify_rerun_after_mutate";
+
+/** The runner ran real checks on the current tree and reached a pass or a failure. */
+export function isFreshRunnerVerdict(
+  outcome: VerificationOutcome | undefined,
+): boolean {
+  if (!outcome || outcome.checksRun.length === 0) return false;
+  if (outcome.reasonCodes.includes("verification_runner_inline")) return false;
+  return outcome.status === "passed" || isRunnerFailureStatus(outcome.status);
+}
 
 export interface VerifyFinishSketch {
   ranVerify: boolean;
@@ -161,15 +174,20 @@ export async function verifyFinishAsync(
     }
   }
 
+  // A stale earlier verify is superseded when this pass's runner judged the
+  // current tree; otherwise the run stays stale.
+  const reverified =
+    shell.invalidated && isFreshRunnerVerdict(phase.outcome);
   const sketch: VerifyFinishSketch = {
     ranVerify: true,
-    invalidated: shell.invalidated,
+    invalidated: shell.invalidated && !reverified,
     finished: objective.ok && !phase.returnToLoop && !suspendContinue,
     returnToLoop: phase.returnToLoop || !objective.ok,
     suspendContinue,
     outcome: phase.outcome,
     reasonCodes: [
       ...shell.reasonCodes,
+      ...(reverified ? [VERIFY_RERUN_AFTER_MUTATE] : []),
       ...phase.outcome.reasonCodes,
       ...(suspendContinue ? ["verify_after_gate_continue"] : []),
       ...(objective.ok ? [] : ["objective_verify_failed"]),

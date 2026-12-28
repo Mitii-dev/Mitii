@@ -139,6 +139,21 @@ export const planningWorkspaceProjectSchema = z
 
 export type PlanningWorkspaceProject = z.infer<typeof planningWorkspaceProjectSchema>;
 
+/** One command the engine already ran in this workspace, with what it printed. */
+export const planningObservedCommandOutputSchema = z
+  .object({
+    command: z.string().min(1).max(1_000),
+    output: z.string().min(1).max(4_000),
+    exitCode: z.number().int().optional(),
+  })
+  .strict();
+
+export type PlanningObservedCommandOutput = z.infer<
+  typeof planningObservedCommandOutputSchema
+>;
+
+export const PLANNING_OBSERVED_COMMAND_OUTPUTS_MAX = 16;
+
 /** Why the engine refused the previous draft of this plan; the replan must answer it. */
 export const planningPriorRejectionSchema = z
   .object({
@@ -224,6 +239,14 @@ export const planningInputSchema = z
     priorRejection: planningPriorRejectionSchema.optional(),
     /** Engine catalog: declared scripts and existing test folders per project. */
     workspaceProjects: z.array(planningWorkspaceProjectSchema).max(8).optional(),
+    /**
+     * Real command output recorded earlier in this run. A Verify step's
+     * `expectOutput` is kept only when the text was observed somewhere.
+     */
+    observedCommandOutputs: z
+      .array(planningObservedCommandOutputSchema)
+      .max(PLANNING_OBSERVED_COMMAND_OUTPUTS_MAX)
+      .optional(),
   })
   .strict();
 

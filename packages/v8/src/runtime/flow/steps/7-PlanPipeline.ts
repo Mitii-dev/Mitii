@@ -24,6 +24,7 @@ import {
 } from "../../helpers/plan";
 import { createWorkspaceWriteTargetPort } from "../../adapters/plan/CreateWorkspaceWriteTargetPort";
 import { buildPlanningInputFromRuntime } from "../../helpers/plan/BuildPlanningInputFromRuntime";
+import { restoreToolSummaries } from "../../helpers/turn/ToolSummariesStore";
 import {
   loadPlanningSkillHint,
   resolvePlanningSkillId,
@@ -271,6 +272,7 @@ export async function planPipeline(
         ? taskSize
         : undefined,
     priorRejection: ctx.store.getSlice<PlanRejection>(PLAN_HOLLOW_REJECTION_SLICE),
+    toolSummaries: restoreToolSummaries(ctx.store),
   });
 
   const result = await planning.plan(input);

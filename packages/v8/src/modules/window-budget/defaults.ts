@@ -38,7 +38,9 @@ export const DEFAULT_WINDOW_BUDGET_POLICY: WindowBudgetPolicy = {
   compactedToolArgumentCharsRatio: 0.003,
   compactedToolArgumentCharsMin: 256,
   compactedToolArgumentCharsMax: 2_000,
-  toolResultContentCharsRatio: 0.015,
+  // Characters per usable input token: about a tenth of the input (~4 chars/token)
+  // for one fresh tool result, so a 32k window keeps ~8k and a 200k window ~60k.
+  toolResultContentCharsRatio: 0.4,
   toolResultContentCharsMin: 2_000,
   toolResultContentCharsMax: 64_000,
   droppedTurnSummaryCharsRatio: 0.01,

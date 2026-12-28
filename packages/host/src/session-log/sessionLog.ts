@@ -8,6 +8,24 @@ import {
   MITII_LOG_STAMP_PREFIX,
 } from './mitiiLogStamp.js';
 import { compactEvent, compactText } from './compactSessionEvent.js';
+import {
+  sessionRunIdentitySchema,
+  type SessionRunIdentity,
+} from './runIdentity.js';
+
+function identityFields(
+  identity: SessionRunIdentity | undefined,
+): Partial<SessionRunIdentity> {
+  if (!identity) return {};
+  const parsed = sessionRunIdentitySchema.safeParse(identity);
+  if (parsed.success) return parsed.data;
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(identity)) {
+    const field = sessionRunIdentitySchema.safeParse({ [key]: value });
+    if (field.success) kept[key] = value;
+  }
+  return kept as Partial<SessionRunIdentity>;
+}
 
 /**
  * Prefer explicit logsDir, then MITII_LOGS_PATH, else `<workspace>/.mitii/logs`.
@@ -141,6 +159,8 @@ export interface SessionLogOpenOptions {
   maximumOutputTokens?: number;
   /** Override log directory (CLI / hosts may pass MITII_LOGS_PATH resolution). */
   logsDir?: string;
+  /** Model and engine build for `run_start`; invalid values are dropped. */
+  identity?: SessionRunIdentity;
 }
 
 /**
@@ -189,6 +209,7 @@ export function openSessionLog(
     conversationCount: options.conversationCount ?? 0,
     runId: options.runId,
     ...(options.requestId ? { requestId: options.requestId } : {}),
+    ...identityFields(options.identity),
   });
 
   let finished = false;

@@ -4,8 +4,6 @@ import type { DesktopActivityItem } from '../../shared/activity.js';
 import type { DesktopFileChanges } from '../../shared/fileChanges.js';
 import { ActionRow, CommandRow, MetaRow } from './ActivityRows.js';
 import { describeActivityRow } from './activityView.js';
-import { MarkdownBody } from './MarkdownBody.js';
-import { interleaveNarration, type NarrationAnchor } from './narration.js';
 import { PatchBlock } from './PatchBlock.js';
 import { patchesByRow } from './patchBlocks.js';
 import {
@@ -13,6 +11,7 @@ import {
   typedSlice,
 } from './thinkingTypeReveal.js';
 import {
+  liveTailStart,
   thinkingPreview,
   thinkingSegmentLabel,
   timelineRowsForPaint,
@@ -23,9 +22,8 @@ interface ActivityTimelineProps {
   streaming?: boolean;
   /** When the assistant turn finished (for final thinking durations). */
   endAt?: number;
-  /** Answer text, woven into the timeline one branch per line. */
-  text?: string;
-  textAnchors?: NarrationAnchor[];
+  /** Paint only the rows before (`head`) or from (`tail`) the live tail. */
+  section?: 'all' | 'head' | 'tail';
   /** Turn diffs shown as code blocks under the edit rows that made them. */
   fileChanges?: DesktopFileChanges;
   onOpenFile?: (path: string, line?: number, column?: number) => void;
@@ -176,37 +174,27 @@ export function ActivityTimeline({
   items,
   streaming = false,
   endAt,
-  text = '',
-  textAnchors,
+  section = 'all',
   fileChanges,
   onOpenFile,
 }: ActivityTimelineProps) {
   const rows = timelineRowsForPaint(items, streaming);
-  const entries = interleaveNarration(rows, text, textAnchors);
   const patches = patchesByRow(rows, fileChanges);
-  if (entries.length === 0) return null;
+  const split = section === 'all' ? rows.length : liveTailStart(rows);
+  const from = section === 'tail' ? split : 0;
+  const to = section === 'head' ? split : rows.length;
+  if (to <= from) return null;
 
   return (
     <ol
-      className={`timeline${streaming ? ' timeline--streaming' : ''}`}
-      aria-label="Agent activity"
+      className={`timeline${streaming ? ' timeline--streaming' : ''}${
+        section === 'tail' ? ' timeline--tail' : ''
+      }`}
+      aria-label={section === 'tail' ? 'Latest agent activity' : 'Agent activity'}
     >
-      {entries.map((entry, position) => {
-        const branch = BRANCHES[position % BRANCHES.length];
-        if (entry.kind === 'text') {
-          return (
-            <li
-              key={entry.id}
-              className={`timeline__row timeline__row--done timeline__row--kind-text timeline__row--branch-${branch}`}
-            >
-              <span className="timeline__marker" aria-hidden />
-              <div className="timeline__row-text timeline__row-text--narration">
-                <MarkdownBody text={entry.text} onOpenFile={onOpenFile} toolbar={false} />
-              </div>
-            </li>
-          );
-        }
-        const { item, index } = entry;
+      {rows.slice(from, to).map((item, offset) => {
+        const index = from + offset;
+        const branch = BRANCHES[index % BRANCHES.length];
         const isLast = index === rows.length - 1;
         const running = Boolean(
           item.status === 'running' ||

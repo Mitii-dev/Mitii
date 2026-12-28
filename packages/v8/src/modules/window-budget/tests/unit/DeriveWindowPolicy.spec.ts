@@ -93,6 +93,18 @@ describe("deriveWindowPolicy", () => {
     );
   });
 
+  it("sizes one fresh tool result at about a tenth of usable input, in characters", () => {
+    const at = (contextWindowTokens: number) =>
+      deriveWindowPolicy({ schemaVersion: WINDOW_BUDGET_SCHEMA_VERSION, contextWindowTokens });
+    const at32k = at(32_000);
+    const at200k = at(200_000);
+    expect(at32k.compaction.toolResultContentChars).toBeGreaterThanOrEqual(8_000);
+    expect(at32k.compaction.toolResultContentChars).toBeLessThan(12_000);
+    expect(at200k.compaction.toolResultContentChars).toBeGreaterThanOrEqual(56_000);
+    expect(at(2_000_000).compaction.toolResultContentChars).toBe(96_000);
+    expect(at(8_000).compaction.toolResultContentChars).toBeGreaterThanOrEqual(2_000);
+  });
+
   it("scales files per mutation with the context window, not the output ceiling", () => {
     const at30k = deriveWindowPolicy({
       schemaVersion: WINDOW_BUDGET_SCHEMA_VERSION,

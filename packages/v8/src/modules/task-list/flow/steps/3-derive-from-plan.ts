@@ -360,8 +360,10 @@ export function buildTaskItem(params: {
             DEFAULT_MAX_TASK_DONE_WHEN_CHARS,
           ),
         }
-      : {}),
-    ...(params.step.verification || isVerificationPhaseName(params.phaseName)
+      : isVerificationPhaseName(params.phaseName) && !params.step.verification?.trim()
+        ? { doneWhen: verificationText(params).slice(0, DEFAULT_MAX_TASK_DONE_WHEN_CHARS) }
+        : {}),
+    ...(params.step.verification?.trim()
       ? {
           verify: verificationText(params),
         }

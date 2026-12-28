@@ -46,13 +46,6 @@
     {
       "root": "packages/v8/src/modules",
       "cycle": [
-        "../tool-runtime/internal/PathContainment.ts",
-        "../tool-runtime/internal/HostProjectStorePath.ts"
-      ]
-    },
-    {
-      "root": "packages/v8/src/modules",
-      "cycle": [
         "change-impact/flow/ChangeImpactPipeline.ts",
         "change-impact/flow/steps/index.ts",
         "change-impact/flow/steps/6-analyze-many.ts"

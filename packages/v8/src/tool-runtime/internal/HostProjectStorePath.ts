@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import * as path from "node:path";
 
 import type { WorkspaceFileSystemPort } from "../contracts";
-import { isPhysicalPathWithinRoot } from "./PathContainment";
+import { isPhysicalPathWithinRoot } from "./PathPrimitives";
 
 /**
  * Workspace `.mitii` may be a host project-store symlink outside the repo.

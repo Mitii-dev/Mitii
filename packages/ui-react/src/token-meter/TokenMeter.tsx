@@ -105,7 +105,11 @@ export function TokenMeter({
     estimate ? `Est. cost ${formatUsd(estimate.totalUsd)}` : null,
     `Latest ${latestInput.toLocaleString()} in · ${latestOutput.toLocaleString()} out`,
     breakdown
-      ? `Context ${formatCompact(breakdown.totalTokens)} / ${formatCompact(breakdown.contextWindow)} (${formatPct(fillRatio)})`
+      ? `Context ${formatCompact(breakdown.totalTokens)} / ${formatCompact(breakdown.contextWindow)} (${formatPct(fillRatio)})${
+          typeof breakdown.cachedTokens === 'number'
+            ? ` · ${formatCompact(breakdown.cachedTokens)} cached`
+            : ''
+        }`
       : null,
   ]
     .filter(Boolean)

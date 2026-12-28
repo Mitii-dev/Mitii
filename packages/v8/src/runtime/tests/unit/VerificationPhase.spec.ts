@@ -7,7 +7,11 @@ import {
 } from "../../helpers/verify";
 import { createInlineVerificationRunner } from "../../ports/RuntimeVerificationRunnerPort";
 import { StoreManager } from "../../helpers/store";
-import { verifyFinishAsync } from "../../flow/steps/11-VerifyFinish";
+import {
+  VERIFY_RERUN_AFTER_MUTATE,
+  isFreshRunnerVerdict,
+  verifyFinishAsync,
+} from "../../flow/steps/11-VerifyFinish";
 import { selectRouteBody } from "../../helpers/routes";
 
 describe("S12 verification phase", () => {
@@ -105,6 +109,62 @@ describe("S12 verification phase", () => {
     expect(result.ranVerify).toBe(true);
     expect(result.outcome?.status).toBe("unavailable");
     expect(result.reasonCodes).toContain("verification_runner_inline");
+  });
+
+  it("re-verifies once on the new tree after an edit instead of staying stale", async () => {
+    const setup = (id: string) => {
+      const store = StoreManager.create(id);
+      store.setSlice("decision", {
+        route: "execute",
+        routeBody: selectRouteBody({ route: "execute", planningDepth: "none" }),
+        verification: {
+          required: true,
+          minimumEvidence: ["diagnostics"],
+          checks: ["diagnostics"],
+          allowUnavailable: true,
+          onFailure: "report",
+        },
+      });
+      store.setSlice("lastVerify", { fingerprint: "j1" });
+      store.setSlice("toolJournal", [{}, {}, {}]);
+      return store;
+    };
+    let runs = 0;
+    const fresh = await verifyFinishAsync(
+      { store: setup("v-rerun"), input: { message: "fix a.ts" }, mode: "agent" },
+      {
+        runId: "v-rerun",
+        runner: {
+          run: async () => {
+            runs += 1;
+            return { status: "passed", reasonCodes: ["checks_passed"], checksRun: ["diagnostics"] };
+          },
+        },
+      },
+    );
+    expect(runs).toBe(1);
+    expect(fresh.invalidated).toBe(false);
+    expect(fresh.reasonCodes).toEqual(
+      expect.arrayContaining(["verify_invalidated_after_mutate", VERIFY_RERUN_AFTER_MUTATE]),
+    );
+
+    const hollow = await verifyFinishAsync(
+      { store: setup("v-rerun-inline"), input: { message: "fix a.ts" }, mode: "agent" },
+      { runId: "v-rerun-inline", runner: createInlineVerificationRunner() },
+    );
+    expect(hollow.invalidated).toBe(true);
+    expect(hollow.reasonCodes).not.toContain(VERIFY_RERUN_AFTER_MUTATE);
+  });
+
+  it("only a real pass or failure on the current tree counts as a fresh verdict", () => {
+    const outcome = (status: "passed" | "failed" | "unavailable", checksRun: Array<"diagnostics">, reasonCodes: string[] = []) =>
+      ({ schemaVersion: 1, status, checksRun, repairPass: 0, shouldReturnToLoop: false, shouldSuspendContinue: false, newRegressions: [], baselineLeftovers: [], reasonCodes }) as const;
+    expect(isFreshRunnerVerdict(outcome("passed", ["diagnostics"]))).toBe(true);
+    expect(isFreshRunnerVerdict(outcome("failed", ["diagnostics"]))).toBe(true);
+    expect(isFreshRunnerVerdict(outcome("unavailable", ["diagnostics"]))).toBe(false);
+    expect(isFreshRunnerVerdict(outcome("passed", []))).toBe(false);
+    expect(isFreshRunnerVerdict(outcome("passed", ["diagnostics"], ["verification_runner_inline"]))).toBe(false);
+    expect(isFreshRunnerVerdict(undefined)).toBe(false);
   });
 
   it("commitMemoryOnFinish blocks on repair_capped", () => {

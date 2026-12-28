@@ -81,7 +81,18 @@ describe("verify rows settle on a quoted declared command", () => {
     expect(verdict).toMatchObject({ accepted: true, reasonCode: "outcome_accepted" });
   });
 
-  it("accepts a quoted verifiedBy for the same argv run", () => {
+  it("accepts a quoted verifiedBy for the same argv run when the row declares none", () => {
+    const verdict = evaluatePhaseOutcome({
+      item: { ...verifyRow, verify: undefined },
+      claim: { outcome: "complete", summary: "Ran it.", verifiedBy: DECLARED },
+      mutations: [],
+      readPaths: [],
+      commandRuns: [{ commandLine: RUN, exitCode: 0 }],
+    });
+    expect(verdict.accepted).toBe(true);
+  });
+
+  it("a verifiedBy naming another command never settles a declared row", () => {
     const verdict = evaluatePhaseOutcome({
       item: { ...verifyRow, verify: "npm run check:tags" },
       claim: { outcome: "complete", summary: "Ran it.", verifiedBy: DECLARED },
@@ -89,7 +100,7 @@ describe("verify rows settle on a quoted declared command", () => {
       readPaths: [],
       commandRuns: [{ commandLine: RUN, exitCode: 0 }],
     });
-    expect(verdict.accepted).toBe(true);
+    expect(verdict.reasonCode).toBe("outcome_rejected_verify_missing");
   });
 
   it("still rejects when the run failed", () => {

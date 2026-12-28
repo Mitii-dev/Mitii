@@ -20,6 +20,7 @@ import {
   previewToolOutput,
 } from "./TurnLoopToolEventHelpers";
 import { WORKSPACE_EPOCH_SLICE } from "./SettleToolCallWithCache";
+import { toolResultContentChars } from "../tool-serialize";
 import { settleApprovedToolSummary } from "./ToolSummariesStore";
 import {
   pushRuntimeToolCompletedEvent,
@@ -106,6 +107,9 @@ export async function settleApprovedMutationOnResume(input: {
       ...(summary ? { summary } : {}),
     });
   }
+  const contentChars = toolResultContentChars({
+    getSlice: <T,>(key: string) => input.snapshot?.slices[key] as T | undefined,
+  });
   const executed = await input.tools.execute({
     toolId: pending.toolId,
     args: pending.args ?? {},
@@ -113,6 +117,7 @@ export async function settleApprovedMutationOnResume(input: {
     invocationId: pending.invocationId,
     signal: input.abortSignal,
     onOutput: input.runId ? outputRelay.onOutput : undefined,
+    maxContentChars: contentChars,
   });
   outputRelay.flush();
   const loggedSummary =
@@ -149,7 +154,7 @@ export async function settleApprovedMutationOnResume(input: {
     ...(!executed.ok && executed.warnings?.length
       ? { note: executed.warnings.join("; ").slice(0, 500) }
       : {}),
-  });
+  }, contentChars);
 
   const priorMessages = Array.isArray(input.snapshot?.slices.turnLoopMessages)
     ? (input.snapshot!.slices.turnLoopMessages as RuntimeModelMessage[])

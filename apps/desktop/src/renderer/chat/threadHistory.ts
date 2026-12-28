@@ -6,6 +6,7 @@ import {
   compactActivityForHistory,
 } from '../../shared/conversationCarry.js';
 import { type DesktopActivityItem } from '../../shared/activity.js';
+import { carryEditsForHistory } from '../../shared/appliedEdits.js';
 import { type TokenUsageState, emptyTokenUsage } from '@mitii/ui-react';
 import { type ChatMessage, type HistoryThread } from './chatTypes.js';
 
@@ -29,9 +30,10 @@ export function compactMessagesForHistory(messages: ChatMessage[]): ChatMessage[
       }),
     };
     if (rest.activity) {
-      next.activity = compactActivityForHistory(
+      next.activity = carryEditsForHistory(
         rest.activity,
-      ) as DesktopActivityItem[];
+        compactActivityForHistory(rest.activity) as DesktopActivityItem[],
+      );
     }
     if (compactedChanges) {
       next.fileChanges = {

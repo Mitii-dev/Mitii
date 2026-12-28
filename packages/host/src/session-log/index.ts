@@ -23,6 +23,12 @@ export type {
   SessionLogWriter,
 } from './sessionLog.js';
 export {
+  providerHostFromBaseUrl,
+  resolveEngineCommit,
+  sessionRunIdentitySchema,
+} from './runIdentity.js';
+export type { EngineCommit, SessionRunIdentity } from './runIdentity.js';
+export {
   findLatestModelIoLog,
   getActiveModelIoSink,
   isModelIoLoggingEnabled,

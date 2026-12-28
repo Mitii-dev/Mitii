@@ -96,6 +96,28 @@ describe('TokenMeter', () => {
     expect(screen.getByText('Budget')).toBeTruthy();
   });
 
+  it('shows the reported request and its cached share, and hides an unreported share', () => {
+    const reported = {
+      slices: [],
+      totalTokens: 30_000,
+      contextWindow: 120_000,
+      fillRatio: 0.25,
+      source: 'provider_reported' as const,
+    };
+    const { rerender } = render(
+      <TokenMeter usage={{ ...baseUsage, contextBreakdown: { ...reported, cachedTokens: 18_000 } }} />,
+    );
+    const chip = screen.getByRole('button', { name: 'Chat token usage' });
+    expect(chip.textContent).toContain('25%');
+    expect(chip.getAttribute('title')).toContain('18k cached');
+    fireEvent.click(chip);
+    expect(screen.getByRole('dialog').textContent).toContain('30k / 120k · 18k cached');
+    expect(screen.queryByText('Budget')).toBeNull();
+
+    rerender(<TokenMeter usage={{ ...baseUsage, contextBreakdown: reported }} />);
+    expect(screen.getByRole('dialog').textContent).not.toContain('cached');
+  });
+
   it('keeps cost inside the panel and does not show a cache chip', () => {
     render(
       <TokenMeter

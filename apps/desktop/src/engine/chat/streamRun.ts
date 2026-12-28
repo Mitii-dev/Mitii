@@ -4,11 +4,16 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isModelIoLoggingEnabled,
   openModelIoLog,
   openSessionLog,
+  providerHostFromBaseUrl,
+  resolveEngineCommit,
   setActiveModelIoSink,
+  type SessionRunIdentity,
 } from '@mitii/host';
 import {
   type MitiiClient,
@@ -47,6 +52,21 @@ import {
   finishLiveRun,
   publishLiveRunLine,
 } from './liveRunHub.js';
+import { type AppliedEditStore } from './appliedEdits.js';
+
+function desktopRunIdentity(
+  meta: { model?: string; baseUrl?: string } | undefined,
+): SessionRunIdentity {
+  const model = meta?.model ?? process.env.MITII_MODEL;
+  const providerHost = providerHostFromBaseUrl(
+    meta?.baseUrl ?? process.env.MITII_BASE_URL,
+  );
+  return {
+    ...(model ? { model } : {}),
+    ...(providerHost ? { providerHost } : {}),
+    ...resolveEngineCommit(dirname(fileURLToPath(import.meta.url))),
+  };
+}
 
 export interface StreamRunHooks {
   /** Workspace paths an agent write tool just changed (queues a scoped re-index). */
@@ -67,6 +87,7 @@ export async function streamRun(
     conversationCount?: number;
     /** Prior plan markdown path — overwrite on Plan-mode refine. */
     existingPlanMarkdownPath?: string;
+    appliedEdits?: AppliedEditStore;
   },
   req?: IncomingMessage,
 ): Promise<void> {
@@ -189,6 +210,7 @@ export async function streamRun(
       sessionId: meta?.sessionId ?? id,
       runId: run.runId ?? id,
       conversationCount: meta?.conversationCount ?? 0,
+      identity: desktopRunIdentity(meta),
     });
     if (sessionLog?.path) {
       appendRunLog(logsDir, `session_log ${sessionLog.path}`);
@@ -215,7 +237,7 @@ export async function streamRun(
     try {
       for await (const event of run.events) {
         sessionLog?.appendEvent(event);
-        emit({ op: 'event', id, event });
+        emit({ op: 'event', id, event: meta?.appliedEdits?.attach(event) ?? event });
         if (meta?.onMutatedPaths) {
           const mutated = collectMutatedPathsFromEvent(event);
           if (mutated.length > 0) meta.onMutatedPaths(mutated);

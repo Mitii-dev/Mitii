@@ -265,9 +265,18 @@ describe("evaluatePhaseOutcome", () => {
         commandRuns: [{ commandLine: "pnpm  test -- --run", exitCode: 0 }],
       }).accepted,
     ).toBe(true);
+    // A different command the agent names is extra evidence, never the declared proof.
     expect(
       evaluatePhaseOutcome({
         ...base,
+        claim: complete({ verifiedBy: "node scripts/check.mjs" }),
+        commandRuns: [{ commandLine: "node scripts/check.mjs", exitCode: 0 }],
+      }).reasonCode,
+    ).toBe("outcome_rejected_verify_missing");
+    expect(
+      evaluatePhaseOutcome({
+        ...base,
+        item: { ...verifyRow, verify: undefined },
         claim: complete({ verifiedBy: "node scripts/check.mjs" }),
         commandRuns: [{ commandLine: "node scripts/check.mjs", exitCode: 0 }],
       }).accepted,

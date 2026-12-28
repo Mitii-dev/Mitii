@@ -105,9 +105,10 @@ export async function promoteToInternalPlan(
     const narrowed = narrowExecuteToPlanTargets({ decision, plan: artifact });
     ctx.store.setSlice("decision", narrowed.decision);
     reasonCodes.push(...narrowed.reasonCodes);
+    const currentDesk = ctx.store.getSlice<TaskList>("taskList");
     const desk = materializeExecutionDesk({
       plan: artifact,
-      current: ctx.store.getSlice("taskList"),
+      current: isFastPathDesk(currentDesk) ? undefined : currentDesk,
     });
     if (desk.taskList) ctx.store.setSlice("taskList", desk.taskList);
     reasonCodes.push(...desk.reasonCodes);

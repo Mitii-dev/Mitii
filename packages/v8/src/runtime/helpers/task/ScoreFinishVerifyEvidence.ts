@@ -10,6 +10,7 @@ import {
   commandLineSatisfies,
   expectedVerifyExit,
   isHollowPackageManagerCommand,
+  latestDeclaredRun,
   normalizeCommandLine,
   verifyRunMeetsExpectation,
 } from "../../../modules/task-list";
@@ -272,11 +273,7 @@ function lastMatchingRun(
   runs: readonly RecordedFinishRun[],
   declared: string,
 ): RecordedFinishRun | undefined {
-  for (let index = runs.length - 1; index >= 0; index -= 1) {
-    const run = runs[index]!;
-    if (commandLineSatisfies(run.commandLine, declared)) return run;
-  }
-  return undefined;
+  return latestDeclaredRun(runs, declared, (run) => [run.commandLine]);
 }
 
 function firstMatchingRun(

@@ -15,6 +15,7 @@ import {
   getProviderPreset,
   inferHostProviderType,
   isHostProviderType,
+  providerHostFromBaseUrl,
   readSandboxOptionsFromEnv,
   resolveHostContextWindowTokens,
   resolveProviderApiKey,
@@ -80,6 +81,10 @@ export interface ResolvedCliPorts {
   understandingLlm: LlmPort;
   runLlm: LlmPort;
   providerLabel: string;
+  /** Resolved model id sent to the provider. */
+  modelId: string;
+  /** Provider endpoint host (no credentials or path), when a base URL is set. */
+  providerHost?: string;
   workspaceId: string;
   defaultMode: 'ask' | 'plan' | 'agent';
 }
@@ -122,6 +127,7 @@ export function resolveCliPorts(
       understandingLlm: new LocalUnderstandingLlmPort(),
       runLlm: createHostLlmPorts({ type: 'echo', model: 'echo' }).runLlm,
       providerLabel: 'echo',
+      modelId: 'echo',
       workspaceId,
       defaultMode,
     };
@@ -143,10 +149,13 @@ export function resolveCliPorts(
       supportsTools: true,
     },
   });
+  const providerHost = providerHostFromBaseUrl(baseUrl);
   return {
     understandingLlm: ports.understandingLlm,
     runLlm: ports.runLlm,
     providerLabel: ports.providerLabel,
+    modelId: model,
+    ...(providerHost ? { providerHost } : {}),
     workspaceId,
     defaultMode,
   };

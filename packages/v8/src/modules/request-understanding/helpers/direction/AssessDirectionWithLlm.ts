@@ -6,6 +6,7 @@ import {
   taskDirectionAssessmentSchema,
   type TaskDirectionAssessment,
 } from "../../contracts/output/TaskDirectionAssessment";
+import { applyPastedDiagnosticsOverride } from "./ApplyPastedDiagnosticsOverride";
 import { assessDirection as assessDirectionDeterministic } from "./AssessDirection";
 import { coerceDirectionBallot } from "./CoerceDirectionBallot";
 import { dropUnrecognizedKeys } from "./DropUnrecognizedKeys";
@@ -30,6 +31,7 @@ secondaryTaskIntents: optional extra TASK_INTENTS when the user mixes intents (e
 planningHint: none|short|medium|long
 When historyDigest.endingPosture is proposal_ready/incomplete/awaiting_approval and the user proceeds or adds constraints, prefer interactionIntent=act (even for short replies). Pure probes about a prior proposal stay question. Mixed act+question → act with secondaryTaskIntents/userQuestions.
 Agent mode + clear implement/improve/make-the-change asks → interactionIntent=act with high clarityConfidence.
+Agent mode + an ask that is only pasted compiler/linter/test output with no question → primaryTaskIntent=bugfix, interactionIntent=act. "Why…", Ask mode, and read-only asks stay diagnose/question.
 Do not invent mutation fences. Prefer assumptionsMade over askUserSuggested when the ask is clear.
 When askUserSuggested is true, fill clarificationQuestions[0] with: question, context (1-2 findings), slotKind, blocking, and 2-4 mutually exclusive options {id,label,description,recommended,reason}. Exactly one option has recommended=true. Do not emit an Other/custom chip.`;
 
@@ -112,7 +114,10 @@ export async function assessDirectionWithLlm(
   const system = `${SYSTEM}\n\nClarification playbook:\n${playbook}`;
   const user = buildUserPrompt(input);
   try {
-    return parseBallot(await complete({ system, user }));
+    return applyPastedDiagnosticsOverride(
+      input,
+      parseBallot(await complete({ system, user })),
+    );
   } catch {
     // One stricter retry before the deterministic fallback: an unreadable
     // reply is usually format drift, not a different reading of the ask.
@@ -121,7 +126,10 @@ export async function assessDirectionWithLlm(
     const ballot = parseBallot(
       await complete({ system: `${system}\n\n${RETRY_NOTE}`, user }),
     );
-    return { ...ballot, reasonCodes: [...ballot.reasonCodes, "assess_llm_retry"] };
+    return applyPastedDiagnosticsOverride(input, {
+      ...ballot,
+      reasonCodes: [...ballot.reasonCodes, "assess_llm_retry"],
+    });
   } catch {
     const fallback = assessDirectionDeterministic(input);
     return taskDirectionAssessmentSchema.parse({

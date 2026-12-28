@@ -11,13 +11,16 @@ import {
   readDiscoveryStop,
   readPlanRejection,
   readRunDecision,
+  readRunIdentity,
   readRunVerification,
   repeatedToolCalls,
   runDecisionSchema,
+  runIdentitySchema,
   runPlanRejectionSchema,
   runRepeatedToolCallSchema,
   runVerificationSchema,
   type RunDecision,
+  type RunIdentity,
   type RunPlanRejection,
   type RunVerification,
 } from "./RunEventsSignals";
@@ -92,6 +95,8 @@ export const runEventsReportSchema = z.object({
   invalidArguments: z.number().int().nonnegative(),
   suspensions: z.number().int().nonnegative(),
   runStarts: z.number().int().nonnegative(),
+  /** Model and engine build from each `run_start`, in log order. */
+  runIdentities: z.array(runIdentitySchema),
   /** Times a task id became active again after another task had been active. */
   taskReentries: z.number().int().nonnegative(),
   /** Identical tool calls (same tool and summary) made three or more times. */
@@ -134,6 +139,7 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
   const toolCallKeys: { toolName: string; summary: string; effect?: string }[] = [];
   const decisions: RunDecision[] = [];
   const planRejections: RunPlanRejection[] = [];
+  const runIdentities: RunIdentity[] = [];
   let verification: RunVerification | undefined;
   const healthVerifications: RunHealthVerification[] = [];
   const closeouts: { answer: string; verificationStatus?: string }[] = [];
@@ -189,6 +195,7 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
 
     if (kind === "run_start") {
       runStarts += 1;
+      runIdentities.push(readRunIdentity(json));
       runVerdict = undefined;
       continue;
     }
@@ -307,6 +314,7 @@ export function analyzeRunEvents(lines: readonly string[]): RunEventsReport {
     invalidArguments,
     suspensions,
     runStarts,
+    runIdentities,
     taskReentries,
     repeatedToolCalls: repeated,
     decisions,

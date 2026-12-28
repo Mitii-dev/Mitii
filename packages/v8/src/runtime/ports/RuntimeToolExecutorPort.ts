@@ -10,6 +10,8 @@ export interface RuntimeToolExecuteInput {
   signal?: AbortSignal;
   /** Live process output while a command runs. Observational only. */
   onOutput?: (chunk: { stream: "stdout" | "stderr"; text: string }) => void;
+  /** Model-facing content budget for this call; read tools window their result to it. */
+  maxContentChars?: number;
 }
 
 export interface RuntimeToolExecuteResult {

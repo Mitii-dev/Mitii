@@ -14,6 +14,7 @@ import {
   settleEmptyGonePaths,
 } from "../../../helpers/verify/ObjectiveVerifyChecks";
 import { applyTaskSizeExecuteBudget } from "../../../../modules/window-budget";
+import { evaluatePhaseOutcome, phaseOutcomeClaimSchema } from "../../../../modules/task-list";
 import { isUserGoalComplete } from "../../../helpers/verify/IsUserGoalComplete";
 
 describe("promotion and finish reliability", () => {
@@ -75,8 +76,29 @@ describe("promotion and finish reliability", () => {
       "Change",
       "Verify",
     ]);
-    expect(seeded.taskList?.items[1]?.verify).toBe("run the declared test command");
+    expect(seeded.taskList?.items[1]?.doneWhen).toBe("run the declared test command");
+    expect(seeded.taskList?.items[1]?.verify).toBeUndefined();
     expect(fastPathVerifyPending(seeded.taskList)).toBe(true);
+  });
+
+  it("lets the seeded Verify row settle on the test run the agent names", () => {
+    const seeded = seedFastPathDesk({
+      planningDepth: "none",
+      route: "execute",
+      catalog: { projects: [{ scripts: { test: "node --test test/*.test.js" } }] },
+    });
+    const verifyRow = { ...seeded.taskList!.items[1]!, status: "active" as const };
+    const judge = (verifiedBy: string, exitCode: number) =>
+      evaluatePhaseOutcome({
+        item: verifyRow,
+        claim: phaseOutcomeClaimSchema.parse({ outcome: "complete", summary: "tests pass", verifiedBy }),
+        mutations: [],
+        readPaths: [],
+        commandRuns: [{ commandLine: "npm test", exitCode }],
+      });
+    expect(judge("npm test", 0).accepted).toBe(true);
+    expect(judge("npm test", 1).reasonCode).toBe("outcome_rejected_verify_missing");
+    expect(judge("pnpm test", 0).reasonCode).toBe("outcome_rejected_verify_missing");
   });
 
   it("seeds only Change when the catalog declares no verify command", () => {

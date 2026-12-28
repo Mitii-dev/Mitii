@@ -1,5 +1,10 @@
 import type { PlanArtifact } from "../../../modules/planning";
 import {
+  CLOSEOUT_CLAIM_CORRECTED,
+  CLOSEOUT_CLAIM_CORRECTION_PREFIX,
+  findCloseoutClaims,
+} from "../../../modules/verification";
+import {
   isEnvironmentLimitedRow,
   resolveActivePlanPhaseId,
   type TaskList,
@@ -222,11 +227,40 @@ function verifiedSentence(
   }
 }
 
+/**
+ * One engine line when the answer claims what the verdict does not back
+ * ("verified", "tests pass", "complete and working"). The model's own
+ * sentences are never rewritten.
+ */
+export function closeoutClaimCorrection(
+  answer: string | undefined,
+  verdict: CloseoutVerifyVerdict | undefined,
+): string | undefined {
+  if (!answer || !verdict || verdict.outcome === "passed") return undefined;
+  const claim = findCloseoutClaims(answer)[0];
+  if (!claim) return undefined;
+  const command = verdict.command ? ` (\`${verdict.command}\`)` : "";
+  const reason =
+    verdict.outcome === "failed"
+      ? `verification failed${command}`
+      : verdict.outcome === "environment_limited"
+        ? `the check could not run here${command}`
+        : "no check verified this run";
+  return `${CLOSEOUT_CLAIM_CORRECTION_PREFIX} "${claim.phrase}", but ${reason}.`;
+}
+
+/** Reason codes for a final answer that carries the claim correction line. */
+export function closeoutClaimReasonCodes(answer: string | undefined): string[] {
+  return answer?.includes(CLOSEOUT_CLAIM_CORRECTION_PREFIX) ? [CLOSEOUT_CLAIM_CORRECTED] : [];
+}
+
 /** Append the campaign ending that matches the finish state. */
 export function appendCampaignEnding(
   answer: string | undefined,
   input: Parameters<typeof formatCampaignEnding>[0],
 ): string | undefined {
   const ending = formatCampaignEnding(input);
-  return ending ? `${answer ?? ""}\n\n${ending}`.trim() : answer;
+  const correction = closeoutClaimCorrection(answer, input.verifyVerdict);
+  if (!ending && !correction) return answer;
+  return [answer ?? "", ending, correction].filter(Boolean).join("\n\n").trim();
 }

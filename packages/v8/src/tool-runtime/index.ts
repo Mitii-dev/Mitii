@@ -52,6 +52,11 @@ export type {
   RollbackMutationInput,
 } from "./pipeline/ToolRuntimePipeline";
 export type { ToolApprovalToken } from "./pipeline/types";
+export type {
+  AppliedMutation,
+  AppliedMutationFile,
+  AppliedMutationObserver,
+} from "./pipeline/ToolRuntimePipeline";
 
 export {
   StructuralShadowGrantAuthorizer,

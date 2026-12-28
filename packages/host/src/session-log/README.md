@@ -6,7 +6,7 @@ Live append-only JSONL writer for Mitii runs under `.mitii/logs/` (or `MITII_LOG
 
 Persist a Desktop/VS Code–parity session timeline while a run is in progress (plus `*-model-io.jsonl` with secret redaction, and a redacted one-file diagnostic markdown):
 
-- `run_start` when the log opens
+- `run_start` when the log opens, with the run identity when the host passes it (`identity`, validated by `sessionRunIdentitySchema`): `model`, `provider`, `providerHost` (the base URL's host only, never credentials or path), `engineVersion`, `engineCommit` and `engineDirty` (tracked changes in the checkout the host build runs from; packaged installs have no checkout and omit both). Invalid or unknown fields are dropped, never written.
 - compacted `RunEvent` lines (skips noisy content/reasoning deltas)
 - `warning` keeps `message` plus optional `code`, `stage`, and `data` for filterable diagnostics
 - `plan_ready` keeps objective, stepCount, and capped `stepSummaries` (not the full plan body)
@@ -36,6 +36,7 @@ None. Uses Node `fs` only. Callers supply workspace root and optional `logsDir`.
 
 - `openSessionLog` / `appendSessionLog` / `writeSessionExport` / `findLatestSessionLog`
 - `resolveMitiiSessionLogsDir` / `resolveSessionLogTextLimits`
+- `sessionRunIdentitySchema` / `providerHostFromBaseUrl` / `resolveEngineCommit` (reads `.git` without running git; the dirty check runs `git status --untracked-files=no` with a 3 s timeout and is omitted when git is unavailable)
 - `formatMitiiLogStamp` / `MITII_LOG_STAMP_PREFIX` / `createMitiiThreadSessionId`
 - `openModelIoLog` / `findLatestModelIoLog` / `wrapLlmPortForModelIo` / `LoggingLlmPort` / `setActiveModelIoSink` / `isModelIoLoggingEnabled`
 - `writeShareableDiagnostic` / `buildShareableDiagnostic` / `findLatestSessionJsonl`

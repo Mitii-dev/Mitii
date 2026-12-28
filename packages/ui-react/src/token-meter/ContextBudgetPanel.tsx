@@ -61,6 +61,9 @@ export function ContextBudgetPanel({
           <span className="token-context-usage__fill">{pct}%</span>
           <span className="token-context-usage__meta">
             {formatCompact(used)} / {formatCompact(window)}
+            {typeof breakdown?.cachedTokens === 'number'
+              ? ` · ${formatCompact(breakdown.cachedTokens)} cached`
+              : ''}
           </span>
         </div>
       </div>

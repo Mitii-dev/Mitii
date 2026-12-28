@@ -162,7 +162,31 @@ not the full handoff history.
 - **Missing verify evidence names every command.** `outcome_rejected_verify_missing`
   guidance names the active row's command and every other runnable command the
   phase declares that has no passing run yet, each with its expected exit and
-  output. Prose `Check: …` text is never presented as a command.
+  output. Prose `Check: …` text is never presented as a command. When the exit
+  matched but the expected text is missing, it says so once.
+- **Rejected calls keep their reason.** A rejected tool's message is kept as
+  `output.issues` ahead of any attached `currentContent`, so the model sees why
+  (it used to see only the reason code). The `tool_completed` preview of a
+  failed call reads `<reason>: <first line of the message> · patch N/M path:line
+  old="…" new="…"`. Repeated failures are guarded per run by
+  `helpers/tool-recovery/RepeatedToolFailures`: re-read guidance after two
+  rejected edits on one file, and `tool_repeat_identical_failure` for a third
+  identical failing command with nothing changed in between.
+- **Re-verify after an edit.** The workspace changing after an earlier verify
+  pass (`verify_invalidated_after_mutate`) no longer leaves the run stale when
+  this pass's runner ran real checks on the current tree and reached a pass or
+  a failure: that verdict stands (`verify_rerun_after_mutate`). An inline,
+  unavailable or check-less runner keeps `stale_state_risk`.
+- **Identical reruns are not requested again** (`helpers/campaign/IdenticalVerifyRerun`).
+  A `verify_missing` rejection records the declared command's latest run (exit
+  code, output, mutation count). When the next rejection sees a newer run with
+  the same exit code and output and no edit in between, settle stops asking
+  (`settle_verify_identical_rerun`). If the exit code matched and the expected
+  text was never seen in any recorded output and no Change step writes it, the
+  expectation is dropped from the row and the plan (so finish agrees) and the
+  row settles on the exit code (`settle_verify_expect_output_unobserved_waived`);
+  otherwise the row is blocked and the run stops. A different exit code or an
+  edit in between is judged normally.
 - **Commands stopped at their limit.** A command that produced no exit status
   is still recorded (`exitCode: null`); a verify row whose own command did
   that rejects with `outcome_rejected_verify_timed_out`, directing the agent to
@@ -220,6 +244,11 @@ not the full handoff history.
   environment-limited run, `Verification failed: <cmd>` for a failed check, and
   `Not verified this run.` otherwise. Changed files past the first eight are
   counted (`and N more`). Open titles include blocked rows with their blocker.
+  When the verdict is not a pass and the model's own prose claims success
+  (verification `findCloseoutClaims`: "verified", "tests pass", "complete and
+  working", ...), one line is appended quoting the claim:
+  `Not verified: the answer above says "<phrase>", but <reason>.`; the run
+  result carries `closeout_claim_corrected`. The model's text is kept as written.
 - **Objective path checks.** Finish checks paths the ask says to remove or
   create. A plan step adds a check only for a path it owns (its `write` /
   `targetRefs`) and only when its text ties the move or removal to that path.
@@ -291,14 +320,15 @@ always wins. Runner reason code `residual_out_of_scope_preexisting` adds the
 warning `verify_preexisting_out_of_scope`.
 
 `node scripts/analyze-run-events.mjs <session.jsonl> [--json] [--strict]`
-prints tokens, cache hits, largest request, compacted turns, routes, the verify
+prints the model and engine build of each run (`runIdentities`, from the host's
+`run_start` fields), tokens, cache hits, largest request, compacted turns, routes, the verify
 verdict with declared command outcomes, identical tool calls repeated in a
 loop, and a HEALTH section of pass/fail checks (`helpers/diagnostics/RunHealthChecks`):
 
 | Check | Fails when |
 | --- | --- |
 | `declared_met_but_unverified` | every declared check is `met` but the verdict is not `verified_success` (stale verdicts excepted) |
-| `closeout_contradicts_verdict` | a run's final answer says "Verified:" while that run's verdict is not `verified_success` |
+| `closeout_contradicts_verdict` | a run's final answer makes a success claim from the verification claim table (negated claims and labels such as `Verified: Failed` excluded) while that run's verdict is not `verified_success` and no correction line follows |
 | `discovery_hit_cap` | a `discoveryStop.reasonCode` ends in `_cap` |
 | `tool_loop` | an identical non-edit call, with a summary that names more than the tool, ran 5+ times |
 | `runner_mislabel` | runner `repair_*` reported as `no_applicable_checks` |

@@ -25,6 +25,7 @@ import {
   type MitiiAgentFile,
 } from './agentFile.js';
 import { createCliClient, type CliRuntime } from './ports.js';
+import { resolveCliRunIdentity } from './runIdentity.js';
 import {
   formatContextInspection,
   formatDiffReview,
@@ -343,6 +344,7 @@ export async function runAsk(options: {
         sessionId: threadSessionId,
         contextWindowTokens: runCaps.contextWindowTokens,
         maximumOutputTokens: runCaps.maximumOutputTokens,
+        identity: resolveCliRunIdentity(ports),
       }
     : undefined;
   if (!machineReadable) {

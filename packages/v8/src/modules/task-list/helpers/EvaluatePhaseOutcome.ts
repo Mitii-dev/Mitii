@@ -11,8 +11,8 @@ import {
 import { normalizeTaskPath, taskPathsMatch } from "./SerializeTaskBrief";
 import { taskNeedsVerifyEvidence } from "./BindTaskEvidence";
 import {
-  commandLineSatisfies,
   commandLinesEquivalent,
+  latestDeclaredRun,
   verifyRunMeetsExpectation,
 } from "./VerifyEvidence";
 
@@ -87,6 +87,29 @@ export function runLines(run: RecordedCommandRun): string[] {
   return run.programLine ? [run.commandLine, run.programLine] : [run.commandLine];
 }
 
+/**
+ * The run that decides a verify row. A declared command is judged only by its
+ * own latest run (the same rule finish scores by); runs of other commands are
+ * extra evidence and never settle it. Without a declared command, the latest
+ * recorded run equivalent to the command the agent names decides.
+ */
+function judgingVerifyRun(
+  item: TaskItem,
+  claim: PhaseOutcomeClaim,
+  runs: readonly RecordedCommandRun[],
+): RecordedCommandRun | undefined {
+  if (item.verify !== undefined) {
+    return latestDeclaredRun(runs, item.verify, runLines);
+  }
+  const claimed = claim.outcome === "complete" ? claim.verifiedBy : undefined;
+  if (claimed === undefined) return undefined;
+  for (let index = runs.length - 1; index >= 0; index -= 1) {
+    const run = runs[index]!;
+    if (runLines(run).some((line) => commandLinesEquivalent(line, claimed))) return run;
+  }
+  return undefined;
+}
+
 function hasPassingProcessRun(runs: readonly RecordedCommandRun[]): boolean {
   return runs.some((run) => run.exitCode === 0 && run.mayChangeWorkspace === true);
 }
@@ -120,25 +143,16 @@ export function evaluatePhaseOutcome(
   }
 
   if (taskNeedsVerifyEvidence(item)) {
-    const claimed = claim.verifiedBy;
-    const isVerifyRun = (run: RecordedCommandRun): boolean =>
-      runLines(run).some(
-        (line) =>
-          (item.verify !== undefined && commandLineSatisfies(line, item.verify)) ||
-          (claimed !== undefined && commandLinesEquivalent(line, claimed)),
-      );
-    const matched = input.commandRuns.filter(isVerifyRun);
+    const judged = judgingVerifyRun(item, claim, input.commandRuns);
     if (
-      matched.some(
-        (run) =>
-          run.environmentDenied === undefined &&
-          verifyRunMeetsExpectation({
-            exitCode: run.exitCode,
-            outputExcerpt: run.outputExcerpt,
-            expectedExit: item.expectedExit,
-            expectOutput: item.expectOutput,
-          }),
-      )
+      judged &&
+      judged.environmentDenied === undefined &&
+      verifyRunMeetsExpectation({
+        exitCode: judged.exitCode,
+        outputExcerpt: judged.outputExcerpt,
+        expectedExit: item.expectedExit,
+        expectOutput: item.expectOutput,
+      })
     ) {
       return {
         accepted: true,
@@ -148,17 +162,11 @@ export function evaluatePhaseOutcome(
       };
     }
     // The command ran but its environment refused it: retrying cannot help.
-    if (
-      input.commandRuns.some(
-        (run) => isVerifyRun(run) && run.environmentDenied !== undefined,
-      )
-    ) {
+    if (judged?.environmentDenied !== undefined) {
       return reject("outcome_rejected_environment_limited");
     }
     // It never exited within the time limit: the same line will not either.
-    if (
-      input.commandRuns.some((run) => isVerifyRun(run) && run.exitCode === null)
-    ) {
+    if (judged?.exitCode === null) {
       return reject("outcome_rejected_verify_timed_out");
     }
     return reject("outcome_rejected_verify_missing");

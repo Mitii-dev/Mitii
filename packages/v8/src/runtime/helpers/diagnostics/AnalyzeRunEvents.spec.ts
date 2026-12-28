@@ -21,6 +21,32 @@ const tool = (status: string, reasonCode?: string) =>
   });
 
 describe("analyzeRunEvents", () => {
+  it("reports the model and engine build from each run_start", () => {
+    const report = analyzeRunEvents([
+      line({
+        kind: "run_start",
+        model: "qwen4-35b-a3b",
+        provider: "openai-compatible",
+        providerHost: "192.168.1.20:11434",
+        engineVersion: "2.12.24",
+        engineCommit: "e4a060cdbeef",
+        engineDirty: false,
+      }),
+      line({ kind: "run_start", model: "", engineDirty: "yes" }),
+    ]);
+    expect(report.runIdentities).toEqual([
+      {
+        model: "qwen4-35b-a3b",
+        provider: "openai-compatible",
+        providerHost: "192.168.1.20:11434",
+        engineVersion: "2.12.24",
+        engineCommit: "e4a060cdbeef",
+        engineDirty: false,
+      },
+      {},
+    ]);
+  });
+
   it("attributes model turns and tool outcomes to the active task", () => {
     const report = analyzeRunEvents([
       line({ kind: "run_start" }),

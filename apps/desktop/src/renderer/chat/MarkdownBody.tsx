@@ -17,8 +17,6 @@ interface MarkdownBodyProps {
   text: string;
   streaming?: boolean;
   onOpenFile?: (path: string, line?: number, column?: number) => void;
-  /** Hover copy control under the body; off when the host renders its own. */
-  toolbar?: boolean;
 }
 
 function normalizeLanguage(language?: string): string {
@@ -189,12 +187,7 @@ function MermaidBlock({ text }: { text: string }) {
   );
 }
 
-export function MarkdownBody({
-  text,
-  streaming,
-  onOpenFile,
-  toolbar = true,
-}: MarkdownBodyProps) {
+export function MarkdownBody({ text, streaming, onOpenFile }: MarkdownBodyProps) {
   if (!text.trim()) {
     return streaming ? <p className="md-pending">Working…</p> : null;
   }
@@ -291,7 +284,7 @@ export function MarkdownBody({
       >
         {text}
       </ReactMarkdown>
-      {streaming || !toolbar ? null : (
+      {streaming ? null : (
         <div className="md-toolbar">
           <CopyButton text={text} label="Copy" />
         </div>

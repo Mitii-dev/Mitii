@@ -16,7 +16,10 @@ import {
   openModelIoLog,
   openSessionLog,
   prepareStartInput,
+  providerHostFromBaseUrl,
+  resolveEngineCommit,
   setActiveModelIoSink,
+  type SessionRunIdentity,
 } from '@mitii/host';
 import type * as vscode from 'vscode';
 
@@ -58,6 +61,20 @@ import {
   formatVisibleFailureDetails,
 } from './runReport.js';
 import { readV8LoopPolicyThresholdOverrides } from './v8LoopPolicySettings.js';
+
+function vscodeRunIdentity(
+  cfg: Pick<vscode.WorkspaceConfiguration, 'get'>,
+): SessionRunIdentity {
+  const model = cfg.get<string>('provider.model')?.trim();
+  const provider = cfg.get<string>('provider.type')?.trim();
+  const providerHost = providerHostFromBaseUrl(cfg.get<string>('provider.baseUrl'));
+  return {
+    ...(model ? { model } : {}),
+    ...(provider ? { provider } : {}),
+    ...(providerHost ? { providerHost } : {}),
+    ...resolveEngineCommit(__dirname),
+  };
+}
 
 export {
   formatRunEventLine,
@@ -291,6 +308,7 @@ export async function runAskInOutputChannel(options: {
       runId: run.runId,
       contextWindowTokens: contextWindow,
       maximumOutputTokens,
+      identity: vscodeRunIdentity(cfg),
     });
     const logPath = sessionLog?.path;
     if (logPath) {

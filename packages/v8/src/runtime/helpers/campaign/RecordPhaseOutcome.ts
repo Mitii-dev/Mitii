@@ -27,6 +27,11 @@ import {
   resolveEnvironmentBlock,
   type PhaseBlockerEnvironment,
 } from "./EnvironmentLimitedBlock";
+import {
+  judgeIdenticalVerifyRerun,
+  SETTLE_VERIFY_IDENTICAL_RERUN,
+  waiveUnobservedExpectation,
+} from "./IdenticalVerifyRerun";
 import { settleActiveTask } from "./SettleActiveTask";
 import { verifyMissingGuidance } from "./VerifyMissingGuidance";
 
@@ -86,6 +91,8 @@ export function recordPhaseOutcome(input: {
 function recordCoercedOutcome(input: {
   store: EvidenceStore;
   args: unknown;
+  /** Set on the single re-judge after an unobserved expectation was dropped. */
+  waived?: boolean;
 }): RecordPhaseOutcomeResult {
   const parsed = phaseOutcomeClaimSchema.safeParse(input.args);
   if (!parsed.success) {
@@ -124,17 +131,67 @@ function recordCoercedOutcome(input: {
     ...(input.store.getSlice<string[]>("changedFiles") ?? []),
     ...(input.store.getSlice<string[]>("mutatedPaths") ?? []),
   ];
+  const mutations = mergeMutationEvidence(
+    evidence.mutations,
+    mutationsFromChangedPaths(campaignPaths),
+  );
   const verdict = evaluatePhaseOutcome({
     item: active,
     claim,
-    mutations: mergeMutationEvidence(
-      evidence.mutations,
-      mutationsFromChangedPaths(campaignPaths),
-    ),
+    mutations,
     readPaths: [...(evidence.read ?? []), ...(evidence.written ?? [])],
     commandRuns: evidence.commands ?? [],
   });
   const reasonCodes = [`phase_outcome_${verdict.reasonCode}`];
+
+  if (!verdict.accepted && verdict.reasonCode === "outcome_rejected_verify_missing") {
+    const plan = input.store.getSlice<PlanArtifact>("planArtifact");
+    const rerun = judgeIdenticalVerifyRerun({
+      store: input.store,
+      item: active,
+      commands: evidence.commands ?? [],
+      mutationCount: mutations.length,
+      ...(plan ? { plan } : {}),
+    });
+    if (rerun.kind === "accept_on_exit" && !input.waived) {
+      waiveUnobservedExpectation({
+        store: input.store,
+        taskList,
+        taskId: active.id,
+        command: rerun.command,
+      });
+      const accepted = recordCoercedOutcome({ ...input, waived: true });
+      return {
+        ...accepted,
+        reasonCodes: [
+          ...accepted.reasonCodes,
+          SETTLE_VERIFY_IDENTICAL_RERUN,
+          "settle_verify_expect_output_unobserved_waived",
+        ],
+      };
+    }
+    if (rerun.kind === "block") {
+      clearOutcomeStall(input.store);
+      blockActiveTask({
+        store: input.store,
+        taskList,
+        taskId: active.id,
+        summary: `\`${rerun.command}\` gave the same result again with nothing changed in between; it does not meet the declared expectation.`,
+        blocker: SETTLE_VERIFY_IDENTICAL_RERUN,
+      });
+      return result({
+        ok: false,
+        reasonCode: verdict.reasonCode,
+        reasonCodes: [...reasonCodes, SETTLE_VERIFY_IDENTICAL_RERUN],
+        settled: false,
+        blocked: true,
+        payload: {
+          phase: active.title,
+          detail: `\`${rerun.command}\` was rerun with the same exit code and output and no edit in between; rerunning it again cannot change the result. The phase is blocked and the run stops here.`,
+        },
+      });
+    }
+  }
 
   if (!verdict.accepted) {
     const stall = trackOutcomeRejection({

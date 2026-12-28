@@ -19,6 +19,8 @@ import {
   recordToolSummary,
 } from "./TurnLoopToolEventHelpers";
 import {
+  observeSettledToolCall,
+  refuseIdenticalFailedCommand,
   summarizeExecutedCommand,
   summarizeToolCall,
 } from "../tool-recovery";
@@ -58,6 +60,7 @@ import { extractChangedPathsFromToolArgs } from "../task/ExtractChangedPathsFrom
 import { applyLivingPlanReviseOnPathDeny } from "../plan/ApplyLivingPlanReviseOnStore";
 import { hardDriftReviewGate } from "../plan/PlanReviewCheckpointFields";
 import type { TurnLoopSketch } from "../../flow/steps/10-TurnLoop";
+import { toolResultContentChars } from "../tool-serialize";
 import { recordRuntimeRestorePoint } from "../restore/RecordRuntimeRestorePoint";
 import type { RestorePointWriter } from "../restore/RestorePointWriter";
 
@@ -113,6 +116,7 @@ export async function runTurnLoopToolCalls(
   let gate: TurnLoopHubGate | undefined;
   let usedMutationTool = false;
   let liveToolEvents = false;
+  const contentChars = toolResultContentChars(input.store);
   ensureRunStartedAt(input.store);
 
   for (const call of input.toolCalls) {
@@ -312,6 +316,15 @@ export async function runTurnLoopToolCalls(
       }
       continue;
     }
+    const refusal = refuseIdenticalFailedCommand(input.store, call.args);
+    if (refusal) {
+      denials.push(refusal.reasonCode);
+      reasonCodes.push(refusal.reasonCode);
+      recordToolSummary(toolSummaries, invocationId, { summary, reasonCode: refusal.reasonCode, outputPreview: refusal.preview });
+      messages.push({ role: "tool", toolCallId: invocationId, content: refusal.content });
+      pushRuntimeToolCompletedEvent(sink, { runId, callId: invocationId, toolName: call.toolId, status: "failed", ...(summary ? { summary } : {}), reasonCode: refusal.reasonCode, outputPreview: refusal.preview });
+      continue;
+    }
 
     if (input.workspaceRoot) {
       recordBornThisRunDeleteTarget(
@@ -407,6 +420,7 @@ export async function runTurnLoopToolCalls(
       command: commandCall,
       signal: input.abortSignal,
       outputRelay,
+      maxContentChars: contentChars,
     });
     let { settled } = cleared;
     const { execToolId, execId } = cleared;
@@ -513,6 +527,9 @@ export async function runTurnLoopToolCalls(
         ...(outputPreview ? { outputPreview } : {}),
       });
     }
+    const repeatNote = repeated
+      ? undefined
+      : observeSettledToolCall(input.store, { args: call.args, effect, ok: toolOk, output: cached?.output });
     messages.push({
       role: "tool",
       toolCallId: invocationId,
@@ -522,10 +539,12 @@ export async function runTurnLoopToolCalls(
         status: settled.status,
         ...(repeated
           ? { note: REPEATED_CALL_NOTE }
-          : failReason === "invalid_arguments"
-            ? { note: INVALID_ARGUMENTS_NOTE }
-            : {}),
-      }),
+          : repeatNote
+            ? { note: repeatNote }
+            : failReason === "invalid_arguments"
+              ? { note: INVALID_ARGUMENTS_NOTE }
+              : {}),
+      }, contentChars),
     });
   }
 

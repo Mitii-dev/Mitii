@@ -4,11 +4,12 @@ Composer, post-run review strip, chronological activity timeline, markdown, ment
 
 ## Assistant turn composition
 
-1. **ActivityTimeline** — chronological flow of thinking → tools → answer text → thinking. Live “Brainstorming” uses a soft typewriter catch-up (`thinkingTypeReveal`) with a thin caret; settled segments show “Thought for Xs” (expandable). No full-chat enter animations.
-   - **Answer text lives in the tree.** Each stretch of streamed text sits after the activity row it followed, one branch per line (`narration.ts`; code fences, tables, quotes and indented lines stay whole). `ChatMessage.textAnchors` records where each stretch began; `useRunStream` updates it per delta, and submit / resume settle it when the final answer trims, extends or joins the streamed text. Text without usable anchors (older history, a rewritten answer) sits at the end of the tree, above the live row, so the live row always stays last.
-   - **Applied edits show as code blocks.** Once a turn's `fileChanges` arrive, each file's git diff renders under the last successful edit row that touched it (`patchBlocks.ts` → `PatchBlock`): file header with +/− counts, highlighted added/removed lines, folded past 14 lines. History drops `patchPreview`, so reloaded chats show the edit rows without the blocks.
+1. **ActivityTimeline** — chronological flow of thinking → tools → thinking. Live “Brainstorming” uses a soft typewriter catch-up (`thinkingTypeReveal`) with a thin caret; settled segments show “Thought for Xs” (expandable). No full-chat enter animations.
+   - **Live tail.** While a turn streams and has answer text, the two newest steps (tools, thinking, warnings) move below the answer so the current work stays in view (`liveTailStart`). Bookkeeping rows between them travel along. When the turn ends they rejoin the single timeline above the answer.
+   - **Applied edits show as code blocks.** As soon as a patch lands, the engine attaches that call's before/after diff to its `tool_completed` event (`engine/chat/appliedEdits.ts`), and the row shows it as a code block (`patchBlocks.ts` → `PatchBlock`): file header with +/− counts, line numbers, highlighted added/removed lines, folded past 14 lines. Files without a per-call diff fall back to the turn's `fileChanges`. History keeps a bounded amount of the newest edit diffs per turn.
 2. **McpAppCard** — diagram cards when present (not inlined in the timeline list).
-3. **Copy** — a hover copy control under a finished answer copies the whole reply; user messages have the same control (`CopyButton`).
+3. **MarkdownBody** — answer text after the timeline (only once content exists).
+4. **Copy** — finished answers and user messages each have a hover copy control (`CopyButton`).
 
 `FileChangesCard` is not mounted in the feed; the composer review strip owns the turn's file list.
 

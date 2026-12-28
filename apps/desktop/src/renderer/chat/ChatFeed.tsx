@@ -8,9 +8,63 @@ import { CommandRunsFooter } from './CommandRunsFooter.js';
 import { lastCommandRuns } from './commandRuns.js';
 import { mcpAppsFromActivity, McpAppCard } from '../mcp/McpAppCard.js';
 import { CopyButton } from './CopyButton.js';
+import { MarkdownBody } from './MarkdownBody.js';
 import { ModeChip } from './ModeChip.js';
 import { ChatHero } from './ChatHero.js';
 import type { AppModel } from '../app/useAppModel.js';
+import type { ChatMessage } from './chatTypes.js';
+
+function AssistantTurn({
+  msg,
+  onOpenFile,
+}: {
+  msg: ChatMessage;
+  onOpenFile: (path: string) => void;
+}) {
+  const streaming = Boolean(msg.streaming);
+  const items = (msg.activity ?? []).filter((item) => item.kind !== 'mcp_app');
+  const splitLive = streaming && Boolean(msg.text.trim());
+  return (
+    <>
+      <ActivityTimeline
+        items={items}
+        streaming={streaming}
+        endAt={
+          streaming
+            ? undefined
+            : (msg.activity ?? [])
+                .filter((item) => item.kind !== 'thinking')
+                .at(-1)?.at
+        }
+        section={splitLive ? 'head' : 'all'}
+        fileChanges={msg.fileChanges}
+        onOpenFile={onOpenFile}
+      />
+      {mcpAppsFromActivity(msg.activity).map((app, index) => (
+        <McpAppCard
+          key={`${app.title}-${app.paths.svg ?? app.paths.md ?? index}`}
+          app={app}
+          onOpenPath={onOpenFile}
+        />
+      ))}
+      {msg.text ? (
+        <MarkdownBody text={msg.text} streaming={streaming} onOpenFile={onOpenFile} />
+      ) : null}
+      {splitLive ? (
+        <ActivityTimeline
+          items={items}
+          streaming
+          section="tail"
+          fileChanges={msg.fileChanges}
+          onOpenFile={onOpenFile}
+        />
+      ) : null}
+      {msg.streaming ? null : (
+        <CommandRunsFooter runs={lastCommandRuns(msg.activity ?? [])} />
+      )}
+    </>
+  );
+}
 
 export function ChatFeed({ m }: { m: AppModel }) {
   const {
@@ -60,40 +114,7 @@ export function ChatFeed({ m }: { m: AppModel }) {
                 ) : null}
               </div>
               {msg.role === 'assistant' ? (
-                <>
-                  <ActivityTimeline
-                    items={(msg.activity ?? []).filter(
-                      (item) => item.kind !== 'mcp_app',
-                    )}
-                    streaming={Boolean(msg.streaming)}
-                    endAt={
-                      msg.streaming
-                        ? undefined
-                        : (msg.activity ?? [])
-                            .filter((item) => item.kind !== 'thinking')
-                            .at(-1)?.at
-                    }
-                    text={msg.text}
-                    textAnchors={msg.textAnchors}
-                    fileChanges={msg.fileChanges}
-                    onOpenFile={openFile}
-                  />
-                  {mcpAppsFromActivity(msg.activity).map((app, index) => (
-                    <McpAppCard
-                      key={`${app.title}-${app.paths.svg ?? app.paths.md ?? index}`}
-                      app={app}
-                      onOpenPath={openFile}
-                    />
-                  ))}
-                  {!msg.streaming && msg.text.trim() ? (
-                    <div className="turn__toolbar">
-                      <CopyButton text={msg.text} label="Copy" />
-                    </div>
-                  ) : null}
-                  {msg.streaming ? null : (
-                    <CommandRunsFooter runs={lastCommandRuns(msg.activity ?? [])} />
-                  )}
-                </>
+                <AssistantTurn msg={msg} onOpenFile={openFile} />
               ) : (
                 <div className="turn__user-wrap">
                   <div className="turn__user">{msg.text}</div>

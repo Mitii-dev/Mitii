@@ -55,12 +55,19 @@ export function verifyMissingGuidance(input: {
       .join(" ");
   }
   const last = matched[matched.length - 1]!;
-  const excerpt = (last.outputExcerpt ?? "").trim().slice(0, 180);
+  const excerpt = (last.outputExcerpt ?? "").trim().slice(-180);
+  const outputGap =
+    item?.expectOutput &&
+    last.exitCode === (item.expectedExit ?? 0) &&
+    !(last.outputExcerpt ?? "").includes(item.expectOutput)
+      ? `Exit ${last.exitCode} matched, but ${JSON.stringify(item.expectOutput)} is not in its output.`
+      : "";
   return [
     `The declared command \`${declared}\` ran, but it did not meet ${expected}.`,
+    outputGap,
     excerpt ? `Last recorded output: ${excerpt}` : "",
     othersNote,
-    "Fix the command output or the implementation, rerun that same command, then report again. Do not search engine files or paths outside the workspace.",
+    "Rerunning the same command with nothing changed gives the same result and will not be asked for again. Change the implementation first, then rerun that same command and report again, or report outcome `blocked`. Do not search engine files or paths outside the workspace.",
   ]
     .filter(Boolean)
     .join(" ");

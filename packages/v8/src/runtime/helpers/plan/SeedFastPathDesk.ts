@@ -3,6 +3,9 @@
  * Verify is seeded only when the catalog declares a verify command: a row no
  * evidence can settle would hold finish until promotion and the turn cap.
  * Finish verification still runs its own checks without the row.
+ * The row names which script to run in `doneWhen`, not `verify`: `verify` is a
+ * command line settle judges runs against, and the exact invocation (runner,
+ * flags) is the agent's to choose and name in `verifiedBy`.
  */
 
 import {
@@ -75,7 +78,7 @@ export function seedFastPathDesk(input: {
                 title: "Verify",
                 status: "pending",
                 settleOn: "verify",
-                verify,
+                doneWhen: verify,
               },
             ]
           : []),

@@ -15,6 +15,7 @@ import {
   openSessionLog,
   type MemoryCaptureContext,
   type SessionLogWriter,
+  type SessionRunIdentity,
 } from '@mitii/host';
 
 import { formatTaskList } from './runReport.js';
@@ -84,6 +85,8 @@ export interface DriveRunSessionLogOptions {
   sessionId?: string;
   contextWindowTokens?: number;
   maximumOutputTokens?: number;
+  /** Model and engine build written on `run_start`. */
+  identity?: SessionRunIdentity;
 }
 
 export interface DriveRunOptions {
@@ -469,6 +472,7 @@ export async function driveRun(
         logsDir: logOpts.logsDir,
         contextWindowTokens: logOpts.contextWindowTokens,
         maximumOutputTokens: logOpts.maximumOutputTokens,
+        ...(logOpts.identity ? { identity: logOpts.identity } : {}),
       })
     : undefined;
   if (sessionLog?.path && !machineReadable) {

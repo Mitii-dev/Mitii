@@ -60,7 +60,7 @@ export function serializeToolResultForModel(
   return JSON.stringify(payload);
 }
 
-function budgetToolOutputForModel(
+export function budgetToolOutputForModel(
   output: unknown,
   maxChars: number,
 ): { output: unknown; truncated: boolean } {

@@ -31,20 +31,28 @@ function isAppliedEdit(item: DesktopActivityItem): boolean {
 }
 
 /**
- * Row id → diffs to show under it. Each file's diff goes under the last edit
- * row that touched it, so repeated edits to one file show it once.
+ * Row id → diffs to show under it. A row shows the edits its own call made.
+ * Files without per-call edits fall back to the turn's diff, under the last
+ * edit row that touched them.
  */
 export function patchesByRow(
   rows: readonly DesktopActivityItem[],
   fileChanges: DesktopFileChanges | undefined,
 ): Map<string, DesktopFileChangeEntry[]> {
   const out = new Map<string, DesktopFileChangeEntry[]>();
+  const covered: string[] = [];
+  for (const row of rows) {
+    if (!row.edits?.length) continue;
+    out.set(row.id, row.edits);
+    covered.push(...row.edits.map((edit) => edit.path));
+  }
   if (!fileChanges) return out;
   for (const file of fileChanges.files) {
     if (!file.patchPreview?.trim()) continue;
+    if (covered.some((path) => samePath(path, file.path))) continue;
     for (let i = rows.length - 1; i >= 0; i -= 1) {
       const row = rows[i]!;
-      if (!isAppliedEdit(row)) continue;
+      if (!isAppliedEdit(row) || row.edits?.length) continue;
       if (!row.paths!.some((path) => samePath(path, file.path))) continue;
       out.set(row.id, [...(out.get(row.id) ?? []), file]);
       break;

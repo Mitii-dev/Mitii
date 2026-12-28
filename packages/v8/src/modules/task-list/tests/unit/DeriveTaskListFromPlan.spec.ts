@@ -272,10 +272,12 @@ describe("deriveTaskListFromPlan", () => {
       refilled.taskList?.items.find((item) => item.sourceRef === "verify-widget")
         ?.settleOn,
     ).toBe("verify");
-    expect(
-      refilled.taskList?.items.find((item) => item.sourceRef === "verify-widget")
-        ?.verify,
-    ).toBe("Check: Widget behavior is covered");
+    const verifyRow = refilled.taskList?.items.find(
+      (item) => item.sourceRef === "verify-widget",
+    );
+    // No declared command: the step's prose is the done-when, never `verify`.
+    expect(verifyRow?.verify).toBeUndefined();
+    expect(verifyRow?.doneWhen).toBe("Widget behavior is covered");
   });
 
   it("derives a raw verify command and expected result from the plan step", () => {

@@ -46,6 +46,7 @@ import {
   inferMaximumOutputTokensFromModelId,
   resolveEffectiveContextWindow,
 } from '../shared/contextWindow.js';
+import { AppliedEditStore, bindAppliedEdits } from './chat/appliedEdits.js';
 import { ensureDesktopRepositoryState } from './ensureRepositoryState.js';
 import { workspaceIdFromRoot } from './workspace-id.js';
 
@@ -353,7 +354,7 @@ export async function createHostDesktopClient(
     readDesktopSettingsField(env, 'tools.applyPatch.fuzzyMatch') === true ||
     env.MITII_APPLY_PATCH_FUZZY === '1';
 
-  const { client } = await createHostClient({
+  const { client, tools } = await createHostClient({
     workspaceRoot: cwd,
     workspaceId,
     llm: { understandingLlm, runLlm },
@@ -402,6 +403,12 @@ export async function createHostDesktopClient(
         readDesktopEngineImplementation(env),
     },
   });
+
+  if (tools) {
+    const edits = new AppliedEditStore();
+    tools.setMutationObserver(edits.record.bind(edits));
+    bindAppliedEdits(client, edits);
+  }
 
   await ensureDesktopRepositoryState({
     client,

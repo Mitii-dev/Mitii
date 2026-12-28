@@ -138,6 +138,15 @@ export {
 } from "./rules/environmentFailureSignatures";
 
 export {
+  CLOSEOUT_CLAIM_CORRECTED,
+  CLOSEOUT_CLAIM_CORRECTION_PREFIX,
+  CLOSEOUT_CLAIM_PATTERNS,
+  findCloseoutClaims,
+  type CloseoutClaim,
+  type CloseoutClaimClass,
+} from "./rules/closeoutClaims";
+
+export {
   EXTERNAL_RUNTIME_KINDS,
   EXTERNAL_RUNTIME_RUNNERS,
   EXTERNAL_RUNTIME_CONFIGS,

@@ -24,7 +24,6 @@ import {
   stripContinueCtaFromAnswer,
 } from '../../../shared/fileChanges.js';
 import { unionFileChanges } from '../../../shared/unionFileChanges.js';
-import { joinNarrationAnchors, nextNarrationAnchors } from '../narration.js';
 
 export function useRunResume(deps: Pick<
     ReturnType<typeof useEngineSnapshot>,
@@ -202,7 +201,6 @@ export function useRunResume(deps: Pick<
 
         const {
           assistant,
-          textAnchors: streamedAnchors,
           activity,
           suspension: nextSuspension,
           mutatedPaths,
@@ -278,22 +276,9 @@ export function useRunResume(deps: Pick<
             ? `${priorText}\n\n${strippedAssistant}`
             : strippedAssistant
           : priorText;
-        let textAnchors = joinNarrationAnchors(
-          { text: priorText, anchors: existing?.textAnchors, activity: priorActivity },
-          {
-            text: strippedAssistant,
-            anchors: nextNarrationAnchors(
-              assistant,
-              streamedAnchors,
-              strippedAssistant,
-              activity,
-            ),
-          },
-        );
         if (!finalAssistant.trim() && !nextSuspension) {
           finalAssistant =
             'No reply from the model. Check Settings → Provider.';
-          textAnchors = undefined;
         }
 
         setMessages((prev) =>
@@ -302,7 +287,6 @@ export function useRunResume(deps: Pick<
               ? {
                   ...m,
                   text: finalAssistant,
-                  textAnchors,
                   activity: mergedActivity,
                   ...(fileChanges ? { fileChanges } : {}),
                   streaming: false,
@@ -368,7 +352,6 @@ export function useRunResume(deps: Pick<
                 ? {
                     ...m,
                     text: finalAssistant,
-                    textAnchors,
                     activity: mergedActivity,
                     ...(fileChanges ? { fileChanges } : {}),
                     streaming: false,
@@ -381,7 +364,6 @@ export function useRunResume(deps: Pick<
                 id: assistantId,
                 role: 'assistant' as const,
                 text: finalAssistant,
-                ...(textAnchors ? { textAnchors } : {}),
                 mode,
                 activity: mergedActivity,
                 ...(fileChanges ? { fileChanges } : {}),

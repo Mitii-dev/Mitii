@@ -39,6 +39,7 @@ import {
   streamRun,
   type StreamRunHooks,
 } from './streamRun.js';
+import { appliedEditsFor } from './appliedEdits.js';
 
 export async function handlePrompt(
   client: MitiiClient,
@@ -82,6 +83,7 @@ export async function handlePrompt(
       prompt: parsed.prompt,
       sessionId: parsed.sessionId ?? id,
       conversationCount: startInput.conversation?.length ?? 0,
+      appliedEdits: appliedEditsFor(client),
       ...(existingPlanMarkdownPath
         ? { existingPlanMarkdownPath }
         : {}),
@@ -168,6 +170,7 @@ export async function handleResume(
     workspaceRoot,
     sessionId,
     prompt: record.prompt ?? '(resume)',
+    appliedEdits: appliedEditsFor(client),
     model: process.env.MITII_MODEL,
     baseUrl: process.env.MITII_BASE_URL,
     ...hooks,

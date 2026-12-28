@@ -23,6 +23,10 @@ import {
   mapExecutionError,
 } from "./helpers/buildToolResult";
 import { parseInvocation, preflightToolCall } from "./helpers";
+import {
+  observeAppliedMutation,
+  type AppliedMutationObserver,
+} from "./helpers/observeAppliedMutation";
 import type {
   CallClock,
   ToolExecuteOptions,
@@ -30,6 +34,11 @@ import type {
 } from "./types";
 
 export type { ToolExecuteOptions, ToolRuntimePipelineOptions } from "./types";
+export type {
+  AppliedMutation,
+  AppliedMutationFile,
+  AppliedMutationObserver,
+} from "./helpers/observeAppliedMutation";
 
 const AWAITING_INPUT_HINT =
   "The command stopped at an interactive prompt (stdin is closed). Retry with a non-interactive flag (--yes, --ci, --no-input), check --help for one, or pass the answers in the stdin field.";
@@ -60,6 +69,7 @@ export class ToolRuntimePipeline {
   private readonly ports: ToolRuntimePorts;
   private readonly registry: ToolRegistry;
   private readonly transactions: MutationTransactionRegistry;
+  private mutationObserver: AppliedMutationObserver | undefined;
 
   constructor(
     ports: ToolRuntimePorts,
@@ -76,6 +86,11 @@ export class ToolRuntimePipeline {
     this.transactions = new MutationTransactionRegistry(undefined, {
       fuzzyMatchDefault: options.fuzzyMatchDefault === true,
     });
+  }
+
+  /** Observe before/after contents of applied file mutations (display only). */
+  public setMutationObserver(observer: AppliedMutationObserver | undefined): void {
+    this.mutationObserver = observer;
   }
 
   public createBudget(grant: ToolInvocationInput["grant"]): SessionBudget {
@@ -162,6 +177,17 @@ export class ToolRuntimePipeline {
         registry: this.registry,
         softBlockMutatingCommands: options.softBlockMutatingCommands,
       });
+
+      if (this.mutationObserver) {
+        await observeAppliedMutation({
+          observer: this.mutationObserver,
+          callId: parsed.callId,
+          toolName: parsed.toolName,
+          output: executed.output,
+          transactions: this.transactions,
+          fileSystem: this.ports.fileSystem,
+        });
+      }
 
       const bounded = await boundToolOutput({
         output: executed.output,

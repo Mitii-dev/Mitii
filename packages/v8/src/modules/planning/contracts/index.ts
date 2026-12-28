@@ -9,6 +9,8 @@ export {
   planningImpactReportSchema,
   planningPriorRejectionSchema,
   planningWorkspaceProjectSchema,
+  planningObservedCommandOutputSchema,
+  PLANNING_OBSERVED_COMMAND_OUTPUTS_MAX,
 } from "./input/PlanningInput";
 export type {
   PlanningInput,
@@ -21,6 +23,7 @@ export type {
   PlanningImpactReport,
   PlanningPriorRejection,
   PlanningWorkspaceProject,
+  PlanningObservedCommandOutput,
 } from "./input/PlanningInput";
 
 export {

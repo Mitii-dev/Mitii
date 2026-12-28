@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  CLOSEOUT_CLAIM_CORRECTION_PREFIX,
+  findCloseoutClaims,
+} from "../../../modules/verification";
+
 import type { RunRepeatedToolCall } from "./RunEventsSignals";
 
 /**
@@ -80,19 +85,22 @@ function declaredMetButUnverified(
 function closeoutContradictsVerdict(
   closeouts: RunHealthSignals["closeouts"],
 ): RunHealthCheck {
-  const bad = closeouts.find(
-    (closeout) =>
-      closeout.verificationStatus !== undefined &&
-      closeout.verificationStatus !== VERIFIED &&
-      /\bVerified:/.test(closeout.answer),
-  );
-  return bad
-    ? {
+  for (const closeout of closeouts) {
+    if (closeout.verificationStatus === undefined || closeout.verificationStatus === VERIFIED) {
+      continue;
+    }
+    // The engine already added its correction line under the claim.
+    if (closeout.answer.includes(CLOSEOUT_CLAIM_CORRECTION_PREFIX)) continue;
+    const claim = findCloseoutClaims(closeout.answer)[0];
+    if (claim) {
+      return {
         id: "closeout_contradicts_verdict",
         ok: false,
-        detail: `answer says "Verified:" but verdict is ${bad.verificationStatus}`,
-      }
-    : { id: "closeout_contradicts_verdict", ok: true, detail: "closeout matches verdict" };
+        detail: `answer says "${claim.phrase.slice(0, 80)}" (${claim.claimClass}) but verdict is ${closeout.verificationStatus}`,
+      };
+    }
+  }
+  return { id: "closeout_contradicts_verdict", ok: true, detail: "closeout matches verdict" };
 }
 
 function discoveryHitCap(stops: RunHealthSignals["discoveryStops"]): RunHealthCheck {

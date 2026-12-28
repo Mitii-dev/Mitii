@@ -93,6 +93,48 @@ describe("run health checks", () => {
     expect(report.health.every((check) => check.ok)).toBe(true);
   });
 
+  it("fails the 12:31 shape: prose claims complete and verified, verdict unverified", () => {
+    const run = (answer: string) => [
+      line({ kind: "run_start" }),
+      line({
+        kind: "event",
+        type: "verification_completed",
+        status: "implemented_unverified",
+        reasonCodes: ["stale_state_risk"],
+        runnerStatus: "passed",
+        declaredChecks: [declared("met")],
+      }),
+      line({ kind: "run_end", answer }),
+    ];
+    const claimed = byId(analyzeRunEvents(run("All work is complete and verified: 20 errors fixed.")));
+    expect(claimed.closeout_contradicts_verdict?.ok).toBe(false);
+    expect(claimed.closeout_contradicts_verdict?.detail).toContain("complete and verified");
+
+    const corrected = byId(
+      analyzeRunEvents(
+        run(
+          'All work is complete and verified.\n\nNot verified: the answer above says "complete and verified", but no check verified this run.',
+        ),
+      ),
+    );
+    expect(corrected.closeout_contradicts_verdict?.ok).toBe(true);
+  });
+
+  it("does not flag an honest label that reports a failed check (the 19:48 shape)", () => {
+    const report = analyzeRunEvents([
+      line({ kind: "run_start" }),
+      line({
+        kind: "event",
+        type: "verification_completed",
+        status: "implemented_unverified",
+        reasonCodes: ["checks_failed"],
+        declaredChecks: [declared("missing_output")],
+      }),
+      line({ kind: "run_end", answer: "Edits landed.\n\nVerified: Failed via `npm run test`" }),
+    ]);
+    expect(byId(report).closeout_contradicts_verdict?.ok).toBe(true);
+  });
+
   it("pairs each closeout with the verdict of its own run", () => {
     const report = analyzeRunEvents([...cleanRun, line({ kind: "run_start" }), line({ kind: "run_end", answer: "Verified: x" })]);
     expect(byId(report).closeout_contradicts_verdict?.ok).toBe(true);

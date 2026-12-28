@@ -1,7 +1,6 @@
 import * as path from "node:path";
 
 import type { WorkspaceFileSystemPort } from "../contracts";
-import type { ToolReasonCode } from "../contracts";
 import { selectMissingPathGlobHintsForMessage } from "./missingPathGlobHints";
 import { isHostProjectStorePath } from "./HostProjectStorePath";
 import {
@@ -12,51 +11,22 @@ import {
   expandRootAliases,
   matchDirectoryEntry,
 } from "./DirectoryEntryMatch";
+import {
+  isPathWithinScopes,
+  isPhysicalPathWithinRoot,
+  normalizeRelativePath,
+  PathContainmentError,
+  type ContainedPath,
+} from "./PathPrimitives";
 
 export { expandRootAliases, matchDirectoryEntry };
-
-export class PathContainmentError extends Error {
-  public readonly reasonCode: ToolReasonCode;
-
-  constructor(reasonCode: ToolReasonCode, message: string) {
-    super(message);
-    this.name = "PathContainmentError";
-    this.reasonCode = reasonCode;
-  }
-}
-
-/**
- * Normalizes a repository-relative path for grant/scope checks.
- */
-export function normalizeRelativePath(targetPath: string): string {
-  assertNoNullBytes(targetPath);
-
-  // Chat @-mentions (@packages, @apps/docs) should resolve as workspace paths.
-  const withoutAtMention = targetPath.replace(/^@(?=[A-Za-z0-9_.-])/, "");
-  const slashNormalized = withoutAtMention.replace(/\\/g, "/");
-  if (isAbsolutePath(slashNormalized)) {
-    throw new PathContainmentError(
-      "path_escape",
-      `Expected a relative path, received absolute: "${targetPath}".`,
-    );
-  }
-
-  const normalized = path.posix.normalize(slashNormalized);
-  const trimmed = normalized.replace(/^\/+/, "").replace(/\/+$/, "");
-
-  if (trimmed === ".." || trimmed.startsWith("../")) {
-    throw new PathContainmentError(
-      "path_escape",
-      `Path escapes the workspace: "${targetPath}".`,
-    );
-  }
-
-  if (trimmed === "." || trimmed === "") {
-    return ".";
-  }
-
-  return trimmed;
-}
+export {
+  isPathWithinScopes,
+  isPhysicalPathWithinRoot,
+  normalizeRelativePath,
+  PathContainmentError,
+  type ContainedPath,
+};
 
 /** Drop a redundant leading workspace folder segment (…/wedding + wedding/a → a). */
 export function stripRedundantWorkspaceFolderPrefix(
@@ -75,26 +45,6 @@ export function stripRedundantWorkspaceFolderPrefix(
     return rest.length > 0 ? rest : ".";
   }
   return relativePath;
-}
-
-export function isPathWithinScopes(
-  relativePath: string,
-  pathScopes: readonly string[],
-): boolean {
-  const normalizedTarget = normalizeRelativePath(relativePath);
-  for (const scope of pathScopes) {
-    const normalizedScope = normalizeRelativePath(scope);
-    if (normalizedScope === ".") {
-      return true;
-    }
-    if (
-      normalizedTarget === normalizedScope ||
-      normalizedTarget.startsWith(`${normalizedScope}/`)
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -144,30 +94,6 @@ function globPatternDirectory(pattern: string): string | undefined {
   return trimmed.slice(0, lastSlash);
 }
 
-export function isPhysicalPathWithinRoot(
-  workspaceRoot: string,
-  absolutePath: string,
-): boolean {
-  if (workspaceRoot.includes("\0") || absolutePath.includes("\0")) {
-    return false;
-  }
-  const absoluteRoot = path.resolve(workspaceRoot);
-  const absoluteTarget = path.resolve(absolutePath);
-  const relative = path.relative(absoluteRoot, absoluteTarget);
-  return (
-    relative === "" ||
-    (relative !== ".." &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative))
-  );
-}
-
-export interface ContainedPath {
-  relativePath: string;
-  absolutePath: string;
-  realPath: string;
-}
-
 /**
  * Canonical workspace root for containment checks against realpath'd targets.
  * Logical roots like macOS `/var/folders/...` resolve to `/private/var/folders/...`;
@@ -211,6 +137,8 @@ export async function resolveContainedPath(params: {
   );
   if (escapeAttempt) {
     return resolveEscapeOrExternalPath({
+      resolveInsideWorkspace: (requestedPath) =>
+        resolveContainedPath({ ...params, workspaceRoot: absoluteRoot, requestedPath }),
       fileSystem: params.fileSystem,
       requestedPath: params.requestedPath,
       absoluteCandidate: escapeAttempt,
@@ -392,22 +320,6 @@ async function assertCreatablePathWithinRoot(params: {
   throw new PathContainmentError(
     "path_escape",
     `Unable to resolve create path: "${params.requestedPath}".`,
-  );
-}
-
-function assertNoNullBytes(targetPath: string): void {
-  if (targetPath.includes("\0")) {
-    throw new PathContainmentError(
-      "path_escape",
-      `Path contains null bytes: "${targetPath}".`,
-    );
-  }
-}
-
-function isAbsolutePath(slashNormalizedPath: string): boolean {
-  return (
-    path.posix.isAbsolute(slashNormalizedPath) ||
-    /^[a-zA-Z]:\//.test(slashNormalizedPath)
   );
 }
 

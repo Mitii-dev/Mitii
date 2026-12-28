@@ -7,6 +7,10 @@ import {
   taskDirectionAssessmentSchema,
   type TaskDirectionAssessment,
 } from "../../contracts/output/TaskDirectionAssessment";
+import {
+  assessPastedDiagnostics,
+  PASTED_DIAGNOSTICS_ACT_REASON,
+} from "../../rules/PastedDiagnosticsPolicy";
 import { isContinuationTurnKind } from "../../rules/TurnKindIntentPolicy";
 
 /**
@@ -32,10 +36,21 @@ export function assessDirection(
   let askUserSuggested = false;
   const assumptionsMade: string[] = [];
   const reasonCodes: string[] = ["assess_direction_deterministic"];
+  const pastedDiagnostics = assessPastedDiagnostics({
+    text: input.userCommand,
+    mode: input.mode,
+    readOnlyAsk: cues?.readOnlyAsk,
+  });
 
-  // Knowledge / how-to / brainstorm phrasing wins over verb false positives
-  // ("explain how to add…", "what all checks can we newly implement?").
-  if (
+  if (pastedDiagnostics.act) {
+    // Compiler/test output words ("add", "create", "did you mean…") are not the user's verbs.
+    primaryTaskIntent = "bugfix";
+    interactionIntent = "act";
+    difficulty = "moderate";
+    reasonCodes.push(PASTED_DIAGNOSTICS_ACT_REASON);
+  } else if (
+    // Knowledge / how-to / brainstorm phrasing wins over verb false positives
+    // ("explain how to add…", "what all checks can we newly implement?").
     /^(?:please\s+)?(?:explain|describe|summarize|summarise|clarify|compare)\b/.test(
       text,
     ) ||

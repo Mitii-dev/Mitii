@@ -69,6 +69,7 @@ export function PatchBlock({
           <pre className="act-patch__body" aria-label={`Changes in ${file.path}`}>
             {shown.map((line, i) => {
               if (line.kind === 'hunk') {
+                if (i === 0) return null;
                 return (
                   <div key={i} className="act-patch__line act-patch__line--hunk" aria-hidden>
                     <span className="act-patch__sign">⋯</span>
@@ -78,6 +79,9 @@ export function PatchBlock({
               const sign = line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ' ';
               return (
                 <div key={i} className={`act-patch__line act-patch__line--${line.kind}`}>
+                  <span className="act-patch__no" aria-hidden>
+                    {line.newNo ?? line.oldNo ?? ''}
+                  </span>
                   <span className="act-patch__sign" aria-hidden>
                     {sign}
                   </span>
